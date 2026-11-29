@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Feather, 
   Sliders, 
+  Bell,
   AlertCircle, 
   CheckCircle2, 
   X 
@@ -39,15 +40,27 @@ export default function PreferencesHeader({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
         <div className="flex items-center gap-2.5 sm:gap-3">
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
-            {activeSubTab === 'story-mate' ? <Feather className="w-4 h-4 sm:w-5 sm:h-5" /> : <Sliders className="w-4 h-4 sm:w-5 sm:h-5" />}
+            {activeSubTab === 'story-mate' ? (
+              <Feather className="w-4 h-4 sm:w-5 sm:h-5" />
+            ) : activeSubTab === 'notifications' ? (
+              <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
+            ) : (
+              <Sliders className="w-4 h-4 sm:w-5 sm:h-5" />
+            )}
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-              {activeSubTab === 'story-mate' ? 'My Story Mate' : 'My Workspace'}
+              {activeSubTab === 'story-mate'
+                ? 'My Story Mate'
+                : activeSubTab === 'notifications'
+                ? 'My Notifications'
+                : 'My Workspace'}
             </h1>
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-tight sm:leading-normal">
               {activeSubTab === 'story-mate'
                 ? 'Customize your preferred story craft writing assistant persona and narrative co-authoring style.'
+                : activeSubTab === 'notifications'
+                ? 'Manage which connection request and published story notifications you receive.'
                 : 'Select your preferred application color theme and visual presentation style.'}
             </p>
           </div>

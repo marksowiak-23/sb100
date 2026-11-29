@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type PreferencesSubTab = 'story-mate' | 'workspace';
+export type PreferencesSubTab = 'story-mate' | 'workspace' | 'notifications';
 
 export interface MbrPreferencesFeatureProps {
   isSandbox: boolean;

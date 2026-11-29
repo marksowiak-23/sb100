@@ -22,6 +22,8 @@ import RequestsList from './RequestsList';
 import ConnectionPageHeaderPanel from './ConnectionPageHeaderPanel';
 import ConnectionMobileMenuBar from './ConnectionMobileMenuBar';
 import AcceptInvitationModal from './AcceptInvitationModal';
+import InviteOthersEmailModal from './InviteOthersEmailModal';
+import InviteOthersViaEmailCard from './InviteOthersViaEmailCard';
 import SbMbrSearchCard from './SbMbrSearchCard';
 import SbMbrSearchResults from './SbMbrSearchResults';
 import RightColumn from './RightColumn';
@@ -57,6 +59,7 @@ function resolveInitialMemberIdentity(): { mbrId: string; email: string } {
 export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyChange, onNavigate, onClickReadStory }: MbrConnectionFeatureProps) {
   // Navigation / View state: 'my-connections' (default) | 'groups' | 'invitations' | 'requests'
   const [activeSection, setActiveSection] = useState<ConnectionSection>('my-connections');
+  const [inviteEmailModalOpen, setInviteEmailModalOpen] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -1188,6 +1191,9 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
               requestsCount={pendingRequestsCount}
             />
           </div>
+
+          {/* Invite Others via Email Card */}
+          <InviteOthersViaEmailCard onOpenModal={() => setInviteEmailModalOpen(true)} />
         </aside>
 
         {/* Center Main Content Area: My Connections, Groups, Invitations, or Requests */}
@@ -1320,6 +1326,24 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
         onConfirmAccept={(contactId, selectedGrpId) => {
           handleConfirmAcceptInvitation(contactId, selectedGrpId);
         }}
+      />
+
+      {/* Invite Others via Email Modal Dialog */}
+      <InviteOthersEmailModal
+        isOpen={inviteEmailModalOpen}
+        onClose={() => setInviteEmailModalOpen(false)}
+        isSandbox={isSandbox}
+        senderName={(() => {
+          try {
+            const raw = sessionStorage.getItem('sb_current_mbr');
+            if (raw) {
+              const m = JSON.parse(raw);
+              const full = [m?.mbrFirstName, m?.mbrLastName].filter(Boolean).join(' ').trim();
+              if (full) return full;
+            }
+          } catch {}
+          return 'A BackStory Member';
+        })()}
       />
     </div>
   );

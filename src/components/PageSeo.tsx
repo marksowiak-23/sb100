@@ -46,8 +46,14 @@ export default function PageSeo({
   jsonLd
 }: PageSeoProps) {
   useEffect(() => {
-    // 1. Update Document Title
-    const formattedTitle = title.includes('BackStory') ? title : `${title} | BackStory`;
+    // 1. Update Document Title (always lead with "BackStory")
+    const trimmed = (title || '').trim();
+    const cleaned = trimmed.replace(/\s*[|—-]\s*BackStory$/i, '').trim();
+    const formattedTitle = /^BackStory\b/i.test(trimmed)
+      ? trimmed
+      : cleaned
+      ? `BackStory - ${cleaned}`
+      : 'BackStory - Live It. Write It. Share It.';
     document.title = formattedTitle;
 
     // Helper function to set or create a <meta> tag

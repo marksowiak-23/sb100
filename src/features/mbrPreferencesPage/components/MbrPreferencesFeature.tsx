@@ -20,6 +20,7 @@ import PreferencesNavigationMenu from './PreferencesNavigationMenu';
 import PreferencesGuidancePanel from './PreferencesGuidancePanel';
 import StoryMatePersonaPanel from './StoryMatePersonaPanel';
 import WorkspacePreferencesPanel from './WorkspacePreferencesPanel';
+import NotificationsPreferencesPanel from './NotificationsPreferencesPanel';
 import { useCoachMarks } from '@/src/features/coachMarks';
 
 export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyChange }: MbrPreferencesFeatureProps) {
@@ -49,6 +50,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const [selectedTheme, setSelectedTheme] = useState<string>('System');
   const [notificationsInd, setNotificationsInd] = useState<boolean>(true);
   const [autoSaveInd, setAutoSaveInd] = useState<boolean>(true);
+  const [connReqNotifyInd, setConnReqNotifyInd] = useState<boolean>(true);
+  const [storyPubNotifyInd, setStoryPubNotifyInd] = useState<boolean>(true);
   const [hideGettingStartedCard, setHideGettingStartedCard] = useState<boolean>(false);
   const [hideHowToAuthorCard, setHideHowToAuthorCard] = useState<boolean>(false);
   const [hideStorySparkCard, setHideStorySparkCard] = useState<boolean>(false);
@@ -68,6 +71,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     selectedTheme: 'System',
     notificationsInd: true,
     autoSaveInd: true,
+    connReqNotifyInd: true,
+    storyPubNotifyInd: true,
     hideGettingStartedCard: false,
     hideHowToAuthorCard: false,
     hideStorySparkCard: false,
@@ -93,9 +98,16 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     );
   }, [selectedTheme, notificationsInd, autoSaveInd, hideGettingStartedCard, hideHowToAuthorCard, hideStorySparkCard, coachMarksDisabled, fontScale, initialPrefs]);
 
+  const isNotificationsDirty = useMemo(() => {
+    return (
+      connReqNotifyInd !== initialPrefs.connReqNotifyInd ||
+      storyPubNotifyInd !== initialPrefs.storyPubNotifyInd
+    );
+  }, [connReqNotifyInd, storyPubNotifyInd, initialPrefs.connReqNotifyInd, initialPrefs.storyPubNotifyInd]);
+
   const isDirty = useMemo(() => {
-    return isStoryMateDirty || isWorkspaceDirty;
-  }, [isStoryMateDirty, isWorkspaceDirty]);
+    return isStoryMateDirty || isWorkspaceDirty || isNotificationsDirty;
+  }, [isStoryMateDirty, isWorkspaceDirty, isNotificationsDirty]);
 
   // Clean up auto-save notification timer on unmount
   useEffect(() => {
@@ -192,6 +204,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       const defaultWriter = prefRecord?.chWriterId || writerList[0]?.chWriterId || '';
       const defaultNotif = prefRecord?.mbrPrefNotificationsInd ?? true;
       const defaultAutoSave = prefRecord?.mbrPrefAutoSaveInd ?? true;
+      const defaultConnReqNotify = prefRecord?.mbrPrefConnReqNotifyInd ?? true;
+      const defaultStoryPubNotify = prefRecord?.mbrPrefStoryPubNotifyInd ?? true;
 
       let parsedJson: any = {};
       if (prefRecord?.mbrPrefJson) {
@@ -226,6 +240,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       setSelectedTheme(activeTheme);
       setNotificationsInd(defaultNotif);
       setAutoSaveInd(defaultAutoSave);
+      setConnReqNotifyInd(defaultConnReqNotify);
+      setStoryPubNotifyInd(defaultStoryPubNotify);
       setHideGettingStartedCard(defaultHideGettingStarted);
       setHideHowToAuthorCard(defaultHideHowToAuthor);
       setHideStorySparkCard(defaultHideStorySpark);
@@ -238,6 +254,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         selectedTheme: activeTheme,
         notificationsInd: defaultNotif,
         autoSaveInd: defaultAutoSave,
+        connReqNotifyInd: defaultConnReqNotify,
+        storyPubNotifyInd: defaultStoryPubNotify,
         hideGettingStartedCard: defaultHideGettingStarted,
         hideHowToAuthorCard: defaultHideHowToAuthor,
         hideStorySparkCard: defaultHideStorySpark,
@@ -258,6 +276,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     mbrPrefTheme?: string;
     mbrPrefNotificationsInd?: boolean;
     mbrPrefAutoSaveInd?: boolean;
+    mbrPrefConnReqNotifyInd?: boolean;
+    mbrPrefStoryPubNotifyInd?: boolean;
     hideGettingStartedCard?: boolean;
     hideHowToAuthorCard?: boolean;
     hideStorySparkCard?: boolean;
@@ -273,6 +293,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     const newTheme = updates.mbrPrefTheme !== undefined ? updates.mbrPrefTheme : selectedTheme;
     const newNotif = updates.mbrPrefNotificationsInd !== undefined ? updates.mbrPrefNotificationsInd : notificationsInd;
     const newAutoSave = updates.mbrPrefAutoSaveInd !== undefined ? updates.mbrPrefAutoSaveInd : autoSaveInd;
+    const newConnReqNotify = updates.mbrPrefConnReqNotifyInd !== undefined ? updates.mbrPrefConnReqNotifyInd : connReqNotifyInd;
+    const newStoryPubNotify = updates.mbrPrefStoryPubNotifyInd !== undefined ? updates.mbrPrefStoryPubNotifyInd : storyPubNotifyInd;
     const newHideGettingStarted = updates.hideGettingStartedCard !== undefined ? updates.hideGettingStartedCard : hideGettingStartedCard;
     const newHideHowToAuthor = updates.hideHowToAuthorCard !== undefined ? updates.hideHowToAuthorCard : hideHowToAuthorCard;
     const newHideStorySpark = updates.hideStorySparkCard !== undefined ? updates.hideStorySparkCard : hideStorySparkCard;
@@ -302,6 +324,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         mbrPrefTheme: newTheme,
         mbrPrefNotificationsInd: newNotif,
         mbrPrefAutoSaveInd: newAutoSave,
+        mbrPrefConnReqNotifyInd: newConnReqNotify,
+        mbrPrefStoryPubNotifyInd: newStoryPubNotify,
         mbrPrefJson: JSON.stringify(currentJsonObj)
       };
 
@@ -355,6 +379,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         selectedTheme: newTheme,
         notificationsInd: newNotif,
         autoSaveInd: newAutoSave,
+        connReqNotifyInd: newConnReqNotify,
+        storyPubNotifyInd: newStoryPubNotify,
         hideGettingStartedCard: newHideGettingStarted,
         hideHowToAuthorCard: newHideHowToAuthor,
         hideStorySparkCard: newHideStorySpark,
@@ -437,6 +463,16 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     savePreferencesChange({ mbrPrefAutoSaveInd: checked });
   };
 
+  const handleToggleConnReqNotify = (checked: boolean) => {
+    setConnReqNotifyInd(checked);
+    savePreferencesChange({ mbrPrefConnReqNotifyInd: checked });
+  };
+
+  const handleToggleStoryPubNotify = (checked: boolean) => {
+    setStoryPubNotifyInd(checked);
+    savePreferencesChange({ mbrPrefStoryPubNotifyInd: checked });
+  };
+
   return (
     <div className="w-full relative">
       <AdminComponentTag name="MbrPreferencesFeature.tsx" />
@@ -461,6 +497,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   onSelectTab={setActiveSubTab}
                   isStoryMateDirty={isStoryMateDirty}
                   isWorkspaceDirty={isWorkspaceDirty}
+                  isNotificationsDirty={isNotificationsDirty}
                 />
               </div>
               <PreferencesGuidancePanel />
@@ -506,6 +543,17 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   onResetCoachTours={handleResetCoachTours}
                   fontScale={fontScale}
                   onSelectFontScale={handleSelectFontScale}
+                />
+              )}
+
+              {/* Sub-Panel 3: My Notifications */}
+              {activeSubTab === 'notifications' && (
+                <NotificationsPreferencesPanel
+                  connReqNotifyInd={connReqNotifyInd}
+                  onToggleConnReqNotify={handleToggleConnReqNotify}
+                  storyPubNotifyInd={storyPubNotifyInd}
+                  onToggleStoryPubNotify={handleToggleStoryPubNotify}
+                  saving={saving}
                 />
               )}
               </div>

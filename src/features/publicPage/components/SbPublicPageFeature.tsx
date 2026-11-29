@@ -260,11 +260,11 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
   return (
     <div className="w-full relative">
       <PageSeo
-        title="Explore Stories, Voices & Connections | BackStory"
+        title="BackStory - Live It. Write It. Share It."
         description="Discover authentic stories, creative journeys, and personal adventures from people of all ages. Share your unique voice, inspire the community, and connect with others on BackStory."
         keywords="explore stories, share your story, creative storytelling, real life experiences, personal journeys, story community, young creators, connect with friends, true stories, storytelling platform, backstory"
         ogType="website"
-        ogTitle="Explore Stories, Voices & Connections | BackStory"
+        ogTitle="BackStory - Live It. Write It. Share It."
         ogDescription="Discover real stories, adventures, and creative journeys from people of all ages. Share your voice on BackStory."
         ogImage="/backstory_splash_collage.jpg"
         jsonLd={{

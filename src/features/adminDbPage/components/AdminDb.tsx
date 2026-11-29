@@ -491,6 +491,8 @@ const TABLES: TableDefinition[] = [
       { name: 'mbrPrefTheme', label: 'UI Theme', type: 'string', required: false, placeholder: 'System / Light / Dark' },
       { name: 'mbrPrefNotificationsInd', label: 'Enable Notifications', type: 'boolean', required: true },
       { name: 'mbrPrefAutoSaveInd', label: 'Enable Auto Save', type: 'boolean', required: true },
+      { name: 'mbrPrefConnReqNotifyInd', label: 'Connection Request Notifications', type: 'boolean', required: true },
+      { name: 'mbrPrefStoryPubNotifyInd', label: 'Story Published Notifications', type: 'boolean', required: true },
       { name: 'mbrPrefJson', label: 'Custom Preferences (JSON)', type: 'textarea', required: false }
     ]
   },

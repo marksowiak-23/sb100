@@ -228,6 +228,45 @@ export const userManager = {
   },
 
   /**
+   * Authenticates (or auto-provisions) a member via verified Google OAuth token.
+   */
+  async loginWithGoogle(params: { access_token?: string; id_token?: string }): Promise<LogonResult> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/google-auth`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          access_token: params.access_token,
+          id_token: params.id_token,
+          client_metadata: getClientBrowserMetadata(),
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return this.completeAuthResponse(data);
+      }
+
+      let errorMsg = 'Google Sign-In failed. Please try again.';
+      try {
+        const errData = await response.json();
+        if (errData?.detail) {
+          errorMsg = Array.isArray(errData.detail)
+            ? errData.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ')
+            : errData.detail;
+        }
+      } catch {}
+      return { success: false, error: errorMsg };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Unable to reach BackStory authentication service.' };
+    }
+  },
+
+  /**
    * Registers a new user and linked member profile via POST /users/register endpoint.
    */
   async registerMember(payload: RegisterPayload): Promise<LogonResult> {

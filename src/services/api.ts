@@ -7949,3 +7949,27 @@ export const promoOfferApi = {
     return handleResponse<PromoOfferRedemption[]>(response);
   },
 };
+
+export interface ExternalInviteResponse {
+  success: boolean;
+  sentCount: number;
+  failedCount: number;
+  sentEmails: string[];
+  failedEmails: { email: string; reason: string }[];
+  message: string;
+}
+
+export const externalInviteApi = {
+  async sendInvites(payload: {
+    recipients: string[];
+    templateId: 'FAMILY_LEGACY' | 'OLD_FRIENDS' | 'STORY_CIRCLE' | 'QUICK_HELLO';
+    personalMessage?: string;
+  }): Promise<ExternalInviteResponse> {
+    const response = await fetch(`${API_BASE_URL}/mbr-contacts/invite-external`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<ExternalInviteResponse>(response);
+  },
+};
