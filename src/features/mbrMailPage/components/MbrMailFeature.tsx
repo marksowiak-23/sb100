@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Inbox,
   Send,
@@ -57,6 +57,7 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
 
   const [activeFolder, setActiveFolder] = useState<MailFolder>('inbox');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [sortField, setSortField] = useState<SortField>('received');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -64,9 +65,24 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
   const [messages, setMessages] = useState<MbrMessageView[]>([]);
   const [inboxUnreadBadge, setInboxUnreadBadge] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState<MbrMessageView | null>(null);
   const [threadMessages, setThreadMessages] = useState<MbrMessageView[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
+
+  const folderAbortRef = useRef<AbortController | null>(null);
+  const hasLoadedOnceRef = useRef<boolean>(false);
+  const PAGE_SIZE = 50;
+
+  // Debounce search input by 250ms so typing never fires an API call per keystroke
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const [connections, setConnections] = useState<ConnectableMember[]>([]);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -148,39 +164,101 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
   }, [isSandbox, selfMbrId]);
 
   const loadFolder = useCallback(
-    async (folder: MailFolder, query: string) => {
-      setLoading(true);
+    async (
+      folder: MailFolder,
+      query: string,
+      options?: { silent?: boolean; append?: boolean; skip?: number; includeUnreadSummary?: boolean }
+    ) => {
+      const isAppend = Boolean(options?.append);
+      const skip = options?.skip ?? 0;
+
+      // Cancel any superseded in-flight folder fetch
+      if (!isAppend && folderAbortRef.current) {
+        folderAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      if (!isAppend) {
+        folderAbortRef.current = controller;
+      }
+
+      if (isAppend) {
+        setLoadingMore(true);
+      } else if (options?.silent && hasLoadedOnceRef.current) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
       try {
         if (isSandbox) {
           const all = loadSandboxMail(selfMbrId, selfName);
           const inboxItems = filterSandboxFolder(all, 'inbox', '');
           setInboxUnreadBadge(inboxItems.filter((m) => !m.isReadFlag).length);
           setMessages(filterSandboxFolder(all, folder, query));
+          setHasMore(false);
+          hasLoadedOnceRef.current = true;
         } else {
+          // Only call getUnreadSummary when needed (avoid extra 5-row backend query on every search/folder switch)
+          const shouldFetchSummary =
+            Boolean(options?.includeUnreadSummary) ||
+            (!hasLoadedOnceRef.current && (folder !== 'inbox' || Boolean(query.trim())));
+
           const [list, summary] = await Promise.all([
-            mbrMessageApi.getFolder(folder, query),
-            mbrMessageApi.getUnreadSummary().catch(() => null),
+            mbrMessageApi.getFolder(folder, query, skip, PAGE_SIZE, controller.signal),
+            shouldFetchSummary
+              ? mbrMessageApi.getUnreadSummary(controller.signal).catch(() => null)
+              : Promise.resolve(null),
           ]);
-          setMessages(Array.isArray(list) ? list : []);
+
+          if (controller.signal.aborted) return;
+
+          const safeList = Array.isArray(list) ? list : [];
+          setHasMore(safeList.length === PAGE_SIZE);
+          setMessages((prev) => (isAppend ? [...prev, ...safeList] : safeList));
+          hasLoadedOnceRef.current = true;
+
           if (summary && typeof summary.unreadCount === 'number') {
             setInboxUnreadBadge(summary.unreadCount);
+          } else if (folder === 'inbox' && !query.trim() && !isAppend && safeList.length < PAGE_SIZE) {
+            setInboxUnreadBadge(safeList.filter((m) => !m.isReadFlag).length);
           }
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) {
+          return;
+        }
         console.warn('Could not load mail folder, using sandbox fallback:', err);
         const all = loadSandboxMail(selfMbrId, selfName);
         setInboxUnreadBadge(filterSandboxFolder(all, 'inbox', '').filter((m) => !m.isReadFlag).length);
         setMessages(filterSandboxFolder(all, folder, query));
+        setHasMore(false);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
       }
     },
     [isSandbox, selfMbrId, selfName]
   );
 
   useEffect(() => {
-    void loadFolder(activeFolder, searchQuery);
-  }, [activeFolder, searchQuery, loadFolder]);
+    void loadFolder(activeFolder, debouncedSearchQuery, {
+      silent: hasLoadedOnceRef.current && Boolean(debouncedSearchQuery.trim()),
+    });
+    return () => {
+      folderAbortRef.current?.abort();
+    };
+  }, [activeFolder, debouncedSearchQuery, loadFolder]);
+
+  const handleLoadMore = useCallback(() => {
+    if (loadingMore || !hasMore) return;
+    void loadFolder(activeFolder, debouncedSearchQuery, {
+      append: true,
+      skip: messages.length,
+    });
+  }, [loadingMore, hasMore, loadFolder, activeFolder, debouncedSearchQuery, messages.length]);
 
   useEffect(() => {
     const onOpenCompose = (e: Event) => {
@@ -193,14 +271,20 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
     return () => window.removeEventListener('open-compose-mail', onOpenCompose);
   }, []);
 
-  const handleSortClick = (field: SortField) => {
-    if (sortField === field) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortField(field);
+  const handleSortClick = useCallback((field: SortField) => {
+    setSortField((prevField) => {
+      if (prevField === field) {
+        setSortDir((prevDir) => (prevDir === 'asc' ? 'desc' : 'asc'));
+        return prevField;
+      }
       setSortDir(field === 'received' ? 'desc' : 'asc');
-    }
-  };
+      return field;
+    });
+  }, []);
+
+  const handleToggleUnreadOnly = useCallback(() => {
+    setUnreadOnly((v) => !v);
+  }, []);
 
   const getPrimaryParty = useCallback(
     (m: MbrMessageView) =>
@@ -211,24 +295,33 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
   );
 
   const displayedMessages = useMemo(() => {
-    const base = unreadOnly && activeFolder !== 'sent'
-      ? messages.filter((m) => !m.isReadFlag)
-      : messages;
+    const base =
+      unreadOnly && activeFolder !== 'sent'
+        ? messages.filter((m) => !m.isReadFlag)
+        : messages;
+
+    if (sortField === 'received') {
+      // Pre-parse timestamps once (O(N) instead of O(N log N) Date allocations inside comparator)
+      const decorated = base.map((m) => ({
+        msg: m,
+        ts: Date.parse(m.messageCreatedAt) || 0,
+      }));
+      decorated.sort((a, b) => (sortDir === 'asc' ? a.ts - b.ts : b.ts - a.ts));
+      return decorated.map((d) => d.msg);
+    }
 
     return [...base].sort((a, b) => {
-      let cmp = 0;
-      if (sortField === 'from') {
-        cmp = getPrimaryParty(a).localeCompare(getPrimaryParty(b), undefined, { sensitivity: 'base' });
-      } else if (sortField === 'subject') {
-        cmp = (a.messageSubject || '').localeCompare(b.messageSubject || '', undefined, { sensitivity: 'base' });
-      } else {
-        cmp = new Date(a.messageCreatedAt).getTime() - new Date(b.messageCreatedAt).getTime();
-      }
+      const cmp =
+        sortField === 'from'
+          ? getPrimaryParty(a).localeCompare(getPrimaryParty(b), undefined, { sensitivity: 'base' })
+          : (a.messageSubject || '').localeCompare(b.messageSubject || '', undefined, {
+              sensitivity: 'base',
+            });
       return sortDir === 'asc' ? cmp : -cmp;
     });
   }, [messages, unreadOnly, activeFolder, sortField, sortDir, getPrimaryParty]);
 
-  const openThread = async (msg: MbrMessageView) => {
+  const openThread = useCallback(async (msg: MbrMessageView) => {
     setSelectedMessage(msg);
     setReplyMode(null);
     setReplyBody('');
@@ -265,7 +358,7 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
     } finally {
       setLoadingThread(false);
     }
-  };
+  }, [activeFolder, isSandbox, selfMbrId, selfName]);
 
   const handleComposeSend = async (payload: MbrMessageCreate) => {
     setSending(true);
@@ -345,27 +438,62 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
     }
   };
 
-  const handleUpdateFlag = async (msg: MbrMessageView, patch: MbrMessageUpdate, toastText?: string) => {
-    try {
-      if (isSandbox) {
-        updateSandboxMailFlags(selfMbrId, selfName, msg.mbrMessageId, patch);
-      } else {
-        await mbrMessageApi.updateFlags(msg.mbrMessageId, patch);
-      }
-      broadcastMailUpdated();
-      if (toastText) notify('success', toastText);
+  const handleUpdateFlag = useCallback(
+    async (msg: MbrMessageView, patch: MbrMessageUpdate, toastText?: string) => {
+      // Optimistically update the visible list and unread badge immediately (no full-list spinner)
+      const prevMessages = messages;
+      const prevBadge = inboxUnreadBadge;
+      const removesFromCurrentFolder =
+        Boolean(patch.isPurgedFlag) ||
+        (Boolean(patch.isDeletedFlag) && activeFolder !== 'trash') ||
+        (patch.isDeletedFlag === false && activeFolder === 'trash') ||
+        (patch.isArchivedFlag === true && activeFolder === 'inbox') ||
+        (patch.isArchivedFlag === false && activeFolder === 'archive') ||
+        (patch.isStarredFlag === false && activeFolder === 'starred');
 
-      await loadFolder(activeFolder, searchQuery);
+      setMessages((curr) =>
+        removesFromCurrentFolder
+          ? curr.filter((m) => m.mbrMessageId !== msg.mbrMessageId)
+          : curr.map((m) => (m.mbrMessageId === msg.mbrMessageId ? { ...m, ...patch } : m))
+      );
+
+      if (activeFolder !== 'sent') {
+        if (patch.isReadFlag === true && !msg.isReadFlag) {
+          setInboxUnreadBadge((c) => Math.max(0, c - 1));
+        } else if (patch.isReadFlag === false && msg.isReadFlag) {
+          setInboxUnreadBadge((c) => c + 1);
+        } else if (
+          !msg.isReadFlag &&
+          (patch.isDeletedFlag || patch.isArchivedFlag || patch.isPurgedFlag)
+        ) {
+          setInboxUnreadBadge((c) => Math.max(0, c - 1));
+        }
+      }
+
       if (patch.isDeletedFlag || patch.isArchivedFlag || patch.isPurgedFlag || patch.isReadFlag === false) {
         setSelectedMessage(null);
         setThreadMessages([]);
       } else if (selectedMessage?.mbrMessageId === msg.mbrMessageId) {
         setSelectedMessage((prev) => (prev ? { ...prev, ...patch } : null));
       }
-    } catch (err: any) {
-      notify('error', err?.message || 'Could not update message.');
-    }
-  };
+
+      try {
+        if (isSandbox) {
+          updateSandboxMailFlags(selfMbrId, selfName, msg.mbrMessageId, patch);
+        } else {
+          await mbrMessageApi.updateFlags(msg.mbrMessageId, patch);
+        }
+        broadcastMailUpdated();
+        if (toastText) notify('success', toastText);
+      } catch (err: any) {
+        // Roll back optimistic state if the server mutation failed
+        setMessages(prevMessages);
+        setInboxUnreadBadge(prevBadge);
+        notify('error', err?.message || 'Could not update message.');
+      }
+    },
+    [messages, inboxUnreadBadge, activeFolder, selectedMessage, isSandbox, selfMbrId, selfName]
+  );
 
   const activeFolderMeta = FOLDERS.find((f) => f.id === activeFolder) || FOLDERS[0];
   const latestInThread = threadMessages[threadMessages.length - 1] || selectedMessage;
@@ -449,8 +577,13 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
         <main className="lg:col-span-6 min-w-0 space-y-5">
           <MailFolderHeader
             folder={activeFolderMeta}
-            loading={loading}
-            onSync={() => void loadFolder(activeFolder, searchQuery)}
+            loading={loading || refreshing}
+            onSync={() =>
+              void loadFolder(activeFolder, debouncedSearchQuery, {
+                silent: true,
+                includeUnreadSummary: true,
+              })
+            }
           />
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs overflow-hidden min-h-[540px] flex flex-col">
@@ -460,15 +593,19 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
                 folderLabel={activeFolderMeta.label}
                 messages={displayedMessages}
                 loading={loading}
+                refreshing={refreshing}
+                hasMore={hasMore}
+                loadingMore={loadingMore}
                 searchQuery={searchQuery}
                 unreadOnly={unreadOnly}
                 sortField={sortField}
                 sortDir={sortDir}
                 onSearchChange={setSearchQuery}
-                onToggleUnreadOnly={() => setUnreadOnly((v) => !v)}
+                onToggleUnreadOnly={handleToggleUnreadOnly}
                 onSortClick={handleSortClick}
-                onOpenMessage={(m) => void openThread(m)}
-                onUpdateFlag={(m, patch, toastText) => void handleUpdateFlag(m, patch, toastText)}
+                onOpenMessage={openThread}
+                onUpdateFlag={handleUpdateFlag}
+                onLoadMore={handleLoadMore}
                 getPrimaryParty={getPrimaryParty}
               />
             ) : (

@@ -22,6 +22,11 @@ interface SbMbrLogonProps {
   targetStoryMemberId?: string | null;
 }
 
+const FIELD_MAX_LENGTHS = {
+  email: 100,
+  password: 128,
+} as const;
+
 /**
  * SbMbrLogon Feature Component
  * Authenticates user via email/password or social OAuth provider,
@@ -90,8 +95,16 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
       setErrorMessage('Please enter your email address.');
       return;
     }
+    if (email.trim().length > FIELD_MAX_LENGTHS.email) {
+      setErrorMessage(`Email address cannot exceed ${FIELD_MAX_LENGTHS.email} characters.`);
+      return;
+    }
     if (!password) {
       setErrorMessage('Please enter your password.');
+      return;
+    }
+    if (password.length > FIELD_MAX_LENGTHS.password) {
+      setErrorMessage(`Password cannot exceed ${FIELD_MAX_LENGTHS.password} characters.`);
       return;
     }
 
@@ -333,14 +346,21 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
                     type="email"
                     value={email}
                     onChange={(e) => {
-                      setEmail(e.target.value);
+                      setEmail(e.target.value.slice(0, FIELD_MAX_LENGTHS.email));
                       if (errorMessage) setErrorMessage(null);
                     }}
+                    maxLength={FIELD_MAX_LENGTHS.email}
+                    autoComplete="email"
                     placeholder="you@example.com"
                     required
                     className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                   />
                 </div>
+                {email.length >= FIELD_MAX_LENGTHS.email - 15 && (
+                  <div className={`text-right text-[10px] font-mono mt-1 ${email.length >= FIELD_MAX_LENGTHS.email ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                    {email.length}/{FIELD_MAX_LENGTHS.email}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -365,9 +385,11 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => {
-                      setPassword(e.target.value);
+                      setPassword(e.target.value.slice(0, FIELD_MAX_LENGTHS.password));
                       if (errorMessage) setErrorMessage(null);
                     }}
+                    maxLength={FIELD_MAX_LENGTHS.password}
+                    autoComplete="current-password"
                     placeholder="••••••••"
                     required
                     className="w-full pl-9 pr-9 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
@@ -380,6 +402,11 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
+                {password.length >= FIELD_MAX_LENGTHS.password - 20 && (
+                  <div className={`text-right text-[10px] font-mono mt-1 ${password.length >= FIELD_MAX_LENGTHS.password ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                    {password.length}/{FIELD_MAX_LENGTHS.password}
+                  </div>
+                )}
               </div>
 
               <button

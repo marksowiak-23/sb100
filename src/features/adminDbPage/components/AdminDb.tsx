@@ -1161,6 +1161,26 @@ const TABLES: TableDefinition[] = [
     ]
   },
   {
+    id: 'mbrNotification',
+    name: 'mbrNotification',
+    endpoint: '/mbr-notifications',
+    primaryKey: 'mbrNotifId',
+    searchField: 'mbrNotifTitle',
+    fields: [
+      { name: 'mbrId', label: 'Recipient Member ID (UUID)', type: 'uuid', required: true },
+      { name: 'actorMbrId', label: 'Actor Member ID (UUID)', type: 'uuid', required: false },
+      { name: 'mbrNotifTypeCd', label: 'Type Code', type: 'string', required: true, placeholder: 'CONN_REQUEST | CONN_ACCEPTED | STORY_PUBLISHED | STORY_LIKE | STORY_COMMENT | SUPPORT_REPLY | SYSTEM_ANNOUNCEMENT' },
+      { name: 'mbrNotifTitle', label: 'Title / Actor', type: 'string', required: true },
+      { name: 'mbrNotifBody', label: 'Message Body', type: 'textarea', required: true },
+      { name: 'mbrNotifEntityType', label: 'Entity Type', type: 'string', required: false },
+      { name: 'mbrNotifEntityId', label: 'Entity ID (UUID)', type: 'uuid', required: false },
+      { name: 'mbrNotifTargetTab', label: 'Target Tab', type: 'string', required: false },
+      { name: 'mbrNotifGroupKey', label: 'Group Key', type: 'string', required: false },
+      { name: 'mbrNotifReadInd', label: 'Read', type: 'boolean', required: true },
+      { name: 'mbrNotifDismissedInd', label: 'Dismissed', type: 'boolean', required: true }
+    ]
+  },
+  {
     id: 'panel',
     name: 'panel',
     endpoint: '/panels',

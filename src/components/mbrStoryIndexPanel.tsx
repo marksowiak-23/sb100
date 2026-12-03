@@ -25,7 +25,9 @@ import {
   Laptop, 
   PartyPopper,
   Compass,
-  Globe
+  Globe,
+  NotebookPen,
+  Coffee
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
@@ -255,6 +257,12 @@ function getTopicIconDetails(name: string = '', fullName: string = '') {
   }
   if (norm.includes('event') || norm.includes('celebrat') || norm.includes('party') || norm.includes('holiday')) {
     return { icon: PartyPopper, colorClass: 'text-fuchsia-500 dark:text-fuchsia-400' };
+  }
+  if (norm.includes('journal') || norm.includes('diary')) {
+    return { icon: NotebookPen, colorClass: 'text-rose-500 dark:text-rose-400' };
+  }
+  if (norm.includes('general living') || norm.includes('generalliving') || norm.includes('everyday')) {
+    return { icon: Coffee, colorClass: 'text-emerald-600 dark:text-emerald-400' };
   }
   if (norm.includes('movie') || norm.includes('film') || norm.includes('tv') || norm.includes('show')) {
     return { icon: Film, colorClass: 'text-red-500 dark:text-red-400' };

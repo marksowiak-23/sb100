@@ -139,6 +139,7 @@ export interface MbrMedia {
   mbrMediaMimeType?: string;
   mbrMediaCategoryCd?: string;
   mbrMediaDescription?: string;
+  mbrMediaSortOrder?: number | null;
   mbrMediaCreatedAt?: string;
   mbrMediaUpdatedAt?: string;
 }
@@ -182,6 +183,30 @@ export const DEFAULT_TOPIC_LOOKUP: Record<string, { topicId: string; topicName: 
     topicName: 'Event',
     topicFullName: 'Event',
     chIntentId: '04e90094-7ec4-4644-9869-690a0e8185ca'
+  },
+  journal: {
+    topicId: 'a7c2e940-6b31-4f82-9d15-2e8a4c71b001',
+    topicName: 'Journal',
+    topicFullName: 'Journal',
+    chIntentId: 'b8d3fa51-7c42-4a93-ae26-3f9b5d82c002'
+  },
+  journals: {
+    topicId: 'a7c2e940-6b31-4f82-9d15-2e8a4c71b001',
+    topicName: 'Journal',
+    topicFullName: 'Journal',
+    chIntentId: 'b8d3fa51-7c42-4a93-ae26-3f9b5d82c002'
+  },
+  'general living': {
+    topicId: 'd0f51c73-9e64-4cb5-8048-51bd7fa4e004',
+    topicName: 'General Living',
+    topicFullName: 'General Living',
+    chIntentId: 'e1062d84-af75-4dc6-9159-62ce80b5f005'
+  },
+  generalliving: {
+    topicId: 'd0f51c73-9e64-4cb5-8048-51bd7fa4e004',
+    topicName: 'General Living',
+    topicFullName: 'General Living',
+    chIntentId: 'e1062d84-af75-4dc6-9159-62ce80b5f005'
   },
   family: {
     topicId: 'a01cfe18-ad54-495b-9636-4b0d5c0aa3c2',
@@ -2309,6 +2334,7 @@ export const taskApi = {
 
       const response = await fetch(`${API_BASE_URL}/mbr-media/member/${mbrId}${queryStr}`, {
         method: 'GET',
+        cache: 'no-store',
         headers: {
           'Accept': 'application/json',
         },
@@ -2364,6 +2390,18 @@ export const taskApi = {
       body: JSON.stringify(mbrMedia),
     });
     return handleResponse<MbrMedia>(response);
+  },
+
+  async reorderMemberMedia(mbrId: string, orderedMediaIds: string[]): Promise<{ success: boolean; updatedCount: number }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-media/member/${mbrId}/reorder`, {
+      method: 'PUT',
+      headers: getAuthHeaders({
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      }),
+      body: JSON.stringify({ orderedMediaIds }),
+    });
+    return handleResponse<{ success: boolean; updatedCount: number }>(response);
   },
 
   /**
@@ -7534,18 +7572,26 @@ export interface MbrMailUnreadSummary {
 }
 
 export const mbrMessageApi = {
-  async getUnreadSummary(): Promise<MbrMailUnreadSummary> {
+  async getUnreadSummary(signal?: AbortSignal): Promise<MbrMailUnreadSummary> {
     const response = await fetch(`${API_BASE_URL}/mbr-messages/unread-count`, {
       headers: getAuthHeaders({ Accept: 'application/json' }),
+      signal,
     });
     return handleResponse<MbrMailUnreadSummary>(response);
   },
 
-  async getFolder(folder: MailFolder, q?: string, skip = 0, limit = 50): Promise<MbrMessageView[]> {
+  async getFolder(
+    folder: MailFolder,
+    q?: string,
+    skip = 0,
+    limit = 50,
+    signal?: AbortSignal
+  ): Promise<MbrMessageView[]> {
     const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
     if (q && q.trim()) params.set('q', q.trim());
     const response = await fetch(`${API_BASE_URL}/mbr-messages/folder/${encodeURIComponent(folder)}?${params.toString()}`, {
       headers: getAuthHeaders({ Accept: 'application/json' }),
+      signal,
     });
     return handleResponse<MbrMessageView[]>(response);
   },
@@ -7971,5 +8017,167 @@ export const externalInviteApi = {
       body: JSON.stringify(payload),
     });
     return handleResponse<ExternalInviteResponse>(response);
+  },
+
+  async submitAdvertiseInquiry(payload: {
+    name: string;
+    email: string;
+    company: string;
+    message?: string;
+    source?: string;
+  }): Promise<{ success: boolean; message: string }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-contacts/advertise-inquiry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ success: boolean; message: string }>(response);
+  },
+};
+
+
+// ==========================================
+// Member Notifications (mbrNotification)
+// ==========================================
+export interface MbrNotification {
+  mbrNotifId: string;
+  mbrId: string;
+  actorMbrId?: string | null;
+  mbrNotifTypeCd: string;
+  mbrNotifTitle: string;
+  mbrNotifBody: string;
+  mbrNotifEntityType?: string | null;
+  mbrNotifEntityId?: string | null;
+  mbrNotifTargetTab?: string | null;
+  mbrNotifMetaJson?: string | null;
+  mbrNotifGroupKey?: string | null;
+  mbrNotifReadInd: boolean;
+  mbrNotifReadAt?: string | null;
+  mbrNotifDismissedInd: boolean;
+  mbrNotifCreatedAt: string;
+  mbrNotifUpdatedAt: string;
+}
+
+export interface MbrNotificationFeedItem extends MbrNotification {
+  actorName?: string | null;
+  actorProfilePic?: string | null;
+  connectionStatusCd?: string | null;
+}
+
+export interface MbrNotificationSummary {
+  unreadCount: number;
+  latestNotificationAt?: string | null;
+}
+
+export const mbrNotificationApi = {
+  async getSummary(): Promise<MbrNotificationSummary> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/summary?t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<MbrNotificationSummary>(response);
+  },
+
+  async getMyNotifications(
+    filter: 'all' | 'unread' = 'all',
+    skip = 0,
+    limit = 25
+  ): Promise<MbrNotificationFeedItem[]> {
+    const params = new URLSearchParams({
+      filter,
+      skip: String(skip),
+      limit: String(limit),
+      t: String(Date.now()),
+    });
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/my?${params.toString()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<MbrNotificationFeedItem[]>(response);
+  },
+
+  async markRead(notifId: string): Promise<MbrNotification> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/${notifId}/read`, {
+      method: 'PATCH',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<MbrNotification>(response);
+  },
+
+  async markUnread(notifId: string): Promise<MbrNotification> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/${notifId}/unread`, {
+      method: 'PATCH',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<MbrNotification>(response);
+  },
+
+  async markAllRead(): Promise<{ success: boolean; updatedCount: number }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/mark-all-read`, {
+      method: 'POST',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<{ success: boolean; updatedCount: number }>(response);
+  },
+
+  async dismiss(notifId: string): Promise<{ success: boolean; mbrNotifId: string }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/${notifId}/dismiss`, {
+      method: 'DELETE',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<{ success: boolean; mbrNotifId: string }>(response);
+  },
+
+  async respondToConnectionRequest(
+    notifId: string,
+    action: 'confirm' | 'delete'
+  ): Promise<{ success: boolean; action: string; connectionStatusCd: string }> {
+    const response = await fetch(
+      `${API_BASE_URL}/mbr-notifications/${notifId}/connection-action?action=${encodeURIComponent(action)}`,
+      {
+        method: 'POST',
+        headers: getAuthHeaders({ Accept: 'application/json' }),
+      }
+    );
+    return handleResponse<{ success: boolean; action: string; connectionStatusCd: string }>(response);
+  },
+
+  async getAll(skip = 0, limit = 100, mbrId?: string): Promise<MbrNotification[]> {
+    const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+    if (mbrId) params.set('mbr_id', mbrId);
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications?${params.toString()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<MbrNotification[]>(response);
+  },
+
+  async create(payload: Partial<MbrNotification>): Promise<MbrNotification> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<MbrNotification>(response);
+  },
+
+  async update(notifId: string, payload: Partial<MbrNotification>): Promise<MbrNotification> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/${notifId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<MbrNotification>(response);
+  },
+
+  async remove(notifId: string): Promise<MbrNotification> {
+    const response = await fetch(`${API_BASE_URL}/mbr-notifications/${notifId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<MbrNotification>(response);
   },
 };

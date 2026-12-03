@@ -99,6 +99,7 @@ const TABLE_TITLE_MAP: Record<string, string> = {
   topic: 'Standard Story Topics Directory (topic)',
   mbrMessage: 'Member Private Mail Messages (mbrMessage)',
   mbrMessageRecipient: 'Member Mail Recipient Deliveries (mbrMessageRecipient)',
+  mbrNotification: 'Member Notifications (mbrNotification)',
   panel: 'Dynamic Site Messaging Panels (panel)',
   uiSoundEvent: 'UI Feedback Sound Event Mappings (uiSoundEvent)',
   user: 'User Authentication & Accounts (user)',

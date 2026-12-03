@@ -1407,7 +1407,7 @@ ${userText}`;
 
 
   return (
-    <div id="story-mate-panel" className="bg-[#FAF9F6] dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 rounded-3xl p-3.5 sm:p-5 shadow-[0_8px_24px_rgba(0,0,0,0.02)] flex flex-col gap-3 sm:gap-3.5 relative overflow-hidden">
+    <div id="story-mate-panel" className="scroll-mt-24 bg-[#FAF9F6] dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 rounded-3xl p-3.5 sm:p-5 shadow-[0_8px_24px_rgba(0,0,0,0.02)] flex flex-col gap-3 sm:gap-3.5 relative overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between pb-2.5 border-b border-[#E8E5DF] dark:border-slate-800 gap-2">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">

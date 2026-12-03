@@ -588,11 +588,14 @@ export default function App() {
 
   const handleReadStory = (storyIdOrMemberId: string, authorMemberId?: string) => {
     if (authorMemberId) {
+      const isAlreadyOnStoryPage = activeTab === 'storyPage';
       navigateTo('storyPage', {
         selectedStoryId: storyIdOrMemberId,
         selectedMemberId: authorMemberId
       });
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      if (isAlreadyOnStoryPage) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+      }
       return;
     }
     if (activeTab === 'publicPage' || activeTab === 'sbPublicPage') {
@@ -812,7 +815,19 @@ export default function App() {
       </AnimatePresence>
       {/* AnimatePresence coordinates transition effects between our screens. */}
       {/* mode="wait" ensures the old screen completes its fade-out before the new one fades in. */}
-      <AnimatePresence mode="wait">
+      {/* onExitComplete resets scroll to top ONLY after the old screen has faded out and unmounted. */}
+      <AnimatePresence
+        mode="wait"
+        onExitComplete={() => {
+          if (typeof window !== 'undefined') {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+          }
+          if (typeof document !== 'undefined') {
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+          }
+        }}
+      >
         {/* If the active tab is 'adminConnectionsPage', 'admin-connections' or legacy 'settings', render connection configurations */}
         {(activeTab === 'adminConnectionsPage' || activeTab === 'admin-connections' || activeTab === 'settings') && (
           <motion.div

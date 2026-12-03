@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Images, ChevronLeft, ChevronRight, Upload, Trash2, X, Loader2, Save, Edit3 } from 'lucide-react';
+import { Images, ChevronLeft, ChevronRight, Upload, Trash2, X, Loader2, Save, Edit3, GripVertical } from 'lucide-react';
 import { taskApi, mediaApi, resolveMediaUrl, MbrMedia, MEDIA_API_BASE_URL } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
@@ -43,6 +43,22 @@ export default function MbrPhotoGalleryPanel({
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [editDescriptionInput, setEditDescriptionInput] = useState('');
   const [savingDescription, setSavingDescription] = useState(false);
+
+  // Thumbnail drag-and-drop reorder state
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
+
+  const sortMediaItems = (items: MbrMedia[]): MbrMedia[] => {
+    return [...items].sort((a, b) => {
+      const ao = a.mbrMediaSortOrder ?? Number.MAX_SAFE_INTEGER;
+      const bo = b.mbrMediaSortOrder ?? Number.MAX_SAFE_INTEGER;
+      if (ao !== bo) return ao - bo;
+      const at = a.mbrMediaCreatedAt ? new Date(a.mbrMediaCreatedAt).getTime() : 0;
+      const bt = b.mbrMediaCreatedAt ? new Date(b.mbrMediaCreatedAt).getTime() : 0;
+      return at - bt;
+    });
+  };
 
   // Check ownership / author authorization
   useEffect(() => {
@@ -137,21 +153,21 @@ export default function MbrPhotoGalleryPanel({
         if (list && Array.isArray(list)) {
           const filtered = list.filter((m) => {
             if (isAudioOrNarration(m)) return false;
+            if (subordinateId) {
+              return m.mbrMediaSubordinateId === subordinateId;
+            }
             const cat = (m.mbrMediaCategoryCd || '').toLowerCase();
             const targetCat = categoryCd.toLowerCase();
-            const catMatch =
+            return (
               cat === targetCat ||
               (targetCat.startsWith('activ') && (cat.startsWith('activ') || cat.startsWith('hobb'))) ||
               (targetCat.startsWith('hobb') && (cat.startsWith('activ') || cat.startsWith('hobb'))) ||
               (targetCat.startsWith('residen') && (cat.startsWith('residen') || cat === 'home')) ||
               (targetCat.startsWith('cust') && (cat.startsWith('cust') || cat.startsWith('other'))) ||
-              (targetCat.startsWith('other') && (cat.startsWith('cust') || cat.startsWith('other')));
-            if (subordinateId) {
-              return catMatch && m.mbrMediaSubordinateId === subordinateId;
-            }
-            return catMatch;
+              (targetCat.startsWith('other') && (cat.startsWith('cust') || cat.startsWith('other')))
+            );
           });
-          setMediaItems(filtered);
+          setMediaItems(sortMediaItems(filtered));
         } else {
           setMediaItems([]);
         }
@@ -164,21 +180,21 @@ export default function MbrPhotoGalleryPanel({
             if (Array.isArray(list)) {
               const filtered = list.filter((m) => {
                 if (isAudioOrNarration(m)) return false;
+                if (subordinateId) {
+                  return m.mbrMediaSubordinateId === subordinateId;
+                }
                 const cat = (m.mbrMediaCategoryCd || '').toLowerCase();
                 const targetCat = categoryCd.toLowerCase();
-                const catMatch =
+                return (
                   cat === targetCat ||
                   (targetCat.startsWith('activ') && (cat.startsWith('activ') || cat.startsWith('hobb'))) ||
                   (targetCat.startsWith('hobb') && (cat.startsWith('activ') || cat.startsWith('hobb'))) ||
                   (targetCat.startsWith('residen') && (cat.startsWith('residen') || cat === 'home')) ||
                   (targetCat.startsWith('cust') && (cat.startsWith('cust') || cat.startsWith('other'))) ||
-                  (targetCat.startsWith('other') && (cat.startsWith('cust') || cat.startsWith('other')));
-                if (subordinateId) {
-                  return catMatch && m.mbrMediaSubordinateId === subordinateId;
-                }
-                return catMatch;
+                  (targetCat.startsWith('other') && (cat.startsWith('cust') || cat.startsWith('other')))
+                );
               });
-              setMediaItems(filtered);
+              setMediaItems(sortMediaItems(filtered));
             }
           } catch {
             setMediaItems([]);
@@ -749,19 +765,107 @@ export default function MbrPhotoGalleryPanel({
             {/* Bottom Thumbnail Strip */}
             {mediaItems.length > 1 && (
               <div className="px-6 py-3 border-t border-slate-800 bg-slate-950/80 shrink-0 overflow-x-auto">
+                {canUpload && (
+                  <div className="flex items-center justify-center gap-1.5 mb-2 text-[10px] font-mono text-slate-400">
+                    <GripVertical className="w-3 h-3 text-slate-500" />
+                    <span>{reordering ? 'Saving photo order...' : 'Drag thumbnails to reorder'}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-2.5 min-w-max mx-auto">
                   {mediaItems.map((item, idx) => {
                     const isCurrent = idx === currentIndex;
+                    const isDragging = draggedIndex === idx;
+                    const isDragOver = dragOverIndex === idx && draggedIndex !== null && draggedIndex !== idx;
                     return (
                       <button
-                        key={item.mbrMediaId ? `thumb-${item.mbrMediaId}-${idx}` : `thumb-idx-${idx}`}
+                        key={item.mbrMediaId ? `thumb-${item.mbrMediaId}` : `thumb-idx-${idx}`}
                         type="button"
+                        draggable={canUpload && !reordering}
+                        onDragStart={(e) => {
+                          if (!canUpload) return;
+                          setDraggedIndex(idx);
+                          e.dataTransfer.effectAllowed = 'move';
+                          try {
+                            e.dataTransfer.setData('text/plain', String(idx));
+                          } catch {}
+                        }}
+                        onDragOver={(e) => {
+                          if (!canUpload || draggedIndex === null) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverIndex !== idx) setDragOverIndex(idx);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverIndex === idx) setDragOverIndex(null);
+                        }}
+                        onDrop={async (e) => {
+                          e.preventDefault();
+                          const fromIdx = draggedIndex;
+                          setDraggedIndex(null);
+                          setDragOverIndex(null);
+                          if (!canUpload || fromIdx === null || fromIdx === idx) return;
+
+                          const activeId = mediaItems[currentIndex]?.mbrMediaId;
+                          const reordered = [...mediaItems];
+                          const [moved] = reordered.splice(fromIdx, 1);
+                          reordered.splice(idx, 0, moved);
+                          const withOrder = reordered.map((m, i) => ({
+                            ...m,
+                            mbrMediaSortOrder: i,
+                          }));
+
+                          setMediaItems(withOrder);
+                          const nextActiveIdx = activeId
+                            ? withOrder.findIndex((m) => m.mbrMediaId === activeId)
+                            : idx;
+                          setCurrentIndex(nextActiveIdx >= 0 ? nextActiveIdx : idx);
+
+                          setReordering(true);
+                          setError(null);
+                          try {
+                            if (isSandbox) {
+                              const savedStr = sessionStorage.getItem('sandbox_media');
+                              const existing: MbrMedia[] = savedStr ? JSON.parse(savedStr) : [];
+                              const orderMap = new Map(withOrder.map((m, i) => [m.mbrMediaId, i]));
+                              const updatedSandbox = existing.map((m) =>
+                                orderMap.has(m.mbrMediaId)
+                                  ? { ...m, mbrMediaSortOrder: orderMap.get(m.mbrMediaId) }
+                                  : m
+                              );
+                              sessionStorage.setItem('sandbox_media', JSON.stringify(updatedSandbox));
+                            } else {
+                              await taskApi.reorderMemberMedia(
+                                mbrId,
+                                withOrder.map((m) => m.mbrMediaId)
+                              );
+                            }
+                            window.dispatchEvent(new CustomEvent('media-updated'));
+                            setSuccessMsg('Photo order saved.');
+                            setTimeout(() => setSuccessMsg(null), 2000);
+                          } catch (reorderErr: any) {
+                            console.error('Failed to save photo order:', reorderErr);
+                            setError(reorderErr?.message || 'Could not save new photo order.');
+                          } finally {
+                            setReordering(false);
+                          }
+                        }}
+                        onDragEnd={() => {
+                          setDraggedIndex(null);
+                          setDragOverIndex(null);
+                        }}
                         onClick={() => {
                           setIsEditingDescription(false);
                           setCurrentIndex(idx);
                         }}
-                        className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
-                          isCurrent
+                        title={canUpload ? `Photo ${idx + 1} — drag to reorder` : `Photo ${idx + 1}`}
+                        className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 transition-all shrink-0 ${
+                          canUpload ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                        } ${
+                          isDragging
+                            ? 'opacity-35 scale-90 border-blue-400'
+                            : isDragOver
+                            ? 'border-amber-400 scale-110 ring-2 ring-amber-400/60 opacity-100 shadow-lg'
+                            : isCurrent
                             ? 'border-blue-500 scale-105 shadow-md ring-2 ring-blue-500/40'
                             : 'border-slate-800 opacity-60 hover:opacity-100 hover:border-slate-600'
                         }`}
@@ -769,7 +873,8 @@ export default function MbrPhotoGalleryPanel({
                         <img
                           src={resolveMediaUrl(item.mbrMediaPath)}
                           alt={`Thumbnail ${idx + 1}`}
-                          className="w-full h-full object-cover"
+                          draggable={false}
+                          className="w-full h-full object-cover pointer-events-none"
                         />
                       </button>
                     );

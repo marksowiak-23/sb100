@@ -53,7 +53,7 @@ export default function AccountImageCreditsPanel({
           How do Image Credits work?
         </h2>
         <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-sans max-w-3xl">
-          AI Photo Generation is a creative studio built right into the <strong>Story Editor (Photo Layout)</strong> that turns your written memories into crisp, 2K-resolution photographs—both contemporary and classic heirloom styles. You can generate 6 custom scenes per story, refine any picture through chat, and animate scenes into Living Photos. Image Credits are only charged when you save your selected AI images to a story (at most once per story per day).
+          AI Photo Generation is a creative studio built right into the <strong>Story Editor (Photo Layout)</strong> that turns your written memories into crisp, 2K-resolution photographs—both contemporary and classic heirloom styles. You can generate 4 custom scenes per story, refine any picture through chat, and animate scenes into Living Photos. Image Credits are only charged when you save your selected AI images to a story (at most once per story per day).
         </p>
       </section>
 

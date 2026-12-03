@@ -16,6 +16,16 @@ interface SbMbrRegisterFeatureProps {
   targetStoryMemberId?: string | null;
 }
 
+const FIELD_MAX_LENGTHS = {
+  mbrFirstName: 50,
+  mbrLastName: 60,
+  email: 100,
+  password: 128,
+  confirmPassword: 128,
+} as const;
+
+type LimitedField = keyof typeof FIELD_MAX_LENGTHS;
+
 export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId }: SbMbrRegisterFeatureProps) {
   const [formData, setFormData] = useState({
     email: '',
@@ -35,9 +45,17 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
   const [verifyChallenge, setVerifyChallenge] = useState<{ token: string; maskedEmail: string } | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name } = e.target;
+    let { value } = e.target;
+    if (name in FIELD_MAX_LENGTHS) {
+      const maxLen = FIELD_MAX_LENGTHS[name as LimitedField];
+      if (value.length > maxLen) {
+        value = value.slice(0, maxLen);
+      }
+    }
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
     if (errorMessage) setErrorMessage(null);
   };
@@ -55,8 +73,12 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
       setErrorMessage('Please enter a password.');
       return;
     }
-    if (!formData.password.length || formData.password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters in length.');
+    if (formData.password.length < 8) {
+      setErrorMessage('Password must be at least 8 characters in length.');
+      return;
+    }
+    if (!/[A-Za-z]/.test(formData.password) || !/\d/.test(formData.password)) {
+      setErrorMessage('Password must include at least one letter and one number.');
       return;
     }
     if (formData.password !== formData.confirmPassword) {
@@ -65,6 +87,22 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
     }
     if (!formData.mbrFirstName.trim() || !formData.mbrLastName.trim()) {
       setErrorMessage('Please provide both your first and last name.');
+      return;
+    }
+    if (formData.mbrFirstName.trim().length > FIELD_MAX_LENGTHS.mbrFirstName) {
+      setErrorMessage(`First name cannot exceed ${FIELD_MAX_LENGTHS.mbrFirstName} characters.`);
+      return;
+    }
+    if (formData.mbrLastName.trim().length > FIELD_MAX_LENGTHS.mbrLastName) {
+      setErrorMessage(`Last name cannot exceed ${FIELD_MAX_LENGTHS.mbrLastName} characters.`);
+      return;
+    }
+    if (formData.email.trim().length > FIELD_MAX_LENGTHS.email) {
+      setErrorMessage(`Email address cannot exceed ${FIELD_MAX_LENGTHS.email} characters.`);
+      return;
+    }
+    if (formData.password.length > FIELD_MAX_LENGTHS.password) {
+      setErrorMessage(`Password cannot exceed ${FIELD_MAX_LENGTHS.password} characters.`);
       return;
     }
 
@@ -211,9 +249,16 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
             {/* First & Last Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono mb-1">
-                  First Name <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
+                    First Name <span className="text-rose-500">*</span>
+                  </label>
+                  {formData.mbrFirstName.length >= FIELD_MAX_LENGTHS.mbrFirstName - 10 && (
+                    <span className={`text-[10px] font-mono ${formData.mbrFirstName.length >= FIELD_MAX_LENGTHS.mbrFirstName ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                      {formData.mbrFirstName.length}/{FIELD_MAX_LENGTHS.mbrFirstName}
+                    </span>
+                  )}
+                </div>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -221,6 +266,8 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
                     name="mbrFirstName"
                     value={formData.mbrFirstName}
                     onChange={handleChange}
+                    maxLength={FIELD_MAX_LENGTHS.mbrFirstName}
+                    autoComplete="given-name"
                     placeholder="Eleanor"
                     required
                     className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
@@ -229,9 +276,16 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono mb-1">
-                  Last Name <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
+                    Last Name <span className="text-rose-500">*</span>
+                  </label>
+                  {formData.mbrLastName.length >= FIELD_MAX_LENGTHS.mbrLastName - 10 && (
+                    <span className={`text-[10px] font-mono ${formData.mbrLastName.length >= FIELD_MAX_LENGTHS.mbrLastName ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                      {formData.mbrLastName.length}/{FIELD_MAX_LENGTHS.mbrLastName}
+                    </span>
+                  )}
+                </div>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -239,6 +293,8 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
                     name="mbrLastName"
                     value={formData.mbrLastName}
                     onChange={handleChange}
+                    maxLength={FIELD_MAX_LENGTHS.mbrLastName}
+                    autoComplete="family-name"
                     placeholder="Hartwell"
                     required
                     className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
@@ -249,9 +305,16 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
 
             {/* Email Address */}
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono mb-1">
-                Email Address <span className="text-rose-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
+                  Email Address <span className="text-rose-500">*</span>
+                </label>
+                {formData.email.length >= FIELD_MAX_LENGTHS.email - 15 && (
+                  <span className={`text-[10px] font-mono ${formData.email.length >= FIELD_MAX_LENGTHS.email ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                    {formData.email.length}/{FIELD_MAX_LENGTHS.email}
+                  </span>
+                )}
+              </div>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -259,6 +322,8 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
+                  maxLength={FIELD_MAX_LENGTHS.email}
+                  autoComplete="email"
                   placeholder="eleanor@example.com"
                   required
                   className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
@@ -269,9 +334,16 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
             {/* Password & Confirm Password */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono mb-1">
-                  Password <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
+                    Password <span className="text-rose-500">*</span>
+                  </label>
+                  {formData.password.length >= FIELD_MAX_LENGTHS.password - 20 && (
+                    <span className={`text-[10px] font-mono ${formData.password.length >= FIELD_MAX_LENGTHS.password ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                      {formData.password.length}/{FIELD_MAX_LENGTHS.password}
+                    </span>
+                  )}
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -279,7 +351,9 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="Min 6 chars"
+                    maxLength={FIELD_MAX_LENGTHS.password}
+                    autoComplete="new-password"
+                    placeholder="Min 8 chars, letter + number"
                     required
                     className="w-full pl-9 pr-9 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                   />
@@ -304,6 +378,8 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
                     name="confirmPassword"
                     value={formData.confirmPassword}
                     onChange={handleChange}
+                    maxLength={FIELD_MAX_LENGTHS.confirmPassword}
+                    autoComplete="new-password"
                     placeholder="Repeat password"
                     required
                     className="w-full pl-9 pr-9 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"

@@ -40,35 +40,6 @@ export interface MbrStoryCustomPanelProps {
 
 export type SbMbrStryCustomProps = MbrStoryCustomPanelProps;
 
-const SANDBOX_CUSTOM_TOPICS: TopicCustom[] = [
-  {
-    topicCustomId: 'ct_1',
-    mbrId: '9edb4311-a4bc-428a-8317-833f0f08fea1',
-    topicCustomName: 'Pacific Road Trips',
-    topicCustomTopicDesc: 'Memories, coastal drives, and roadside diner stops along the scenic Pacific Coast Highway.',
-    topicCustomSortOrder: 1,
-    chIntentId: 'c75f4efc-8a83-4084-89a4-e3ab49798d60',
-    topicCustomTopicCreatedAt: '2024-06-15T10:30:00Z',
-    topicCustomUpdatedAt: '2024-06-15T10:30:00Z',
-    mbrCustomTopicId: 'ct_1',
-    mbrCustomTopicName: 'Pacific Road Trips',
-    mbrCustomTopicDesc: 'Memories, coastal drives, and roadside diner stops along the scenic Pacific Coast Highway.'
-  },
-  {
-    topicCustomId: 'ct_2',
-    mbrId: '9edb4311-a4bc-428a-8317-833f0f08fea1',
-    topicCustomName: 'Vintage Book Collecting',
-    topicCustomTopicDesc: 'Hunting for rare first editions and signed memoirs in dusty coastal antiquarian bookshops.',
-    topicCustomSortOrder: 2,
-    chIntentId: 'c75f4efc-8a83-4084-89a4-e3ab49798d60',
-    topicCustomTopicCreatedAt: '2024-08-20T14:15:00Z',
-    topicCustomUpdatedAt: '2024-08-20T14:15:00Z',
-    mbrCustomTopicId: 'ct_2',
-    mbrCustomTopicName: 'Vintage Book Collecting',
-    mbrCustomTopicDesc: 'Hunting for rare first editions and signed memoirs in dusty coastal antiquarian bookshops.'
-  }
-];
-
 const formatDate = (dateStr?: string | null): string => {
   if (!dateStr) return '—';
   try {
@@ -101,7 +72,17 @@ export default function MbrStoryCustomPanel({
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const [mbrId, setMbrId] = useState<string>(memberId || '9edb4311-a4bc-428a-8317-833f0f08fea1');
+  const [mbrId, setMbrId] = useState<string>(() => {
+    if (memberId && memberId !== 'm1') return memberId;
+    try {
+      const stored = sessionStorage.getItem('sb_current_mbr');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed?.mbrId) return parsed.mbrId;
+      }
+    } catch {}
+    return '';
+  });
   const [topicList, setTopicList] = useState<TopicCustom[]>([]);
 
   // Sorting state (default: name ascending)
@@ -328,24 +309,20 @@ export default function MbrStoryCustomPanel({
       if (isSandbox) {
         const saved = sessionStorage.getItem('sandbox_custom_topics');
         if (saved) {
-          loadedTopics = JSON.parse(saved);
-        } else {
-          loadedTopics = SANDBOX_CUSTOM_TOPICS;
-          sessionStorage.setItem('sandbox_custom_topics', JSON.stringify(loadedTopics));
+          try {
+            const parsed = JSON.parse(saved);
+            loadedTopics = Array.isArray(parsed) ? parsed : [];
+          } catch {
+            loadedTopics = [];
+          }
         }
       } else {
         try {
           const dbTopics = await taskApi.getCustomTopics(currentMbrId);
-          if (dbTopics && Array.isArray(dbTopics)) {
-            loadedTopics = dbTopics;
-          } else if (memberId === 'm1') {
-            loadedTopics = SANDBOX_CUSTOM_TOPICS;
-          } else {
-            loadedTopics = [];
-          }
+          loadedTopics = Array.isArray(dbTopics) ? dbTopics : [];
         } catch (e) {
-          console.warn("Could not load custom topics from DB, using fallback sandbox:", e);
-          loadedTopics = SANDBOX_CUSTOM_TOPICS;
+          console.warn("Could not load custom topics from DB:", e);
+          loadedTopics = [];
         }
       }
 

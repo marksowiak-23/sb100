@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
+import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react';
 import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi } from '@/src/services/api';
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
@@ -57,6 +57,12 @@ const componentNameMap: Record<string, string> = {
   'special-events': 'sbMbrStrySpecialEvents',
   milestones: 'sbMbrStrySpecialEvents',
   celebrations: 'sbMbrStrySpecialEvents',
+  event: 'sbMbrStoryEvent',
+  events: 'sbMbrStoryEvent',
+  journal: 'sbMbrStoryJournal',
+  journals: 'sbMbrStoryJournal',
+  'general living': 'sbMbrStoryGeneralLiving',
+  generalliving: 'sbMbrStoryGeneralLiving',
   hobbies: 'sbMbrStryActivity',
   activities: 'sbMbrStryActivity',
   activity: 'sbMbrStryActivity',
@@ -445,89 +451,6 @@ const DEFAULT_STORIES: Record<string, Partial<MbrStory>[]> = {
   ]
 };
 
-const DEFAULT_CUSTOM_TOPICS: TopicCustom[] = [
-  {
-    topicCustomId: 'ct_remember_when',
-    mbrId: '9edb4311-a4bc-428a-8317-833f0f08fea1',
-    topicCustomName: 'Remember When',
-    topicCustomTopicDesc: 'Reflections on pop culture, news of the times, and defining generational moments.',
-    chIntentId: 'c75f4efc-8a83-4084-89a4-e3ab49798d60',
-    mbrCustomTopicId: 'ct_remember_when',
-    mbrCustomTopicName: 'Remember When',
-    mbrCustomTopicDesc: 'Reflections on pop culture, news of the times, and defining generational moments.'
-  },
-  {
-    topicCustomId: 'ct_flashback',
-    mbrId: '9edb4311-a4bc-428a-8317-833f0f08fea1',
-    topicCustomName: 'Flashback',
-    topicCustomTopicDesc: 'Personal trivia sparks, historical snapshots, and memories from days gone by.',
-    chIntentId: 'c75f4efc-8a83-4084-89a4-e3ab49798d60',
-    mbrCustomTopicId: 'ct_flashback',
-    mbrCustomTopicName: 'Flashback',
-    mbrCustomTopicDesc: 'Personal trivia sparks, historical snapshots, and memories from days gone by.'
-  },
-  {
-    topicCustomId: 'ct_1',
-    mbrId: '9edb4311-a4bc-428a-8317-833f0f08fea1',
-    topicCustomName: 'Pacific Road Trips',
-    topicCustomTopicDesc: 'Memories, coastal drives, and roadside diner stops along the scenic Pacific Coast Highway.',
-    chIntentId: 'c75f4efc-8a83-4084-89a4-e3ab49798d60',
-    mbrCustomTopicId: 'ct_1',
-    mbrCustomTopicName: 'Pacific Road Trips',
-    mbrCustomTopicDesc: 'Memories, coastal drives, and roadside diner stops along the scenic Pacific Coast Highway.'
-  },
-  {
-    topicCustomId: 'ct_2',
-    mbrId: '9edb4311-a4bc-428a-8317-833f0f08fea1',
-    topicCustomName: 'Vintage Book Collecting',
-    topicCustomTopicDesc: 'Hunting for rare first editions and signed memoirs in dusty coastal antiquarian bookshops.',
-    chIntentId: 'c75f4efc-8a83-4084-89a4-e3ab49798d60',
-    mbrCustomTopicId: 'ct_2',
-    mbrCustomTopicName: 'Vintage Book Collecting',
-    mbrCustomTopicDesc: 'Hunting for rare first editions and signed memoirs in dusty coastal antiquarian bookshops.'
-  }
-];
-
-const ensureDefaultCustomTopics = (list: TopicCustom[], mbrId: string): TopicCustom[] => {
-  const result = [...list];
-  const otherIntent = DEFAULT_TOPIC_LOOKUP['other']?.chIntentId || 'c75f4efc-8a83-4084-89a4-e3ab49798d60';
-  
-  const hasRememberWhen = result.some(
-    (t) => (t.topicCustomName || t.mbrCustomTopicName || '').trim().toLowerCase() === 'remember when'
-  );
-  if (!hasRememberWhen) {
-    result.unshift({
-      topicCustomId: 'ct_remember_when',
-      mbrId: mbrId,
-      topicCustomName: 'Remember When',
-      topicCustomTopicDesc: 'Reflections on pop culture, news of the times, and defining generational moments.',
-      chIntentId: otherIntent,
-      mbrCustomTopicId: 'ct_remember_when',
-      mbrCustomTopicName: 'Remember When',
-      mbrCustomTopicDesc: 'Reflections on pop culture, news of the times, and defining generational moments.'
-    });
-  }
-
-  const hasFlashback = result.some(
-    (t) => (t.topicCustomName || t.mbrCustomTopicName || '').trim().toLowerCase() === 'flashback'
-  );
-  if (!hasFlashback) {
-    const rwIndex = result.findIndex(t => (t.topicCustomName || t.mbrCustomTopicName || '').trim().toLowerCase() === 'remember when');
-    const insertPos = rwIndex >= 0 ? rwIndex + 1 : 0;
-    result.splice(insertPos, 0, {
-      topicCustomId: 'ct_flashback',
-      mbrId: mbrId,
-      topicCustomName: 'Flashback',
-      topicCustomTopicDesc: 'Personal trivia sparks, historical snapshots, and memories from days gone by.',
-      chIntentId: otherIntent,
-      mbrCustomTopicId: 'ct_flashback',
-      mbrCustomTopicName: 'Flashback',
-      mbrCustomTopicDesc: 'Personal trivia sparks, historical snapshots, and memories from days gone by.'
-    });
-  }
-  return result;
-};
-
 const formatPublishedDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   const parts = dateStr.split('T')[0].split('-');
@@ -806,8 +729,17 @@ export default function StoryEditorPanel({
   const [content, setContent] = useState('');
   const [status, setStatus] = useState('Draft');
 
+  // Unsaved story edit prompt state & refs
+  const [hasUnsavedStoryEdits, setHasUnsavedStoryEdits] = useState(false);
+  const [showUnsavedSavePrompt, setShowUnsavedSavePrompt] = useState(false);
+  const [savePromptSource, setSavePromptSource] = useState<'edit' | 'storymate'>('edit');
+  const storyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastSavedContentRef = useRef<string>('');
+  const isStoryBoxFocusedRef = useRef<boolean>(false);
+
   // Story Layout & Header Photo state
   const [storyLayout, setStoryLayout] = useState<StoryLayoutType>('default');
+  const [isLayoutSectionCollapsed, setIsLayoutSectionCollapsed] = useState<boolean>(false);
   const [headerPhotoUrl, setHeaderPhotoUrl] = useState<string>('');
   const [headerPhotoCaption, setHeaderPhotoCaption] = useState<string>('');
   const [headerPhotoStyle, setHeaderPhotoStyle] = useState<HeaderPhotoStyle>('banner');
@@ -949,8 +881,141 @@ export default function StoryEditorPanel({
     }
   };
 
+  const [removingHeaderPhoto, setRemovingHeaderPhoto] = useState(false);
+
+  const handleRemoveCurrentHeaderPhoto = async (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (removingHeaderPhoto) return;
+
+    const targetPhoto = storyGalleryPhotos.find(
+      (p) => (p.mbrMediaUrl || p.mbrMediaPath) === displayPhotoUrl
+    );
+
+    if (!targetPhoto || !targetPhoto.mbrMediaId) {
+      setHeaderPhotoUrl('');
+      setHeaderPhotoCaption('');
+      if (activeStoryId) {
+        sessionStorage.removeItem(`story_header_photo_${activeStoryId}`);
+        sessionStorage.removeItem(`story_header_caption_${activeStoryId}`);
+      }
+      return;
+    }
+
+    setRemovingHeaderPhoto(true);
+    setError(null);
+    try {
+      if (isSandbox) {
+        const saved = sessionStorage.getItem('sandbox_media');
+        if (saved) {
+          try {
+            const parsed: MbrMedia[] = JSON.parse(saved);
+            const filtered = parsed.filter((m) => m.mbrMediaId !== targetPhoto.mbrMediaId);
+            sessionStorage.setItem('sandbox_media', JSON.stringify(filtered));
+          } catch {}
+        }
+      } else {
+        const rawPath = targetPhoto.mbrMediaPath || targetPhoto.mbrMediaUrl || '';
+        const gcsPrefix = 'https://storage.googleapis.com/sb-media-01/';
+        const readPrefix = '/media/read/';
+        let objectName = '';
+        if (rawPath.startsWith(gcsPrefix)) {
+          objectName = rawPath.substring(gcsPrefix.length);
+        } else if (rawPath.includes(readPrefix)) {
+          objectName = rawPath.substring(rawPath.indexOf(readPrefix) + readPrefix.length);
+        }
+        if (objectName) {
+          await mediaApi.deleteMedia(objectName).catch(() => {});
+        }
+        await taskApi.deleteMemberMedia(targetPhoto.mbrMediaId);
+      }
+
+      // Remove from local photo lists immediately
+      setAvailableStoryPhotos((prev) =>
+        prev.filter((p) => p.mbrMediaId !== targetPhoto.mbrMediaId)
+      );
+
+      const remaining = storyGalleryPhotos.filter(
+        (p) => p.mbrMediaId !== targetPhoto.mbrMediaId
+      );
+      if (remaining.length > 0) {
+        const nextPhoto = remaining[Math.min(currentPhotoIdx, remaining.length - 1)];
+        const nextUrl = nextPhoto?.mbrMediaUrl || nextPhoto?.mbrMediaPath || '';
+        setHeaderPhotoUrl(nextUrl);
+        setHeaderPhotoCaption(nextPhoto?.mbrMediaDesc || '');
+        if (activeStoryId) {
+          sessionStorage.setItem(`story_header_photo_${activeStoryId}`, nextUrl);
+          if (nextPhoto?.mbrMediaDesc) {
+            sessionStorage.setItem(`story_header_caption_${activeStoryId}`, nextPhoto.mbrMediaDesc);
+          } else {
+            sessionStorage.removeItem(`story_header_caption_${activeStoryId}`);
+          }
+        }
+      } else {
+        setHeaderPhotoUrl('');
+        setHeaderPhotoCaption('');
+        if (activeStoryId) {
+          sessionStorage.removeItem(`story_header_photo_${activeStoryId}`);
+          sessionStorage.removeItem(`story_header_caption_${activeStoryId}`);
+        }
+      }
+
+      loadStoryPhotoCounts();
+      window.dispatchEvent(
+        new CustomEvent('media-updated', {
+          detail: { storyId: activeStoryId, mbrId: resolvedMbrId },
+        })
+      );
+    } catch (err: any) {
+      setError(`Failed to remove photo: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setRemovingHeaderPhoto(false);
+    }
+  };
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Intercept any click outside the story edit form / StoryMate / open modals while there are unsaved story edits
+  // so the app never navigates away before the user chooses whether to save or continue editing.
+  useEffect(() => {
+    if (!isEditing || readOnly || !hasUnsavedStoryEdits || showUnsavedSavePrompt || saving) {
+      return;
+    }
+
+    const handleDocumentClickCapture = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+
+      // Allow interacting with controls inside the story edit form (textarea, title, layout, AI Voice, StoryMate button, Save, Cancel)
+      if (target.closest('[data-story-edit-form="true"]')) return;
+      // Allow interacting with StoryMate AI panel
+      if (target.closest('#story-mate-panel')) return;
+      // Allow interacting with any open modal / dialog
+      if (target.closest('[data-story-editor-modal="true"], [role="dialog"], .fixed.inset-0')) return;
+
+      // Intercept navigation / external clicks before they unmount or switch stories/topics
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === 'function') {
+        e.stopImmediatePropagation();
+      }
+
+      setSavePromptSource('edit');
+      setShowUnsavedSavePrompt(true);
+    };
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+
+    document.addEventListener('click', handleDocumentClickCapture, true);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      document.removeEventListener('click', handleDocumentClickCapture, true);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isEditing, readOnly, hasUnsavedStoryEdits, showUnsavedSavePrompt, saving]);
   const [deleting, setDeleting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -1020,9 +1085,60 @@ export default function StoryEditorPanel({
   // Photo Gallery & Media Modal State for Stories
   const [showPhotoGalleryModal, setShowPhotoGalleryModal] = useState(false);
   const [showAiVoiceModal, setShowAiVoiceModal] = useState(false);
+  const [showEditAiVoiceWarningModal, setShowEditAiVoiceWarningModal] = useState(false);
+  const [checkingEditAiVoice, setCheckingEditAiVoice] = useState(false);
+  const originalTitleBeforeEditRef = useRef<string>('');
+  const [storyAudioRefreshKey, setStoryAudioRefreshKey] = useState(0);
+  const [generatedStoryAudio, setGeneratedStoryAudio] = useState<MbrMedia | null | undefined>(undefined);
   const [showNoVoiceCreditsModal, setShowNoVoiceCreditsModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [showStoryPrivacyModal, setShowStoryPrivacyModal] = useState(false);
+  const [showChangeTopicModal, setShowChangeTopicModal] = useState(false);
+  const [selectedNewTopicId, setSelectedNewTopicId] = useState<string>('');
+  const [changingTopic, setChangingTopic] = useState(false);
+  const [changeTopicError, setChangeTopicError] = useState<string | null>(null);
+
+  const availableTopicOptions = useMemo(() => {
+    const byId = new Map<string, {
+      topicId: string;
+      topicName: string;
+      topicFullName: string;
+      topicComponent: string;
+      chIntentId?: string;
+    }>();
+
+    if (dbTopics.length > 0) {
+      dbTopics.forEach((t) => {
+        const nameLower = (t.topicName || '').toLowerCase().trim();
+        if (!t.topicId || nameLower === 'profile') return;
+        const label = t.topicFullName || t.topicName;
+        const comp = t.topicComponent || componentNameMap[nameLower] || 'sbMbrStryCustom';
+        byId.set(t.topicId, {
+          topicId: t.topicId,
+          topicName: t.topicName,
+          topicFullName: label,
+          topicComponent: comp,
+          chIntentId: t.chIntentId,
+        });
+      });
+    } else {
+      Object.entries(DEFAULT_TOPIC_LOOKUP).forEach(([key, val]) => {
+        if (!val?.topicId || key === 'profile' || byId.has(val.topicId)) return;
+        const label = key.replace(/\b\w/g, (c) => c.toUpperCase());
+        byId.set(val.topicId, {
+          topicId: val.topicId,
+          topicName: label,
+          topicFullName: label,
+          topicComponent: componentNameMap[key] || 'sbMbrStryCustom',
+          chIntentId: val.chIntentId,
+        });
+      });
+    }
+
+    return Array.from(byId.values()).sort((a, b) =>
+      a.topicFullName.localeCompare(b.topicFullName)
+    );
+  }, [dbTopics]);
   const [showExhaustedCreditsModal, setShowExhaustedCreditsModal] = useState(false);
   const [exhaustedActionAttempted, setExhaustedActionAttempted] = useState<string>('');
   const [storyPhotosCountMap, setStoryPhotosCountMap] = useState<Record<string, number>>({});
@@ -1336,6 +1452,9 @@ export default function StoryEditorPanel({
           );
         });
         setSuccessMsg('Story rewritten and replaced by StoryMate AI!');
+        if (!readOnly) {
+          setHasUnsavedStoryEdits(true);
+        }
       }
     };
     window.addEventListener('update-story-editor-content', handleContentUpdate);
@@ -1644,7 +1763,26 @@ Output Rules:
         } else {
           setStories(list);
           if (list.length > 0) {
-            selectStory(list[0]);
+            let pendingEditId: string | null = null;
+            try {
+              pendingEditId = sessionStorage.getItem('sb_pending_edit_story_id');
+            } catch {}
+            const pendingStory = pendingEditId
+              ? list.find((s) => s.mbrStoryId === pendingEditId)
+              : null;
+            if (pendingStory) {
+              try {
+                sessionStorage.removeItem('sb_pending_edit_story_id');
+              } catch {}
+              selectStory(pendingStory);
+              setIsEditing(true);
+              setSuccessMsg(`Moved story to ${topicTitle} — ready to continue editing.`);
+              setTimeout(() => {
+                document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 120);
+            } else {
+              selectStory(list[0]);
+            }
           }
         }
         loadStoryPhotoCounts(resolvedMbrId);
@@ -1915,8 +2053,27 @@ Output Rules:
             console.warn("Could not retrieve story stats:", statErr);
           }
 
-          const defaultStory = (readOnly ? sorted.find(s => (s.mbrStoryPublishStatusCd || '').toLowerCase() === 'published') : null) || sorted[0];
-          selectStory(defaultStory);
+          let pendingEditId: string | null = null;
+          try {
+            pendingEditId = sessionStorage.getItem('sb_pending_edit_story_id');
+          } catch {}
+          const pendingStory = pendingEditId
+            ? sorted.find((s) => s.mbrStoryId === pendingEditId)
+            : null;
+          if (pendingStory) {
+            try {
+              sessionStorage.removeItem('sb_pending_edit_story_id');
+            } catch {}
+            selectStory(pendingStory);
+            setIsEditing(true);
+            setSuccessMsg(`Moved story to ${topicTitle} — ready to continue editing.`);
+            setTimeout(() => {
+              document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
+          } else {
+            const defaultStory = (readOnly ? sorted.find(s => (s.mbrStoryPublishStatusCd || '').toLowerCase() === 'published') : null) || sorted[0];
+            selectStory(defaultStory);
+          }
         } else {
           setStories([]);
           setActiveStoryId(null);
@@ -1937,13 +2094,18 @@ Output Rules:
 
   const selectStory = (story: Partial<MbrStory>, isUserClick = false) => {
     setActiveStoryId(story.mbrStoryId || null);
+    setGeneratedStoryAudio(undefined);
     setTitle(story.mbrStoryTitle || '');
+    originalTitleBeforeEditRef.current = story.mbrStoryTitle || '';
     const parsed = parseStoryLayout(story.mbrStoryContent || '', story.mbrStoryId, story);
     setStoryLayout(parsed.layout);
     setHeaderPhotoUrl(parsed.photoUrl);
     setHeaderPhotoCaption(parsed.caption);
     setHeaderPhotoStyle(parsed.style);
     setContent(parsed.bodyContent);
+    lastSavedContentRef.current = parsed.bodyContent;
+    setHasUnsavedStoryEdits(false);
+    setShowUnsavedSavePrompt(false);
     setStatus(story.mbrStoryPublishStatusCd || 'Draft');
     setActiveThreadId(story.mbrStoryThreadID);
     setActiveIntentId(story.chIntentId || resolvedChIntentId);
@@ -2040,35 +2202,19 @@ Output Rules:
         const saved = sessionStorage.getItem('sandbox_custom_topics');
         if (saved) {
           try {
-            list = ensureDefaultCustomTopics(JSON.parse(saved), currentMbrId);
+            const parsed = JSON.parse(saved);
+            list = Array.isArray(parsed) ? parsed : [];
           } catch {
-            list = ensureDefaultCustomTopics(DEFAULT_CUSTOM_TOPICS, currentMbrId);
+            list = [];
           }
-        } else {
-          list = ensureDefaultCustomTopics(DEFAULT_CUSTOM_TOPICS, currentMbrId);
-          sessionStorage.setItem('sandbox_custom_topics', JSON.stringify(list));
         }
       } else {
         try {
           const dbTopics = await taskApi.getCustomTopics(currentMbrId);
-          if (Array.isArray(dbTopics) && dbTopics.length > 0) {
-            list = ensureDefaultCustomTopics(dbTopics, currentMbrId);
-          } else {
-            const saved = sessionStorage.getItem('sandbox_custom_topics');
-            if (saved) {
-              list = ensureDefaultCustomTopics(JSON.parse(saved), currentMbrId);
-            } else {
-              list = ensureDefaultCustomTopics(DEFAULT_CUSTOM_TOPICS, currentMbrId);
-            }
-          }
+          list = Array.isArray(dbTopics) ? dbTopics : [];
         } catch (err) {
-          console.warn("Could not load custom topics from DB, checking sandbox:", err);
-          const saved = sessionStorage.getItem('sandbox_custom_topics');
-          if (saved) {
-            list = ensureDefaultCustomTopics(JSON.parse(saved), currentMbrId);
-          } else {
-            list = ensureDefaultCustomTopics(DEFAULT_CUSTOM_TOPICS, currentMbrId);
-          }
+          console.warn("Could not load custom topics from DB:", err);
+          list = [];
         }
       }
       setCustomTopics(list);
@@ -2079,6 +2225,8 @@ Output Rules:
         } else if (!selectedCustomTopic || !list.some(t => (t.topicCustomId || t.mbrCustomTopicId) === (selectedCustomTopic.topicCustomId || selectedCustomTopic.mbrCustomTopicId))) {
           setSelectedCustomTopic(list[0]);
         }
+      } else {
+        setSelectedCustomTopic(null);
       }
       return list;
     } catch (err) {
@@ -2154,6 +2302,8 @@ Output Rules:
     setActiveStoryId(newId);
     setTitle(question);
     setContent('');
+    lastSavedContentRef.current = '';
+    setHasUnsavedStoryEdits(false);
     setStatus('Draft');
     setActiveIntentId(newStory.chIntentId);
     setIsEditing(true);
@@ -2191,6 +2341,8 @@ Output Rules:
     setActiveStoryId(newId);
     setTitle(newStory.mbrStoryTitle!);
     setContent('');
+    lastSavedContentRef.current = '';
+    setHasUnsavedStoryEdits(false);
     setStatus('Draft');
     setActiveIntentId(customIntentId);
     setIsEditing(true);
@@ -2329,8 +2481,7 @@ Output Rules:
             topicCustomTopicDesc: editTopicDesc.trim() || undefined
           });
           const refreshed = await taskApi.getCustomTopics(currentMbrId);
-          const withDefaults = ensureDefaultCustomTopics(refreshed, currentMbrId);
-          setCustomTopics(withDefaults);
+          setCustomTopics(Array.isArray(refreshed) ? refreshed : []);
         } catch (err: any) {
           console.warn("Could not update custom topic in DB, updating locally:", err);
           const nextList = customTopics.map((t) => (t.topicCustomId || t.mbrCustomTopicId) === id ? updatedCt : t);
@@ -2366,7 +2517,7 @@ Output Rules:
         } catch {}
       }
 
-      if (isSandbox || id.startsWith('ct_remember') || id.startsWith('ct_flash') || id.startsWith('ct_')) {
+      if (isSandbox || id.startsWith('ct_')) {
         const nextList = customTopics.filter((t) => (t.topicCustomId || t.mbrCustomTopicId) !== id);
         setCustomTopics(nextList);
         sessionStorage.setItem('sandbox_custom_topics', JSON.stringify(nextList));
@@ -2377,10 +2528,10 @@ Output Rules:
         try {
           await taskApi.deleteCustomTopic(id);
           const refreshed = await taskApi.getCustomTopics(currentMbrId);
-          const withDefaults = ensureDefaultCustomTopics(refreshed, currentMbrId);
-          setCustomTopics(withDefaults);
+          const nextTopics = Array.isArray(refreshed) ? refreshed : [];
+          setCustomTopics(nextTopics);
           if ((selectedCustomTopic?.topicCustomId || selectedCustomTopic?.mbrCustomTopicId) === id) {
-            setSelectedCustomTopic(withDefaults[0] || null);
+            setSelectedCustomTopic(nextTopics[0] || null);
           }
         } catch (err: any) {
           console.warn("Could not delete custom topic from DB, deleting locally:", err);
@@ -2424,6 +2575,8 @@ Output Rules:
     setActiveStoryId(newId);
     setTitle(newStory.mbrStoryTitle!);
     setContent('');
+    lastSavedContentRef.current = '';
+    setHasUnsavedStoryEdits(false);
     setStoryLayout('default');
     setHeaderPhotoUrl('');
     setHeaderPhotoCaption('');
@@ -2521,6 +2674,8 @@ Output Rules:
       setActiveStoryId(newId);
       setTitle(initialShortTitle);
       setContent('');
+      lastSavedContentRef.current = '';
+      setHasUnsavedStoryEdits(false);
       setStoryLayout('default');
       setHeaderPhotoUrl('');
       setHeaderPhotoCaption('');
@@ -2581,7 +2736,158 @@ Output Rules:
     matchedTopic
   ]);
 
+  const handleOpenChangeTopicModal = () => {
+    setChangeTopicError(null);
+    const currentId =
+      (activeStory?.topicId && isUuid(activeStory.topicId) ? activeStory.topicId : null) ||
+      (resolvedTopicId && isUuid(resolvedTopicId) ? resolvedTopicId : null) ||
+      availableTopicOptions[0]?.topicId ||
+      '';
+    setSelectedNewTopicId(currentId);
+    setShowChangeTopicModal(true);
+  };
+
+  const handleConfirmChangeTopic = async () => {
+    if (!title.trim()) {
+      setChangeTopicError('Please enter a story title before moving this story.');
+      return;
+    }
+    const targetTopic = availableTopicOptions.find((t) => t.topicId === selectedNewTopicId);
+    if (!targetTopic) {
+      setChangeTopicError('Please choose a valid topic category.');
+      return;
+    }
+
+    setChangingTopic(true);
+    setChangeTopicError(null);
+
+    try {
+      const currentMbrId = await resolveCurrentMbrId(memberId, resolvedMbrId);
+      setResolvedMbrId(currentMbrId);
+
+      const targetNameLower = (targetTopic.topicName || '').toLowerCase().trim();
+      const targetStoryTypeCd = (
+        targetNameLower === 'family' || targetTopic.topicComponent === 'sbMbrStryFamilyMember'
+          ? 'sbMbrStryFamly'
+          : targetTopic.topicComponent || componentNameMap[targetNameLower] || 'sbMbrStryCustom'
+      ).slice(0, 40);
+      const targetTopicLabel = (targetTopic.topicFullName || targetTopic.topicName).slice(0, 40);
+      const targetChIntentId =
+        targetTopic.chIntentId ||
+        DEFAULT_TOPIC_LOOKUP[targetNameLower]?.chIntentId ||
+        activeStory?.chIntentId ||
+        resolvedChIntentId;
+
+      const version = activeStory ? (activeStory.mbrStoryVersion || 1) : 1;
+      const todayDateStr = new Date().toISOString().split('T')[0];
+
+      let finalContent = content.replace(/^<!--story-layout:[\s\S]*?-->\s*/, '');
+      if (storyLayout === 'news_header' && headerPhotoUrl) {
+        const meta = {
+          layout: storyLayout,
+          headerPhotoUrl,
+          headerPhotoCaption,
+          headerPhotoStyle,
+        };
+        finalContent = `<!--story-layout:${JSON.stringify(meta)}-->\n\n${finalContent}`;
+      }
+
+      const updatedStory: Partial<MbrStory> = {
+        mbrStoryId: activeStoryId && !activeStoryId.startsWith('temp_') ? activeStoryId : undefined,
+        mbrStoryTitle: title.trim().slice(0, 240),
+        mbrStoryContent: finalContent,
+        mbrStoryLayoutCd: storyLayout,
+        mbrStoryHeaderPhotoUrl: headerPhotoUrl || undefined,
+        mbrStoryHeaderPhotoCaption: headerPhotoCaption || undefined,
+        mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner',
+        mbrStoryPublishStatusCd: status,
+        mbrStoryPublishedDate:
+          (status || '').toLowerCase() === 'published'
+            ? activeStory?.mbrStoryPublishedDate || todayDateStr
+            : activeStory?.mbrStoryPublishedDate,
+        mbrStoryTypeCd: targetStoryTypeCd,
+        mbrStorySubordinateId: undefined,
+        mbrStoryTopicName: targetTopicLabel,
+        mbrMbrId: currentMbrId,
+        mbrStoryVersion: version,
+        mbrStoryThreadID: activeThreadId ? activeThreadId.slice(0, 88) : undefined,
+        chIntentId: targetChIntentId,
+        topicId: targetTopic.topicId,
+        mbrCustomTopicId: undefined,
+        mbrStoryOriginalId: isUuid(activeStory?.mbrStoryOriginalId)
+          ? activeStory?.mbrStoryOriginalId
+          : undefined,
+      };
+
+      let savedStoryId = activeStoryId || `st_${Date.now()}`;
+
+      if (isSandbox) {
+        const oldStoryTypeCd =
+          topicId === 'family' || componentName === 'sbMbrStryFamilyMember' || componentName === 'sbMbrStryFamly'
+            ? 'sbMbrStryFamly'
+            : componentName || componentNameMap[topicId?.toLowerCase()] || topicId || 'sbMbrStryCustom';
+        const oldSandboxKey = `sandbox_stories_${oldStoryTypeCd}_${subordinateId || 'all'}`;
+        const newSandboxKey = `sandbox_stories_${targetStoryTypeCd}_all`;
+
+        const sandboxStory: Partial<MbrStory> = {
+          ...updatedStory,
+          mbrStoryId: savedStoryId,
+        };
+
+        // Remove from old sandbox list
+        const remainingOld = stories.filter((s) => s.mbrStoryId !== activeStoryId);
+        sessionStorage.setItem(oldSandboxKey, JSON.stringify(remainingOld));
+
+        // Add to new sandbox list
+        let targetList: Partial<MbrStory>[] = [];
+        try {
+          const existingStr = sessionStorage.getItem(newSandboxKey);
+          if (existingStr) targetList = JSON.parse(existingStr);
+        } catch {}
+        targetList = [sandboxStory, ...targetList.filter((s) => s.mbrStoryId !== savedStoryId)];
+        sessionStorage.setItem(newSandboxKey, JSON.stringify(targetList));
+      } else {
+        let savedResult: MbrStory;
+        if (activeStoryId && !activeStoryId.startsWith('temp_')) {
+          savedResult = await taskApi.updateStory(activeStoryId, updatedStory);
+        } else {
+          savedResult = await taskApi.createStory(updatedStory);
+        }
+        savedStoryId = savedResult.mbrStoryId;
+      }
+
+      playUiSound('STORY_SAVE');
+      logStoryEditorEvent(
+        'STORY_UPDATE',
+        `Member moved story '${title.trim()}' to topic '${targetTopic.topicFullName}'`,
+        { mbrStoryId: savedStoryId, newTopicId: targetTopic.topicId, newTopicName: targetTopic.topicName }
+      );
+
+      try {
+        sessionStorage.setItem('sb_pending_edit_story_id', savedStoryId);
+        sessionStorage.setItem('sb_author_active_section', targetTopic.topicName);
+      } catch {}
+
+      setShowChangeTopicModal(false);
+      window.dispatchEvent(new CustomEvent('stats-updated'));
+      window.dispatchEvent(
+        new CustomEvent('author-navigate-section', {
+          detail: {
+            section: targetTopic.topicName,
+            storyId: savedStoryId,
+            editMode: true,
+          },
+        })
+      );
+    } catch (err: any) {
+      setChangeTopicError(err?.message || 'Unable to move story to the selected topic.');
+    } finally {
+      setChangingTopic(false);
+    }
+  };
+
   const handleSave = async () => {
+    setShowUnsavedSavePrompt(false);
     if (!title.trim()) {
       setError('Story title is required.');
       return;
@@ -2710,6 +3016,19 @@ Output Rules:
         return;
       }
 
+      // Check if the story title or body text actually changed during this edit session
+      const storyTextChanged =
+        title.trim() !== (originalTitleBeforeEditRef.current || '').trim() ||
+        content !== (lastSavedContentRef.current || '');
+
+      let aiVoiceInvalidated = false;
+      if (storyTextChanged && activeStoryId && !activeStoryId.startsWith('temp_')) {
+        const deletedVoice = await deleteStoryAiVoiceNarration(activeStoryId, currentMbrId);
+        if (deletedVoice || activeStory?.mbrStoryAiVoiceFlag) {
+          aiVoiceInvalidated = true;
+        }
+      }
+
       const updatedStory: Partial<MbrStory> = {
         mbrStoryId: (activeStoryId && !activeStoryId.startsWith('temp_')) ? activeStoryId : undefined,
         mbrStoryTitle: title.trim().slice(0, 240),
@@ -2730,6 +3049,9 @@ Output Rules:
         topicId: validTopicId,
         mbrCustomTopicId: validCustomTopicId,
         mbrStoryOriginalId: isUuid(activeStory?.mbrStoryOriginalId) ? activeStory?.mbrStoryOriginalId : undefined,
+        ...(aiVoiceInvalidated
+          ? { mbrStoryAiVoiceFlag: false, mbrStoryAiVoiceDate: null as any }
+          : {}),
       };
 
       if (isSandbox) {
@@ -2746,7 +3068,11 @@ Output Rules:
         }
         setStories(nextList);
         sessionStorage.setItem(sandboxKey, JSON.stringify(nextList));
-        setSuccessMsg('Story saved successfully to Sandbox!');
+        setSuccessMsg(
+          aiVoiceInvalidated
+            ? 'Story saved! Previous AI Voice Narration was removed because the story changed.'
+            : 'Story saved successfully to Sandbox!'
+        );
       playUiSound('STORY_SAVE');
         const isExistingSandboxStory = Boolean(activeStoryId && !activeStoryId.startsWith('temp_'));
         const sandboxEventCd = (status || '').toLowerCase() === 'published'
@@ -2772,17 +3098,27 @@ Output Rules:
         }
         
         // Update local state stories list
+        const finalSavedResult: MbrStory = aiVoiceInvalidated
+          ? { ...savedResult, mbrStoryAiVoiceFlag: false, mbrStoryAiVoiceDate: undefined }
+          : savedResult;
         const nextList = stories.map((s) =>
-          s.mbrStoryId === activeStoryId ? savedResult : s
+          s.mbrStoryId === activeStoryId ? finalSavedResult : s
         );
         if (!stories.some((s) => s.mbrStoryId === activeStoryId)) {
-          nextList.push(savedResult);
+          nextList.push(finalSavedResult);
         }
         setStories(nextList);
-        setActiveStoryId(savedResult.mbrStoryId);
-        setSuccessMsg('Story saved successfully to database!');
+        setActiveStoryId(finalSavedResult.mbrStoryId);
+        setSuccessMsg(
+          aiVoiceInvalidated
+            ? 'Story saved! Previous AI Voice Narration was removed because the story changed.'
+            : 'Story saved successfully to database!'
+        );
       playUiSound('STORY_SAVE');
       }
+      originalTitleBeforeEditRef.current = title.trim();
+      lastSavedContentRef.current = content;
+      setHasUnsavedStoryEdits(false);
       setIsEditing(false);
     } catch (err: any) {
       setError(`Failed to save story: ${err.message}`);
@@ -3172,9 +3508,123 @@ Output Rules:
     }
   };
 
-  const handleEditClick = () => {
+  const isMatchingStoryAudioMedia = (m: MbrMedia, targetStoryId: string) =>
+    Boolean(
+      targetStoryId &&
+      m.mbrMediaSubordinateId === targetStoryId &&
+      (
+        isAudioMedia(m) ||
+        (m.mbrMediaMimeType && m.mbrMediaMimeType.toLowerCase().startsWith('audio/')) ||
+        (m.mbrMediaOriginalFilename && (m.mbrMediaOriginalFilename.toLowerCase().endsWith('.mp3') || m.mbrMediaOriginalFilename.toLowerCase().endsWith('.wav'))) ||
+        (m.mbrMediaDescription && m.mbrMediaDescription.toLowerCase().includes('narration'))
+      )
+    );
+
+  const findStoryAiVoiceMediaList = async (targetStoryId: string, overrideMbrId?: string): Promise<MbrMedia[]> => {
+    if (!targetStoryId || targetStoryId.startsWith('temp_')) return [];
+    if (isSandbox) {
+      const saved = sessionStorage.getItem('sandbox_media');
+      if (!saved) return [];
+      try {
+        const parsed: MbrMedia[] = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed.filter((m) => isMatchingStoryAudioMedia(m, targetStoryId)) : [];
+      } catch {
+        return [];
+      }
+    }
+    const mbrIdToUse = overrideMbrId || (await resolveCurrentMbrId(memberId, resolvedMbrId));
+    if (!mbrIdToUse) return [];
+    const mediaList = await taskApi.getMemberMedia(mbrIdToUse).catch(() => []);
+    return Array.isArray(mediaList) ? mediaList.filter((m) => isMatchingStoryAudioMedia(m, targetStoryId)) : [];
+  };
+
+  const deleteStoryAiVoiceNarration = async (targetStoryId: string, overrideMbrId?: string): Promise<boolean> => {
+    if (!targetStoryId || targetStoryId.startsWith('temp_')) return false;
+    const matchingAudio = await findStoryAiVoiceMediaList(targetStoryId, overrideMbrId);
+    const hadFlag = Boolean(activeStory?.mbrStoryAiVoiceFlag);
+    if (matchingAudio.length === 0 && !hadFlag) {
+      return false;
+    }
+
+    if (isSandbox) {
+      const saved = sessionStorage.getItem('sandbox_media');
+      if (saved) {
+        try {
+          const parsed: MbrMedia[] = JSON.parse(saved);
+          const filtered = parsed.filter((m) => !isMatchingStoryAudioMedia(m, targetStoryId));
+          sessionStorage.setItem('sandbox_media', JSON.stringify(filtered));
+        } catch {}
+      }
+    } else {
+      const gcsPrefix = 'https://storage.googleapis.com/sb-media-01/';
+      const readPrefix = '/media/read/';
+      await Promise.all(
+        matchingAudio.map(async (audioMedia) => {
+          const rawPath = audioMedia.mbrMediaPath || '';
+          let objectName = '';
+          if (rawPath.startsWith(gcsPrefix)) {
+            objectName = rawPath.substring(gcsPrefix.length);
+          } else if (rawPath.includes(readPrefix)) {
+            objectName = rawPath.substring(rawPath.indexOf(readPrefix) + readPrefix.length);
+          }
+          if (objectName) {
+            await mediaApi.deleteMedia(objectName).catch(() => {});
+          }
+          if (audioMedia.mbrMediaId) {
+            await taskApi.deleteMemberMedia(audioMedia.mbrMediaId).catch((err) => {
+              console.warn('Could not delete invalidated AI voice media record:', err);
+            });
+          }
+        })
+      );
+    }
+
+    logStoryEditorEvent(
+      'AUDIO_DELETE',
+      `Deleted invalidated AI voice narration for story '${title || targetStoryId}' after story edits were saved`,
+      { mbrStoryId: targetStoryId }
+    );
+
+    setGeneratedStoryAudio(null);
+    setStoryAudioRefreshKey((k) => k + 1);
+    window.dispatchEvent(new CustomEvent('stop-storybook-tts'));
+    window.dispatchEvent(
+      new CustomEvent('media-updated', {
+        detail: { storyId: targetStoryId, mbrId: overrideMbrId || resolvedMbrId },
+      })
+    );
+    window.dispatchEvent(
+      new CustomEvent('update-story-editor-content', {
+        detail: { storyId: targetStoryId },
+      })
+    );
+    return true;
+  };
+
+  const handleEditClick = async () => {
     setError(null);
     setSuccessMsg(null);
+    originalTitleBeforeEditRef.current = title;
+
+    if (activeStoryId && !activeStoryId.startsWith('temp_')) {
+      setCheckingEditAiVoice(true);
+      try {
+        const existingAudio = await findStoryAiVoiceMediaList(activeStoryId);
+        const hasExistingVoice =
+          existingAudio.length > 0 ||
+          Boolean(generatedStoryAudio?.mbrMediaPath || generatedStoryAudio?.mbrMediaUrl) ||
+          Boolean(activeStory?.mbrStoryAiVoiceFlag);
+        if (hasExistingVoice) {
+          setShowEditAiVoiceWarningModal(true);
+          return;
+        }
+      } catch (err) {
+        console.warn('Could not check existing AI voice narration before edit:', err);
+      } finally {
+        setCheckingEditAiVoice(false);
+      }
+    }
+
     if ((status || '').toLowerCase() === 'published') {
       setShowUnpublishEditModal(true);
       return;
@@ -3182,6 +3632,19 @@ Output Rules:
     logStoryEditorEvent(
       'STORY_EDIT_OPEN',
       `Member opened story editor for '${title || activeStoryId || topicTitle}'`
+    );
+    setIsEditing(true);
+  };
+
+  const handleConfirmEditWithAiVoiceWarning = () => {
+    setShowEditAiVoiceWarningModal(false);
+    if ((status || '').toLowerCase() === 'published') {
+      setShowUnpublishEditModal(true);
+      return;
+    }
+    logStoryEditorEvent(
+      'STORY_EDIT_OPEN',
+      `Member opened story editor for '${title || activeStoryId || topicTitle}' (acknowledged AI voice invalidation warning)`
     );
     setIsEditing(true);
   };
@@ -3250,6 +3713,8 @@ Output Rules:
   };
 
   const handleCancel = () => {
+    setShowUnsavedSavePrompt(false);
+    setHasUnsavedStoryEdits(false);
     setIsEditing(false);
     setError(null);
     setSuccessMsg(null);
@@ -3725,12 +4190,23 @@ Output Rules:
         </div>
       ) : isEditing ? (
         /* EDIT MODE */
-        <div className="flex flex-col gap-4">
+        <div data-story-edit-form="true" className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 font-sans">
               <span className="font-mono text-[10px] uppercase font-bold text-slate-400 tracking-wider">Topic:</span>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
-                {activeStory?.mbrStoryTopicName || (subordinateName ? `${topicTitle} (${subordinateName})` : topicTitle)}
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+                <span>{activeStory?.mbrStoryTopicName || (subordinateName ? `${topicTitle} (${subordinateName})` : topicTitle)}</span>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={handleOpenChangeTopicModal}
+                    title="Change story topic"
+                    aria-label="Change story topic"
+                    className="p-0.5 rounded-full text-amber-600 hover:text-amber-900 hover:bg-amber-200/70 transition-colors cursor-pointer"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                  </button>
+                )}
               </span>
             </div>
             {status && (
@@ -3759,18 +4235,51 @@ Output Rules:
 
           {/* Story Layout & Header Photo Customizer */}
           <div className="bg-[#FAF8F5] border border-[#EFECE7] rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Layout className="w-4 h-4 text-blue-600" />
-                <span className="text-xs font-serif font-bold text-slate-800 tracking-tight">
+            <button
+              type="button"
+              onClick={() => setIsLayoutSectionCollapsed((prev) => !prev)}
+              aria-expanded={!isLayoutSectionCollapsed}
+              className="flex items-center justify-between w-full text-left cursor-pointer group"
+              title={isLayoutSectionCollapsed ? 'Expand Story Layout & Presentation Format' : 'Collapse Story Layout & Presentation Format'}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Layout className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="text-xs font-serif font-bold text-slate-800 tracking-tight group-hover:text-slate-950 transition-colors">
                   Story Layout & Presentation Format
                 </span>
+                {isLayoutSectionCollapsed && (
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    storyLayout === 'news_header'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                  }`}>
+                    {storyLayout === 'news_header' ? 'Photo Layout' : 'Default Layout'}
+                  </span>
+                )}
               </div>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
-                Author Style
-              </span>
-            </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold hidden sm:inline">
+                  Author Style
+                </span>
+                <span className="p-1 rounded-lg text-slate-400 group-hover:text-slate-700 group-hover:bg-white/80 transition-colors">
+                  {isLayoutSectionCollapsed ? (
+                    <ChevronDown className="w-4 h-4" />
+                  ) : (
+                    <ChevronUp className="w-4 h-4" />
+                  )}
+                </span>
+              </div>
+            </button>
 
+            <AnimatePresence initial={false}>
+              {!isLayoutSectionCollapsed && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="overflow-hidden flex flex-col gap-3"
+                >
             {/* Layout options */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -3848,7 +4357,7 @@ Output Rules:
                       type="button"
                       onClick={() => void handleOpenAiPhotoGeneration()}
                       className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-600 hover:to-purple-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
-                      title="Generate 6 AI photos based on your story content, refine in chat, and animate"
+                      title="Generate 4 AI photos based on your story content, refine in chat, and animate"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>AI Photo Generation</span>
@@ -3908,11 +4417,16 @@ Output Rules:
                       )}
                       <button
                         type="button"
-                        onClick={() => setHeaderPhotoUrl('')}
-                        title="Remove photo"
-                        className="absolute top-1.5 right-1.5 p-1 bg-black/60 hover:bg-black text-white rounded-full transition-colors cursor-pointer"
+                        disabled={removingHeaderPhoto}
+                        onClick={(e) => void handleRemoveCurrentHeaderPhoto(e)}
+                        title="Delete photo from story"
+                        className="absolute top-1.5 right-1.5 p-1 bg-black/60 hover:bg-rose-600 text-white rounded-full transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        <X className="w-3 h-3" />
+                        {removingHeaderPhoto ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <X className="w-3 h-3" />
+                        )}
                       </button>
                     </div>
 
@@ -3977,6 +4491,9 @@ Output Rules:
                 )}
               </motion.div>
             )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -3989,14 +4506,22 @@ Output Rules:
               </span>
             </div>
             <textarea
+              ref={storyTextareaRef}
               rows={9}
               value={content}
+              onFocus={() => {
+                isStoryBoxFocusedRef.current = true;
+              }}
               onChange={(e) => {
                 const nextVal = e.target.value;
                 setContent(nextVal);
+                setHasUnsavedStoryEdits(nextVal !== lastSavedContentRef.current);
                 window.dispatchEvent(new CustomEvent('story-editor-content-changed', {
                   detail: { content: nextVal }
                 }));
+              }}
+              onBlur={() => {
+                isStoryBoxFocusedRef.current = false;
               }}
               placeholder="Write your story details here. Share memories, feelings, and reflection..."
               className="w-full bg-white border border-[#EFECE7] rounded-2xl text-base sm:text-[16.5px] font-serif text-slate-700 dark:text-slate-200 p-3.5 sm:p-4 leading-[1.8] outline-none focus:border-slate-800 transition-colors resize-y font-normal placeholder:font-sans placeholder:text-sm placeholder:text-slate-400"
@@ -4063,6 +4588,7 @@ Output Rules:
 
             <div className="flex items-center gap-2.5 sm:gap-3">
               <button
+                data-skip-save-prompt="true"
                 onClick={handleCancel}
                 disabled={saving}
                 className="px-3.5 sm:px-4 py-1.5 sm:py-2 bg-white border border-[#EFECE7] text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer disabled:opacity-50"
@@ -4070,6 +4596,7 @@ Output Rules:
                 Cancel
               </button>
               <button
+                data-skip-save-prompt="true"
                 onClick={handleSave}
                 disabled={saving}
                 className="flex items-center justify-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/10 transition-all duration-150 cursor-pointer disabled:opacity-50 border border-blue-600"
@@ -4134,31 +4661,31 @@ Output Rules:
                       )}
                     </button>
 
-                    {/* AI Voice Narration (Enabled only when Published) */}
+                    {/* AI Voice Narration Quick Button (Enabled only in Draft mode) */}
                     <span
                       title={
                         isStoryPublished
-                          ? 'Generate AI Voice Narration (MP3)'
-                          : 'This story needs to be published first to generate AI Voice Narration'
+                          ? 'Only available while story is in Draft mode.'
+                          : 'AI Voice Narration (MP3)'
                       }
-                      className="inline-flex"
+                      className="inline-flex shrink-0"
                     >
                       <button
                         type="button"
-                        onClick={() => handleOpenAiVoiceModal('icon')}
-                        disabled={!activeStoryId || !isStoryPublished}
-                        aria-label={
-                          isStoryPublished
-                            ? 'Generate AI Voice Narration (MP3)'
-                            : 'This story needs to be published first to generate AI Voice Narration'
-                        }
-                        className={`p-2 border rounded-xl transition-colors ${
-                          isStoryPublished && activeStoryId
-                            ? 'text-slate-400 hover:text-purple-600 hover:bg-purple-50 border-slate-200 hover:border-purple-200 cursor-pointer'
-                            : 'text-slate-300 border-slate-200/80 bg-slate-50/70 opacity-55 cursor-not-allowed'
+                        onClick={() => {
+                          if (isStoryPublished) return;
+                          handleOpenAiVoiceModal('icon');
+                        }}
+                        disabled={isStoryPublished || !activeStoryId}
+                        aria-label="AI Voice Narration"
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold transition-colors ${
+                          isStoryPublished || !activeStoryId
+                            ? 'text-slate-300 bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed'
+                            : 'text-purple-600 hover:text-purple-700 bg-purple-50/70 hover:bg-purple-100/80 border-purple-200/80 cursor-pointer'
                         }`}
                       >
-                        <Mic className={`w-4 h-4 ${isStoryPublished && activeStoryId ? 'text-purple-600' : 'text-slate-400'}`} />
+                        <Mic className="w-4 h-4 shrink-0" />
+                        <span className="hidden sm:inline">AI Voice Narration</span>
                       </button>
                     </span>
 
@@ -4170,6 +4697,11 @@ Output Rules:
                         title={title}
                         variant="icon-button"
                         showLabel={false}
+                        authorMbrId={resolvedMbrId || memberId}
+                        initialAudioMedia={generatedStoryAudio}
+                        refreshKey={storyAudioRefreshKey}
+                        requireSavedAudio={true}
+                        missingAudioTooltip="No AI Voice Narration created."
                       />
                     )}
 
@@ -4307,28 +4839,30 @@ Output Rules:
                                 )}
                               </button>
 
+                              {/* AI Voice Narration (Draft mode only) */}
                               <span
                                 title={
                                   isStoryPublished
-                                    ? 'Generate AI Voice Narration (MP3)'
-                                    : 'This story needs to be published first to generate AI Voice Narration'
+                                    ? 'Only available while story is in Draft mode.'
+                                    : 'Generate AI Voice Narration (MP3)'
                                 }
-                                className="block"
+                                className="block w-full"
                               >
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    if (isStoryPublished) return;
                                     setShowActionMenu(false);
                                     handleOpenAiVoiceModal('menu');
                                   }}
-                                  disabled={!activeStoryId || !isStoryPublished}
+                                  disabled={isStoryPublished || !activeStoryId}
                                   className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold transition-colors text-left ${
-                                    isStoryPublished && activeStoryId
-                                      ? 'text-purple-700 hover:bg-purple-50 cursor-pointer'
-                                      : 'text-slate-400 opacity-60 cursor-not-allowed'
+                                    isStoryPublished || !activeStoryId
+                                      ? 'text-slate-300 opacity-60 cursor-not-allowed'
+                                      : 'text-slate-700 hover:bg-purple-50 hover:text-purple-700 cursor-pointer'
                                   }`}
                                 >
-                                  <Mic className={`w-4 h-4 shrink-0 ${isStoryPublished && activeStoryId ? 'text-purple-600' : 'text-slate-400'}`} />
+                                  <Mic className={`w-4 h-4 shrink-0 ${isStoryPublished || !activeStoryId ? 'text-slate-300' : 'text-purple-600'}`} />
                                   <span>AI Voice Narration</span>
                                 </button>
                               </span>
@@ -4592,6 +5126,174 @@ Output Rules:
         </div>
       )}
       {/* --- CUSTOM DELETE CONFIRMATION MODAL --- */}
+      {/* --- EDIT STORY WITH EXISTING AI VOICE WARNING MODAL --- */}
+      <AnimatePresence>
+        {showEditAiVoiceWarningModal && (
+          <div
+            data-story-editor-modal="true"
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          >
+            <div
+              className="absolute inset-0 cursor-default"
+              onClick={() => setShowEditAiVoiceWarningModal(false)}
+            />
+
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white border border-slate-100 rounded-3xl shadow-2xl max-w-sm w-full z-10 p-6 flex flex-col items-center text-center gap-4 relative overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => setShowEditAiVoiceWarningModal(false)}
+                aria-label="Close warning"
+                className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                <Mic className="w-6 h-6" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="font-serif text-lg font-bold text-slate-850">
+                  Existing AI Voice Narration
+                </h3>
+                <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                  Editing this story will invalidate the current AI Voice Narration. If you save changes to the story, the existing AI Voice Narration will be deleted and you will need to generate a new one.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 w-full pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowEditAiVoiceWarningModal(false)}
+                  className="flex-1 py-2.5 bg-white border border-[#EFECE7] text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmEditWithAiVoiceWarning}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-500/10 transition-all cursor-pointer border border-amber-600"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Continue</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* --- UNSAVED STORY CHANGES SAVE PROMPT MODAL --- */}
+      <AnimatePresence>
+        {showUnsavedSavePrompt && (
+          <div
+            data-story-editor-modal="true"
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          >
+            <div
+              className="absolute inset-0 cursor-default"
+              onClick={() => {
+                setShowUnsavedSavePrompt(false);
+                setTimeout(() => storyTextareaRef.current?.focus(), 50);
+              }}
+            />
+
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white border border-slate-100 rounded-3xl shadow-2xl max-w-sm w-full z-10 p-6 flex flex-col items-center text-center gap-4 relative overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUnsavedSavePrompt(false);
+                  setTimeout(() => storyTextareaRef.current?.focus(), 50);
+                }}
+                aria-label="Close save prompt"
+                className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
+                savePromptSource === 'storymate'
+                  ? 'bg-amber-50 border-amber-200 text-amber-600'
+                  : 'bg-blue-50 border-blue-100 text-blue-600'
+              }`}>
+                {savePromptSource === 'storymate' ? (
+                  <Sparkles className="w-6 h-6" />
+                ) : (
+                  <Save className="w-6 h-6" />
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <h3 className="font-serif text-lg font-bold text-slate-850">
+                  Save Your Story Changes?
+                </h3>
+                <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                  {savePromptSource === 'storymate'
+                    ? 'StoryMate AI has updated your story content. Would you like to save these changes now?'
+                    : 'You have unsaved edits in your story. Would you like to save your changes before leaving?'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 w-full pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowUnsavedSavePrompt(false);
+                    setTimeout(() => storyTextareaRef.current?.focus(), 50);
+                  }}
+                  disabled={saving}
+                  className="flex-1 py-2.5 bg-white border border-[#EFECE7] text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  Continue Editing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowUnsavedSavePrompt(false);
+                    void handleSave();
+                  }}
+                  disabled={saving}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/10 transition-all cursor-pointer border border-blue-600 disabled:opacity-50"
+                >
+                  {saving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>Save Story</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUnsavedSavePrompt(false);
+                  handleCancel();
+                }}
+                disabled={saving}
+                className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50 -mt-1"
+              >
+                Discard unsaved changes
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {showDeleteModal && (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
@@ -4864,8 +5566,6 @@ Output Rules:
                         const ctDesc = ct.topicCustomTopicDesc || ct.mbrCustomTopicDesc || (ct as any).topicCustomTipicDesc || '';
                         const isSelected = (selectedCustomTopic?.topicCustomId || selectedCustomTopic?.mbrCustomTopicId) === ctId;
                         const isEditingThis = editingTopicId === ctId;
-                        const normalizedName = ctName.trim().toLowerCase();
-                        const isSystemTopic = normalizedName === 'remember when' || normalizedName === 'flashback' || ctId === 'ct_remember_when' || ctId === 'ct_flashback';
 
                         if (isEditingThis) {
                           return (
@@ -4944,35 +5644,31 @@ Output Rules:
                               )}
                             </div>
                             <div className="flex items-center gap-1 shrink-0 mt-0.5">
-                              {!isSystemTopic && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => handleStartEditCustomTopic(e, ct)}
-                                    title="Edit topic"
-                                    className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      if (window.confirm(`Are you sure you want to delete custom topic "${ctName}"?`)) {
-                                        handleDeleteCustomTopic(e, ct);
-                                      }
-                                    }}
-                                    disabled={deletingTopicId === ctId}
-                                    title="Delete topic"
-                                    className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                                  >
-                                    {deletingTopicId === ctId ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
-                                    ) : (
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                </>
-                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => handleStartEditCustomTopic(e, ct)}
+                                title="Edit topic"
+                                className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  if (window.confirm(`Are you sure you want to delete custom topic "${ctName}"?`)) {
+                                    handleDeleteCustomTopic(e, ct);
+                                  }
+                                }}
+                                disabled={deletingTopicId === ctId}
+                                title="Delete topic"
+                                className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {deletingTopicId === ctId ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                              </button>
                               <div className={`w-5 h-5 rounded-full border flex items-center justify-center ml-1 shrink-0 ${
                                 isSelected
                                   ? 'bg-amber-500 border-amber-500 text-white'
@@ -5103,6 +5799,16 @@ Output Rules:
         onClose={() => {
           setShowAiVoiceModal(false);
           loadStoryPhotoCounts();
+          setStoryAudioRefreshKey((k) => k + 1);
+          window.dispatchEvent(
+            new CustomEvent('media-updated', {
+              detail: { storyId: activeStoryId, mbrId: resolvedMbrId },
+            })
+          );
+        }}
+        onAudioGenerated={(media) => {
+          setGeneratedStoryAudio(media);
+          setStoryAudioRefreshKey((k) => k + 1);
         }}
         storyId={activeStoryId || ''}
         storyTitle={title}
@@ -5130,6 +5836,115 @@ Output Rules:
           });
         }}
       />
+
+      {/* Change Story Topic Modal Dialog */}
+      <AnimatePresence>
+        {showChangeTopicModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+            onClick={() => !changingTopic && setShowChangeTopicModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ duration: 0.18 }}
+              className="bg-white border border-[#EFECE7] rounded-3xl max-w-md w-full shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 py-4 bg-[#FAF8F5] border-b border-[#EFECE7] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-xl bg-amber-100 text-amber-700 border border-amber-200/80">
+                    <Edit3 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif text-base font-bold text-slate-900">
+                      Change Story Topic
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Move &ldquo;{title.trim() || 'Untitled Story'}&rdquo; to another topic
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={changingTopic}
+                  onClick={() => setShowChangeTopicModal(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer disabled:opacity-40"
+                  aria-label="Close change topic dialog"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Select New Topic Category
+                  </label>
+                  <select
+                    value={selectedNewTopicId}
+                    onChange={(e) => {
+                      setSelectedNewTopicId(e.target.value);
+                      if (changeTopicError) setChangeTopicError(null);
+                    }}
+                    disabled={changingTopic}
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
+                  >
+                    {availableTopicOptions.map((opt) => (
+                      <option key={opt.topicId} value={opt.topicId}>
+                        {opt.topicFullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Your current edits will be saved under the new topic, and you&apos;ll be taken directly to that topic with this story open in edit mode.
+                </p>
+
+                {changeTopicError && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{changeTopicError}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={changingTopic}
+                    onClick={() => setShowChangeTopicModal(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      changingTopic ||
+                      !selectedNewTopicId ||
+                      selectedNewTopicId === (activeStory?.topicId || resolvedTopicId)
+                    }
+                    onClick={handleConfirmChangeTopic}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    {changingTopic ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                    <span>{changingTopic ? 'Moving & Saving...' : 'Save & Move Story'}</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* No Voice Credits Modal Dialog */}
       <NoVoiceCreditsModal
@@ -5268,6 +6083,26 @@ Output Rules:
         publishedDate={stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryPublishedDate || stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryCreatedAt}
         status={status}
         isSandbox={isSandbox}
+        storyLayout={storyLayout}
+        headerPhotoUrl={headerPhotoUrl ? resolveMediaUrl(headerPhotoUrl) : undefined}
+        headerPhotoCaption={headerPhotoCaption || undefined}
+        storyPhotos={[...storyGalleryPhotos]
+          .sort((a, b) => {
+            const ao = a.mbrMediaSortOrder ?? Number.MAX_SAFE_INTEGER;
+            const bo = b.mbrMediaSortOrder ?? Number.MAX_SAFE_INTEGER;
+            if (ao !== bo) return ao - bo;
+            const at = a.mbrMediaCreatedAt ? new Date(a.mbrMediaCreatedAt).getTime() : 0;
+            const bt = b.mbrMediaCreatedAt ? new Date(b.mbrMediaCreatedAt).getTime() : 0;
+            return at - bt;
+          })
+          .map((m) => ({
+            url: resolveMediaUrl(m.mbrMediaPath),
+            caption:
+              m.mbrMediaDescription &&
+              m.mbrMediaDescription.trim().toLowerCase() !== 'enter a description'
+                ? m.mbrMediaDescription.trim()
+                : undefined,
+          }))}
         onPrintDateUpdated={(printDate) => {
           if (!activeStoryId) return;
           setStories((prev) => {

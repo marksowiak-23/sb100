@@ -22,7 +22,9 @@ import {
   Check,
   Headphones,
   VolumeX,
-  Trash2
+  Trash2,
+  ChevronRight,
+  User
 } from 'lucide-react';
 import {
   textToSpeechApi,
@@ -288,6 +290,8 @@ export default function AiVoiceModal({
   const sampleAudioCacheRef = useRef<Record<string, string>>({});
   const [generatedVoiceId, setGeneratedVoiceId] = useState<string | null>(null);
   const [personalVoiceProfile, setPersonalVoiceProfile] = useState<MbrVoiceProfile | null>(null);
+  const [memberAvatarUrl, setMemberAvatarUrl] = useState<string>('');
+  const [memberDisplayName, setMemberDisplayName] = useState<string>('');
 
   // Helper to match voice media record for this story
   const isMatchingStoryAudio = (m: MbrMedia) =>
@@ -348,9 +352,28 @@ export default function AiVoiceModal({
       if (!isOpen || !storyId || !mbrId) return;
       setLoadingExisting(true);
       try {
+        // Resolve member profile picture & name for the personal voice banner
+        let resolvedAvatar = '';
+        let resolvedName = '';
+        try {
+          const cachedMbrStr = sessionStorage.getItem('sb_current_mbr') || sessionStorage.getItem('mbr') || sessionStorage.getItem('sandbox_mbr');
+          if (cachedMbrStr) {
+            const parsedMbr = JSON.parse(cachedMbrStr);
+            const rawPic = parsedMbr?.mbrProfilePic || parsedMbr?.avatarUrl || '';
+            if (rawPic) resolvedAvatar = resolveMediaUrl(rawPic);
+            resolvedName = `${parsedMbr?.mbrFirstName || ''} ${parsedMbr?.mbrLastName || ''}`.trim() || parsedMbr?.mbrDisplayName || '';
+          }
+        } catch {}
+
         let list: MbrMedia[] = [];
+        let fetchedMbrProfile: any = null;
         if (!isSandbox) {
-          list = await taskApi.getMemberMedia(mbrId).catch(() => []);
+          const [mediaRes, mbrRes] = await Promise.all([
+            taskApi.getMemberMedia(mbrId).catch(() => []),
+            !resolvedAvatar ? taskApi.getMemberById(mbrId).catch(() => null) : Promise.resolve(null),
+          ]);
+          list = mediaRes;
+          fetchedMbrProfile = mbrRes;
         } else {
           const saved = sessionStorage.getItem('sandbox_media');
           if (saved) {
@@ -358,6 +381,18 @@ export default function AiVoiceModal({
               list = JSON.parse(saved);
             } catch {}
           }
+        }
+        if (fetchedMbrProfile) {
+          if (!resolvedAvatar && fetchedMbrProfile.mbrProfilePic) {
+            resolvedAvatar = resolveMediaUrl(fetchedMbrProfile.mbrProfilePic);
+          }
+          if (!resolvedName) {
+            resolvedName = `${fetchedMbrProfile.mbrFirstName || ''} ${fetchedMbrProfile.mbrLastName || ''}`.trim();
+          }
+        }
+        if (isMounted) {
+          setMemberAvatarUrl(resolvedAvatar);
+          setMemberDisplayName(resolvedName);
         }
         if (isMounted) {
           // Load member's personal cloned voice profile if enrolled
@@ -1089,7 +1124,7 @@ export default function AiVoiceModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Generate and save an AI-narrated audio recording for this published story.
+                Generate and save an AI-narrated audio recording for this story.
               </p>
             </div>
           </div>
@@ -1137,7 +1172,7 @@ export default function AiVoiceModal({
                   </span>
                 </div>
                 <p className="text-[11px] text-emerald-700 leading-snug">
-                  Saved / overwritten in member media for <span className="font-semibold text-emerald-900">"{storyTitle || 'Published Story'}"</span> ({categoryCd} topic).
+                  Saved / overwritten in member media for <span className="font-semibold text-emerald-900">"{storyTitle || 'Untitled Story'}"</span> ({categoryCd} topic).
                 </p>
                 <div className="flex items-center justify-between pt-1">
                   <button
@@ -1179,7 +1214,7 @@ export default function AiVoiceModal({
           <div className="bg-[#FAF9F7] border border-[#EFECE7] rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-                Published Story Target
+                Story Target
               </span>
               <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500">
                 <span className="flex items-center gap-1">
@@ -1288,10 +1323,39 @@ export default function AiVoiceModal({
                 </div>
               </div>
             ) : (
-              <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-50/50 border border-indigo-100 text-[11px] text-indigo-900 flex items-center justify-between gap-2">
-                <span>
-                  Want stories narrated in your own voice? Set up <strong>My Voice Translation</strong> under your <strong>Member Profile</strong>.
-                </span>
+              <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-[11px] text-indigo-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {memberAvatarUrl ? (
+                    <img
+                      src={memberAvatarUrl}
+                      alt={memberDisplayName || 'Member Profile'}
+                      className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-xs ring-1 ring-indigo-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-indigo-100 border-2 border-white shadow-xs ring-1 ring-indigo-200 flex items-center justify-center text-indigo-600 shrink-0">
+                      <User className="w-4 h-4" />
+                    </div>
+                  )}
+                  <span className="leading-snug">
+                    Want stories narrated in your own voice? Set up <strong>My Voice Translation</strong> under your <strong>Member Profile</strong>.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleClose();
+                    window.dispatchEvent(
+                      new CustomEvent('open-member-profile', {
+                        detail: { subTab: 'voice-translation' },
+                      })
+                    );
+                  }}
+                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-[11px] font-bold transition-all cursor-pointer shadow-2xs shrink-0 whitespace-nowrap self-start sm:self-center"
+                  title="Go to Member Profile to set up My Voice Translation"
+                >
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                  <span>Go to Member Profile</span>
+                </button>
               </div>
             )}
 

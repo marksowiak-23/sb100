@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import StoryMatePanel from './StoryMatePanel';
 import StoryEditorPanel from './StoryEditorPanel';
 import StorySparkCard from './StorySparkCard';
+import StorySparkQuestionCard from './StorySparkQuestionCard';
 import MbrProfilePanel from '@/src/components/mbrProfilePanel';
 import MbrStoryFamilyPanel from '@/src/components/mbrStoryFamilyPanel';
 import MbrStoryResidencePanel from '@/src/components/mbrStoryResidencePanel';
@@ -44,6 +45,10 @@ const TOPIC_DETAILS: Record<string, { topicId: string; topicTitle: string; compo
   'special events': { topicId: DEFAULT_TOPIC_LOOKUP['special events'].topicId, topicTitle: 'Special Events', componentName: 'sbMbrStrySpecialEvents', chIntentId: DEFAULT_TOPIC_LOOKUP['special events'].chIntentId },
   event: { topicId: DEFAULT_TOPIC_LOOKUP.event.topicId, topicTitle: 'Event', componentName: 'sbMbrStoryEvent', chIntentId: DEFAULT_TOPIC_LOOKUP.event.chIntentId },
   events: { topicId: DEFAULT_TOPIC_LOOKUP.events.topicId, topicTitle: 'Event', componentName: 'sbMbrStoryEvent', chIntentId: DEFAULT_TOPIC_LOOKUP.events.chIntentId },
+  journal: { topicId: DEFAULT_TOPIC_LOOKUP.journal.topicId, topicTitle: 'Journal', componentName: 'sbMbrStoryJournal', chIntentId: DEFAULT_TOPIC_LOOKUP.journal.chIntentId },
+  journals: { topicId: DEFAULT_TOPIC_LOOKUP.journals.topicId, topicTitle: 'Journal', componentName: 'sbMbrStoryJournal', chIntentId: DEFAULT_TOPIC_LOOKUP.journals.chIntentId },
+  'general living': { topicId: DEFAULT_TOPIC_LOOKUP['general living'].topicId, topicTitle: 'General Living', componentName: 'sbMbrStoryGeneralLiving', chIntentId: DEFAULT_TOPIC_LOOKUP['general living'].chIntentId },
+  generalliving: { topicId: DEFAULT_TOPIC_LOOKUP.generalliving.topicId, topicTitle: 'General Living', componentName: 'sbMbrStoryGeneralLiving', chIntentId: DEFAULT_TOPIC_LOOKUP.generalliving.chIntentId },
   'special event': { topicId: DEFAULT_TOPIC_LOOKUP['special event'].topicId, topicTitle: 'Special Events', componentName: 'sbMbrStrySpecialEvents', chIntentId: DEFAULT_TOPIC_LOOKUP['special event'].chIntentId },
   specialevents: { topicId: DEFAULT_TOPIC_LOOKUP.specialevents.topicId, topicTitle: 'Special Events', componentName: 'sbMbrStrySpecialEvents', chIntentId: DEFAULT_TOPIC_LOOKUP.specialevents.chIntentId },
   'special-events': { topicId: DEFAULT_TOPIC_LOOKUP['special-events'].topicId, topicTitle: 'Special Events', componentName: 'sbMbrStrySpecialEvents', chIntentId: DEFAULT_TOPIC_LOOKUP['special-events'].chIntentId },
@@ -176,6 +181,8 @@ export default function CenterColumn({
     'health', 'wellness', 'health and wellness', 'health & wellness',
     'special events', 'special event', 'specialevents', 'special-events', 'milestones', 'celebrations',
     'event', 'events',
+    'journal', 'journals',
+    'general living', 'generalliving', 'general_living',
     'hobbies', 'activities', 'achievements', 'education', 'employment',
     'fads and trends', 'fads & trends', 'fads', 'trends',
     'movies and tv', 'movies & tv', 'movies', 'tv', 'television', 'movies and television',
@@ -188,7 +195,7 @@ export default function CenterColumn({
     'life reflections', 'life reflection', 'reflections', 'reflection',
     'sparks', 'question spark', 'spark', 'question sparks',
     'other', 'custom'
-  ].includes(sec) || currentTopicId === '5d8f6cc7-0db2-4df5-af9b-be55758faca7' || currentTopicId === 'bee8fe90-e799-4b8a-a52b-cbf390f43d2e' || currentTopicId === '5cd2052b-28fc-434f-9ce4-4358ff944576' || currentTopicId === '273184ab-e09d-49ef-b416-3fc3ba0a8161' || currentTopicId === '223c07b1-a7b0-4ed2-91fb-0bf4da9ba4ff' || currentTopicId === '6635482f-24c8-4fdd-83d0-c5f86e22442f' || currentTopicId === '04ab0c6a-a9ab-4637-ab8d-a7bf06e2937e' || currentTopicId === 'b24de4f6-9029-4665-94bf-f42630baee61' || currentTopicId === '99e16767-c945-47f9-8e5e-21c309cceac3' || currentTopicId === '40b046fa-cfae-4821-b3b8-17fda934a61a' || currentTopicId === 'eeecb988-25d8-45d4-9304-e040aa14a326' || currentTopicId === '74e60a94-dd9e-4148-a084-86d41ed9998a' || currentTopicId === 'd38d5f71-bbb1-4b84-bcc6-63ed19ce7c28' || currentTopicId === '4cd7ccff-0617-445c-ae72-173daa059500';
+  ].includes(sec) || currentTopicId === '5d8f6cc7-0db2-4df5-af9b-be55758faca7' || currentTopicId === 'a7c2e940-6b31-4f82-9d15-2e8a4c71b001' || currentTopicId === 'd0f51c73-9e64-4cb5-8048-51bd7fa4e004' || currentTopicId === 'bee8fe90-e799-4b8a-a52b-cbf390f43d2e' || currentTopicId === '5cd2052b-28fc-434f-9ce4-4358ff944576' || currentTopicId === '273184ab-e09d-49ef-b416-3fc3ba0a8161' || currentTopicId === '223c07b1-a7b0-4ed2-91fb-0bf4da9ba4ff' || currentTopicId === '6635482f-24c8-4fdd-83d0-c5f86e22442f' || currentTopicId === '04ab0c6a-a9ab-4637-ab8d-a7bf06e2937e' || currentTopicId === 'b24de4f6-9029-4665-94bf-f42630baee61' || currentTopicId === '99e16767-c945-47f9-8e5e-21c309cceac3' || currentTopicId === '40b046fa-cfae-4821-b3b8-17fda934a61a' || currentTopicId === 'eeecb988-25d8-45d4-9304-e040aa14a326' || currentTopicId === '74e60a94-dd9e-4148-a084-86d41ed9998a' || currentTopicId === 'd38d5f71-bbb1-4b84-bcc6-63ed19ce7c28' || currentTopicId === '4cd7ccff-0617-445c-ae72-173daa059500';
 
   useEffect(() => {
     const handleOpen = (e: any) => {
@@ -219,9 +226,11 @@ export default function CenterColumn({
       setTimeout(() => {
         const el = document.getElementById('story-mate-panel');
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth' });
+          const headerOffset = 96;
+          const top = el.getBoundingClientRect().top + window.scrollY - headerOffset;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         }
-      }, 100);
+      }, 120);
     };
     const handleCloseStoryMate = () => {
       setShowStoryMate(false);
@@ -387,23 +396,50 @@ export default function CenterColumn({
       {isStandardTopic && (
         <div className="flex flex-col gap-3">
           <div data-coach-mark="author-story-spark-card">
-            <StorySparkCard
-              topicId={currentTopicId}
-              topicTitle={currentTopicTitle}
-              isSandbox={isSandbox}
-              onSelectIdea={(ideaQuestion, spark) => {
-                window.dispatchEvent(
-                  new CustomEvent('start-story-from-spark-idea', {
-                    detail: {
-                      ideaQuestion,
-                      spark,
-                      topicId: currentTopicId,
-                      topicTitle: currentTopicTitle
-                    }
-                  })
-                );
-              }}
-            />
+            {sec === 'sparks' ||
+            sec === 'question spark' ||
+            sec === 'spark' ||
+            sec === 'question sparks' ||
+            (currentTopicTitle || '').toLowerCase() === 'sparks' ||
+            (currentTopicTitle || '').toLowerCase() === 'question spark' ||
+            (currentTopicTitle || '').toLowerCase() === 'spark' ||
+            currentTopicId === 'bee8fe90-e799-4b8a-a52b-cbf390f43d2e' ? (
+              <StorySparkQuestionCard
+                topicId={currentTopicId}
+                topicTitle={currentTopicTitle}
+                isSandbox={isSandbox}
+                onSelectIdea={(ideaQuestion, spark) => {
+                  window.dispatchEvent(
+                    new CustomEvent('start-story-from-spark-idea', {
+                      detail: {
+                        ideaQuestion,
+                        spark,
+                        topicId: currentTopicId,
+                        topicTitle: currentTopicTitle
+                      }
+                    })
+                  );
+                }}
+              />
+            ) : (
+              <StorySparkCard
+                topicId={currentTopicId}
+                topicTitle={currentTopicTitle}
+                isSandbox={isSandbox}
+                onSelectIdea={(ideaQuestion, spark) => {
+                  window.dispatchEvent(
+                    new CustomEvent('start-story-from-spark-idea', {
+                      detail: {
+                        ideaQuestion,
+                        spark,
+                        topicId: currentTopicId,
+                        topicTitle: currentTopicTitle
+                      }
+                    })
+                  );
+                }}
+              />
+            )}
           </div>
 
           <div id="story-editor-panel" data-coach-mark="author-story-editor">

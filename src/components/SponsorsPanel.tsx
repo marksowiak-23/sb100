@@ -13,8 +13,11 @@ import {
   CheckCircle2, 
   X, 
   Send,
-  Mail
+  Mail,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
+import { externalInviteApi } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 interface AdCard {
@@ -41,12 +44,12 @@ export default function SponsorsPanel() {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [formState, setFormState] = useState({
     name: '',
     email: '',
     company: '',
-    placement: 'Prime Sidebar Spotlight',
-    budget: '$500 - $1,500 / mo',
     message: ''
   });
 
@@ -112,15 +115,31 @@ export default function SponsorsPanel() {
 
   const handleOpenModal = (slotName: string) => {
     setSelectedSlot(slotName);
-    setFormState(prev => ({ ...prev, placement: slotName }));
     setFormSubmitted(false);
+    setSubmitError(null);
     setIsModalOpen(true);
   };
 
-  const handleSubmitInquiry = (e: React.FormEvent) => {
+  const handleSubmitInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formState.email.trim()) return;
-    setFormSubmitted(true);
+    if (!formState.name.trim() || !formState.email.trim() || !formState.company.trim()) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await externalInviteApi.submitAdvertiseInquiry({
+        name: formState.name.trim(),
+        email: formState.email.trim(),
+        company: formState.company.trim(),
+        message: formState.message.trim() || undefined,
+        source: selectedSlot || 'Advertise Here',
+      });
+      setFormSubmitted(true);
+      setFormState({ name: '', email: '', company: '', message: '' });
+    } catch (err: any) {
+      setSubmitError(err?.message || 'Unable to submit your inquiry right now. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -302,36 +321,18 @@ export default function SponsorsPanel() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Company or Brand
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formState.company}
-                        onChange={(e) => setFormState({ ...formState, company: e.target.value })}
-                        placeholder="e.g. Heirloom Bindery Co."
-                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Placement Interest
-                      </label>
-                      <select
-                        value={formState.placement}
-                        onChange={(e) => setFormState({ ...formState, placement: e.target.value })}
-                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 bg-white"
-                      >
-                        <option value="Prime Sidebar Spotlight">Prime Sidebar Spotlight</option>
-                        <option value="Category Exclusive Partner">Category Exclusive Partner</option>
-                        <option value="Community & Arts Sponsor">Community &amp; Arts Sponsor</option>
-                        <option value="StoryBook Print Insert">StoryBook Print Keepsake Insert</option>
-                        <option value="Custom Media Campaign">Custom Media Campaign</option>
-                      </select>
-                    </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Company or Brand
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formState.company}
+                      onChange={(e) => setFormState({ ...formState, company: e.target.value })}
+                      placeholder="e.g. Heirloom Bindery Co."
+                      className="w-full text-xs px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                    />
                   </div>
 
                   <div>
@@ -347,16 +348,25 @@ export default function SponsorsPanel() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="text-[10px] text-slate-400">
-                      Direct: <a href="mailto:partnerships@backstory.ai" className="text-amber-800 hover:underline">partnerships@backstory.ai</a>
-                    </span>
+                  {submitError && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end pt-2 border-t border-slate-100">
                     <button
                       type="submit"
-                      className="px-5 py-2.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                      disabled={submitting}
+                      className="px-5 py-2.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Submit Inquiry</span>
+                      {submitting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      <span>{submitting ? 'Sending...' : 'Submit Inquiry'}</span>
                     </button>
                   </div>
                 </form>

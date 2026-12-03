@@ -12,6 +12,8 @@ import TripsHeaderPanel from './TripsHeaderPanel';
 import HealthHeaderPanel from './HealthHeaderPanel';
 import SpecialEventsHeaderPanel from './SpecialEventsHeaderPanel';
 import EventHeaderPanel from './EventHeaderPanel';
+import JournalHeaderPanel from './JournalHeaderPanel';
+import GeneralLivingHeaderPanel from './GeneralLivingHeaderPanel';
 import AchievementsHeaderPanel from './AchievementsHeaderPanel';
 import EducationHeaderPanel from './EducationHeaderPanel';
 import EmploymentHeaderPanel from './EmploymentHeaderPanel';
@@ -188,6 +190,21 @@ function resolveTopicDescriptor(activeSection: string, currentTopicId?: string):
     topicId === '5d8f6cc7-0db2-4df5-af9b-be55758faca7'
   ) {
     return { key: 'special_events', renderHeader: (c) => <EventHeaderPanel className={c} /> };
+  }
+  if (
+    sec === 'journal' ||
+    sec === 'journals' ||
+    topicId === 'a7c2e940-6b31-4f82-9d15-2e8a4c71b001'
+  ) {
+    return { key: 'journal', renderHeader: (c) => <JournalHeaderPanel className={c} /> };
+  }
+  if (
+    sec === 'general living' ||
+    sec === 'generalliving' ||
+    sec === 'general_living' ||
+    topicId === 'd0f51c73-9e64-4cb5-8048-51bd7fa4e004'
+  ) {
+    return { key: 'general_living', renderHeader: (c) => <GeneralLivingHeaderPanel className={c} /> };
   }
   if (
     sec === 'sparks' ||

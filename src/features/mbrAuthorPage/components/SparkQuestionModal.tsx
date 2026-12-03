@@ -16,6 +16,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { topicSparkApi, topicApi, TopicSpark, Topic } from '@/src/services/api';
+import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 const DEFAULT_SPARKS: TopicSpark[] = [
   { sparkId: 'spk-1', topicId: 'a01cfe18-ad54-495b-9636-4b0d5c0aa3c2', sparkQuestion: 'What was your favorite childhood tradition with your grandparents?' },
@@ -515,6 +516,9 @@ export default function SparkQuestionModal({
               <span>Use as Story Title</span>
             </button>
           </div>
+        </div>
+        <div className="px-5 pb-2 bg-slate-50/70">
+          <AdminComponentTag name="SparkQuestionModal" />
         </div>
       </motion.div>
     </div>

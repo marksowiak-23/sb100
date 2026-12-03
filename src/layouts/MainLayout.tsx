@@ -5,9 +5,10 @@
 
 import React from 'react';
 import { User, ChevronDown, ChevronUp, BookOpen, BookMarked, Shield, Home, Users, MessageSquare, Bell, CheckCircle2, MessageCircle, Menu, X, LogOut } from 'lucide-react';
-import { taskApi, resolveMediaUrl, mbrMessageApi, MbrMessageView } from '@/src/services/api';
+import { taskApi, resolveMediaUrl, mbrMessageApi, MbrMessageView, mbrNotificationApi } from '@/src/services/api';
 import { userManager } from '@/src/services/userManager';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import NotificationsDropdown, { loadSandboxNotifications } from '@/src/components/NotificationsDropdown';
 import SessionTimeoutPanel from '@/src/components/sessionTimeoutPanel';
 import TermsModelPanel from '@/src/components/termsModelPanel';
 import AboutModelPanel from '@/src/components/aboutModelPanel';
@@ -87,12 +88,37 @@ interface MainLayoutProps {
  */
 export default function MainLayout({
   activeTab,
-  setActiveTab,
+  setActiveTab: onSelectTab,
   isSandbox,
   children
 }: MainLayoutProps) {
+  const scrollToPageTop = React.useCallback((behavior: ScrollBehavior = 'instant') => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior });
+    }
+    if (behavior === 'instant' && typeof document !== 'undefined') {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  }, []);
+
+  const setActiveTab = React.useCallback(
+    (tab: TabType) => {
+      if (tab === activeTab) {
+        // Re-clicking the active tab smoothly scrolls back to top without flashing
+        scrollToPageTop('smooth');
+        return;
+      }
+      // Do NOT scroll here; App.tsx resets scroll in AnimatePresence.onExitComplete
+      // after the current page finishes fading out so the old page never jumps.
+      onSelectTab(tab);
+    },
+    [activeTab, onSelectTab, scrollToPageTop]
+  );
+
   const [isDropdownOpen, setDropdownOpen] = React.useState(false);
   const [mailUnreadCount, setMailUnreadCount] = React.useState(0);
+  const [notifUnreadCount, setNotifUnreadCount] = React.useState(0);
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [isMobileNotificationsOpen, setIsMobileNotificationsOpen] = React.useState(false);
@@ -185,6 +211,53 @@ export default function MainLayout({
     return () => {
       mounted = false;
       window.removeEventListener('mbr-mail-updated', onRefresh);
+      window.removeEventListener('user-switched', onRefresh);
+      window.removeEventListener('focus', onRefresh);
+    };
+  }, [isMemberLoggedIn, isSandbox, activeTab]);
+
+  // Poll live member notification unread count (30s interval when tab visible + event listeners)
+  React.useEffect(() => {
+    if (!isMemberLoggedIn) {
+      setNotifUnreadCount(0);
+      return;
+    }
+    let mounted = true;
+    const fetchNotifSummary = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      if (isSandbox) {
+        try {
+          const all = loadSandboxNotifications().filter((n) => !n.mbrNotifDismissedInd);
+          if (mounted) {
+            setNotifUnreadCount(all.filter((n) => !n.mbrNotifReadInd).length);
+          }
+        } catch {}
+        return;
+      }
+      try {
+        const summary = await mbrNotificationApi.getSummary();
+        if (mounted) {
+          setNotifUnreadCount(summary?.unreadCount || 0);
+        }
+      } catch {
+        // Ignore transient network errors in header badge
+      }
+    };
+
+    void fetchNotifSummary();
+    const intervalId = window.setInterval(() => void fetchNotifSummary(), 30000);
+    const onRefresh = () => void fetchNotifSummary();
+    window.addEventListener('notifications-updated', onRefresh);
+    window.addEventListener('connections-updated', onRefresh);
+    window.addEventListener('user-switched', onRefresh);
+    window.addEventListener('focus', onRefresh);
+    return () => {
+      mounted = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('notifications-updated', onRefresh);
+      window.removeEventListener('connections-updated', onRefresh);
       window.removeEventListener('user-switched', onRefresh);
       window.removeEventListener('focus', onRefresh);
     };
@@ -591,70 +664,35 @@ export default function MainLayout({
                     ? 'text-white border-b-2 border-white font-bold'
                     : 'text-slate-200 hover:text-white border-b-2 border-transparent font-medium'
                 }`}
-                title="Notifications"
+                title={notifUnreadCount > 0 ? `Notifications (${notifUnreadCount} unread)` : 'Notifications'}
               >
                 <div className="relative">
                   <Bell className="w-5 h-5 mb-0.5 group-hover:scale-105 transition-transform" />
-                  <span
-                    className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 bg-rose-600 text-white font-mono text-[9.5px] font-bold rounded-full flex items-center justify-center ring-2 ring-[#0F1B35] shadow-xs"
-                    title="3 new notifications"
-                  >
-                    3
-                  </span>
+                  {notifUnreadCount > 0 && (
+                    <span
+                      className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 bg-rose-600 text-white font-mono text-[9.5px] font-bold rounded-full flex items-center justify-center ring-2 ring-[#0F1B35] shadow-xs"
+                      title={`${notifUnreadCount} unread notification${notifUnreadCount === 1 ? '' : 's'}`}
+                    >
+                      {notifUnreadCount > 99 ? '99+' : notifUnreadCount}
+                    </span>
+                  )}
                 </div>
                 <span className="text-[11px] font-sans tracking-tight leading-none">Notifications</span>
               </button>
 
-              {/* Notifications Popover Panel */}
-              {isNotificationsOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40 cursor-default"
-                    onClick={() => setIsNotificationsOpen(false)}
-                  />
-                  <div className="absolute right-0 top-16 w-80 bg-[#0F1B35] border border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden">
-                    <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Bell className="w-4 h-4 text-rose-400" />
-                        <h4 className="font-serif font-bold text-xs text-white">Notifications</h4>
-                      </div>
-                      <span className="text-[10px] text-slate-300">3 unread</span>
-                    </div>
-
-                    <div className="p-2 space-y-1 max-h-72 overflow-y-auto">
-                      <div className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 transition-colors cursor-pointer flex items-start gap-2.5">
-                        <Users className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs text-slate-200 leading-snug">
-                            <strong className="text-white">Eleanor Vance</strong> accepted your connection request.
-                          </p>
-                          <span className="text-[10px] text-slate-400 font-mono">15m ago</span>
-                        </div>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 transition-colors cursor-pointer flex items-start gap-2.5">
-                        <BookOpen className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs text-slate-200 leading-snug">
-                            <strong className="text-white">James Sterling</strong> published a new story chapter.
-                          </p>
-                          <span className="text-[10px] text-slate-400 font-mono">2h ago</span>
-                        </div>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer flex items-start gap-2.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs text-slate-200 leading-snug">
-                            Your profile story was updated successfully.
-                          </p>
-                          <span className="text-[10px] text-slate-400 font-mono">1d ago</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
+              {/* Facebook-Style Notifications Popover Panel */}
+              <NotificationsDropdown
+                isOpen={isNotificationsOpen}
+                isSandbox={isSandbox}
+                onClose={() => setIsNotificationsOpen(false)}
+                onNavigateTab={(tab) => {
+                  setActiveTab(tab as TabType);
+                  setIsNotificationsOpen(false);
+                  setDropdownOpen(false);
+                }}
+                onUnreadCountChange={setNotifUnreadCount}
+                variant="popover"
+              />
             </div>
             </div>
 
@@ -952,38 +990,28 @@ export default function MainLayout({
                   <Bell className="w-4 h-4 text-rose-400" />
                   <span>Alerts</span>
                 </div>
-                <span className="px-1.5 py-0.2 text-[9.5px] font-mono font-bold bg-rose-600 text-white rounded-full">
-                  3
-                </span>
+                {notifUnreadCount > 0 && (
+                  <span className="px-1.5 py-0.2 text-[9.5px] font-mono font-bold bg-rose-600 text-white rounded-full">
+                    {notifUnreadCount > 99 ? '99+' : notifUnreadCount}
+                  </span>
+                )}
               </button>
             </div>
 
             {/* Expanded Mobile Notifications Drawer Panel */}
             {isMobileNotificationsOpen && (
-              <div className="p-3 bg-slate-900/90 rounded-xl border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <div className="flex items-center gap-2">
-                    <Bell className="w-3.5 h-3.5 text-rose-400" />
-                    <span className="text-xs font-bold text-white font-serif">Notifications (3)</span>
-                  </div>
-                </div>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
-                  <div className="p-2 rounded-lg bg-white/5 flex items-start gap-2">
-                    <Users className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] text-slate-200"><strong className="text-white">Eleanor Vance</strong> accepted your connection request.</p>
-                      <span className="text-[9px] text-slate-400 font-mono">15m ago</span>
-                    </div>
-                  </div>
-                  <div className="p-2 rounded-lg bg-white/5 flex items-start gap-2">
-                    <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] text-slate-200"><strong className="text-white">James Sterling</strong> published a new story chapter.</p>
-                      <span className="text-[9px] text-slate-400 font-mono">2h ago</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <NotificationsDropdown
+                isOpen={isMobileNotificationsOpen}
+                isSandbox={isSandbox}
+                onClose={() => setIsMobileNotificationsOpen(false)}
+                onNavigateTab={(tab) => {
+                  setActiveTab(tab as TabType);
+                  setIsMobileNotificationsOpen(false);
+                  setIsMobileMenuOpen(false);
+                }}
+                onUnreadCountChange={setNotifUnreadCount}
+                variant="mobile"
+              />
             )}
 
             {/* Account Settings Section */}

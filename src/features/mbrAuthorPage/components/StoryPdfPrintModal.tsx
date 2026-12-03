@@ -25,9 +25,11 @@ import {
   User,
   MapPin,
   Calendar,
+  Images,
 } from 'lucide-react';
 import {
   generateStoryPdf,
+  StoryPdfPhoto,
   StoryPdfPageSize,
   StoryPdfOrientation,
   StoryPdfFontFamily,
@@ -53,6 +55,10 @@ interface StoryPdfPrintModalProps {
   publishedDate?: string;
   status?: string;
   isSandbox?: boolean;
+  storyLayout?: 'default' | 'news_header';
+  headerPhotoUrl?: string;
+  headerPhotoCaption?: string;
+  storyPhotos?: StoryPdfPhoto[];
   onPrintDateUpdated?: (printDate: string) => void;
   onSuccess?: (message: string) => void;
   onError?: (error: string) => void;
@@ -71,6 +77,10 @@ export default function StoryPdfPrintModal({
   publishedDate,
   status = 'Draft',
   isSandbox = false,
+  storyLayout = 'default',
+  headerPhotoUrl,
+  headerPhotoCaption,
+  storyPhotos = [],
   onPrintDateUpdated,
   onSuccess,
   onError,
@@ -92,6 +102,8 @@ export default function StoryPdfPrintModal({
   const [includeColophon, setIncludeColophon] = useState(true);
   const [includeAuthor, setIncludeAuthor] = useState(true);
   const [includeDateLocation, setIncludeDateLocation] = useState(true);
+  const hasAnyPhotos = Boolean(headerPhotoUrl) || storyPhotos.length > 0;
+  const [includePhotos, setIncludePhotos] = useState(storyLayout === 'news_header' && hasAnyPhotos);
 
   // Metadata overrides for print
   const [customTitle, setCustomTitle] = useState(storyTitle);
@@ -104,13 +116,14 @@ export default function StoryPdfPrintModal({
   const { isExhausted: hasExhaustedCredits } = useMemberCredits();
   const [showExhaustedCreditsModal, setShowExhaustedCreditsModal] = useState(false);
 
-  // Keep synced when storyTitle or author changes
+  // Keep synced when storyTitle, author, or layout changes
   React.useEffect(() => {
     setCustomTitle(storyTitle);
     setCustomAuthor(authorName);
     setCustomLocation(authorLocation);
     setCustomTopic(topicTitle);
-  }, [storyTitle, authorName, authorLocation, topicTitle, isOpen]);
+    setIncludePhotos(storyLayout === 'news_header' && (Boolean(headerPhotoUrl) || storyPhotos.length > 0));
+  }, [storyTitle, authorName, authorLocation, topicTitle, storyLayout, headerPhotoUrl, storyPhotos.length, isOpen]);
 
   if (!isOpen) return null;
 
@@ -174,7 +187,7 @@ export default function StoryPdfPrintModal({
     }
   };
 
-  const handleGeneratePdf = () => {
+  const handleGeneratePdf = async () => {
     if (hasExhaustedCredits) {
       setShowExhaustedCreditsModal(true);
       return;
@@ -182,7 +195,7 @@ export default function StoryPdfPrintModal({
 
     try {
       setIsGenerating(true);
-      generateStoryPdf({
+      await generateStoryPdf({
         storyTitle: customTitle || 'Untitled Story',
         storyContent,
         topicTitle: customTopic || 'Story',
@@ -204,6 +217,11 @@ export default function StoryPdfPrintModal({
         includeColophon,
         includeAuthor,
         includeDateLocation,
+        includePhotos: includePhotos && hasAnyPhotos,
+        headerPhoto: headerPhotoUrl
+          ? { url: headerPhotoUrl, caption: headerPhotoCaption }
+          : null,
+        galleryPhotos: storyPhotos,
       });
 
       onSuccess?.(`Story PDF generated successfully (${pageSize.toUpperCase()}, ${orientation})!`);
@@ -676,6 +694,32 @@ export default function StoryPdfPrintModal({
                 </p>
 
                 <div className="space-y-2">
+                  {hasAnyPhotos && (
+                    <div
+                      onClick={() => setIncludePhotos(!includePhotos)}
+                      className="p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                          <Images className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h5 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            Include Story Photographs
+                          </h5>
+                          <p className="text-[11px] text-slate-500">
+                            Prints your feature photo &amp; story gallery at the bottom ({storyPhotos.length || (headerPhotoUrl ? 1 : 0)} {(storyPhotos.length || 1) === 1 ? 'photo' : 'photos'})
+                          </p>
+                        </div>
+                      </div>
+                      {includePhotos ? (
+                        <CheckSquare className="w-5 h-5 text-amber-600" />
+                      ) : (
+                        <Square className="w-5 h-5 text-slate-400" />
+                      )}
+                    </div>
+                  )}
+
                   <div
                     onClick={() => setIncludeDropCap(!includeDropCap)}
                     className="p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"

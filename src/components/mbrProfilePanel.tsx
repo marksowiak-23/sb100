@@ -853,6 +853,17 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
   const showIntroduction = settings ? settings.mbrSettingsShowIntroduction !== false : true;
   const showPhotoGallery = settings ? settings.mbrSettingsShowPhotoGallery !== false : true;
 
+  const handleNavigateToEditProfile = (e: React.MouseEvent) => {
+    if (!isSelf) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (onClickAuthorProfile) {
+      onClickAuthorProfile();
+    } else {
+      window.dispatchEvent(new CustomEvent('open-member-profile'));
+    }
+  };
+
   return (
     <div className="bg-[#FDFCFB] border border-[#EFECE7] hover:border-slate-300/80 rounded-3xl p-5 shadow-[0_8px_20px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.06)] transition-all duration-300 flex flex-col gap-4 relative overflow-hidden group">
       {/* Top Accent Line */}
@@ -861,25 +872,58 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
       {/* Top Header & Metadata Block */}
       <div className="flex items-start gap-4">
         {/* Avatar image */}
-        <div className="relative w-14 h-14 md:w-16 md:h-16 shrink-0 mt-0.5">
-          {profile.mbrProfilePic ? (
-            <img
-              src={profile.mbrProfilePic}
-              alt={fullName}
-              className="w-full h-full rounded-2xl object-cover border border-[#EFECE7] shadow-xs"
-            />
-          ) : (
-            <div className="w-full h-full rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-50 border border-slate-200 flex items-center justify-center font-serif text-slate-700 font-bold text-xl">
-              {initials}
-            </div>
-          )}
-        </div>
+        {isSelf ? (
+          <button
+            type="button"
+            onClick={handleNavigateToEditProfile}
+            title="Edit your profile"
+            aria-label="Edit your profile"
+            className="relative w-14 h-14 md:w-16 md:h-16 shrink-0 mt-0.5 rounded-2xl cursor-pointer hover:ring-2 hover:ring-blue-400/70 hover:scale-[1.03] active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {profile.mbrProfilePic ? (
+              <img
+                src={profile.mbrProfilePic}
+                alt={fullName}
+                className="w-full h-full rounded-2xl object-cover border border-[#EFECE7] shadow-xs"
+              />
+            ) : (
+              <div className="w-full h-full rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-50 border border-slate-200 flex items-center justify-center font-serif text-slate-700 font-bold text-xl">
+                {initials}
+              </div>
+            )}
+          </button>
+        ) : (
+          <div className="relative w-14 h-14 md:w-16 md:h-16 shrink-0 mt-0.5">
+            {profile.mbrProfilePic ? (
+              <img
+                src={profile.mbrProfilePic}
+                alt={fullName}
+                className="w-full h-full rounded-2xl object-cover border border-[#EFECE7] shadow-xs"
+              />
+            ) : (
+              <div className="w-full h-full rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-50 border border-slate-200 flex items-center justify-center font-serif text-slate-700 font-bold text-xl">
+                {initials}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Name & Metadata Rows Column */}
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif text-xl md:text-2xl font-black text-slate-800 tracking-tight leading-tight">
-              {fullName}
+              {isSelf ? (
+                <button
+                  type="button"
+                  onClick={handleNavigateToEditProfile}
+                  title="Edit your profile"
+                  className="text-left hover:text-blue-700 hover:underline decoration-blue-400/70 underline-offset-4 transition-colors cursor-pointer focus:outline-none focus:underline"
+                >
+                  {fullName}
+                </button>
+              ) : (
+                fullName
+              )}
             </h2>
 
             <div className="flex items-center gap-1.5 shrink-0">

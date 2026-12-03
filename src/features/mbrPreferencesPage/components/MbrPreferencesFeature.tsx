@@ -52,6 +52,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const [autoSaveInd, setAutoSaveInd] = useState<boolean>(true);
   const [connReqNotifyInd, setConnReqNotifyInd] = useState<boolean>(true);
   const [storyPubNotifyInd, setStoryPubNotifyInd] = useState<boolean>(true);
+  const [storyLikeNotifyInd, setStoryLikeNotifyInd] = useState<boolean>(true);
+  const [storyCommentNotifyInd, setStoryCommentNotifyInd] = useState<boolean>(true);
+  const [supportReplyNotifyInd, setSupportReplyNotifyInd] = useState<boolean>(true);
+  const [accountActivityNotifyInd, setAccountActivityNotifyInd] = useState<boolean>(true);
   const [hideGettingStartedCard, setHideGettingStartedCard] = useState<boolean>(false);
   const [hideHowToAuthorCard, setHideHowToAuthorCard] = useState<boolean>(false);
   const [hideStorySparkCard, setHideStorySparkCard] = useState<boolean>(false);
@@ -219,6 +223,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       const defaultHideHowToAuthor = Boolean(parsedJson?.hideHowToAuthorCard);
       const defaultHideStorySpark = Boolean(parsedJson?.hideStorySparkCard);
       const defaultCoachMarksDisabled = Boolean(parsedJson?.coachMarksDisabled);
+      const defaultStoryLikeNotify = parsedJson?.storyLikeNotifyInd !== false;
+      const defaultStoryCommentNotify = parsedJson?.storyCommentNotifyInd !== false;
+      const defaultSupportReplyNotify = parsedJson?.supportReplyNotifyInd !== false;
+      const defaultAccountActivityNotify = parsedJson?.accountActivityNotifyInd !== false;
       const defaultCompletedCoachTours: string[] = Array.isArray(parsedJson?.completedCoachTours)
         ? parsedJson.completedCoachTours
         : [];
@@ -242,6 +250,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       setAutoSaveInd(defaultAutoSave);
       setConnReqNotifyInd(defaultConnReqNotify);
       setStoryPubNotifyInd(defaultStoryPubNotify);
+      setStoryLikeNotifyInd(defaultStoryLikeNotify);
+      setStoryCommentNotifyInd(defaultStoryCommentNotify);
+      setSupportReplyNotifyInd(defaultSupportReplyNotify);
+      setAccountActivityNotifyInd(defaultAccountActivityNotify);
       setHideGettingStartedCard(defaultHideGettingStarted);
       setHideHowToAuthorCard(defaultHideHowToAuthor);
       setHideStorySparkCard(defaultHideStorySpark);
@@ -278,6 +290,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     mbrPrefAutoSaveInd?: boolean;
     mbrPrefConnReqNotifyInd?: boolean;
     mbrPrefStoryPubNotifyInd?: boolean;
+    storyLikeNotifyInd?: boolean;
+    storyCommentNotifyInd?: boolean;
+    supportReplyNotifyInd?: boolean;
+    accountActivityNotifyInd?: boolean;
     hideGettingStartedCard?: boolean;
     hideHowToAuthorCard?: boolean;
     hideStorySparkCard?: boolean;
@@ -295,6 +311,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     const newAutoSave = updates.mbrPrefAutoSaveInd !== undefined ? updates.mbrPrefAutoSaveInd : autoSaveInd;
     const newConnReqNotify = updates.mbrPrefConnReqNotifyInd !== undefined ? updates.mbrPrefConnReqNotifyInd : connReqNotifyInd;
     const newStoryPubNotify = updates.mbrPrefStoryPubNotifyInd !== undefined ? updates.mbrPrefStoryPubNotifyInd : storyPubNotifyInd;
+    const newStoryLikeNotify = updates.storyLikeNotifyInd !== undefined ? updates.storyLikeNotifyInd : storyLikeNotifyInd;
+    const newStoryCommentNotify = updates.storyCommentNotifyInd !== undefined ? updates.storyCommentNotifyInd : storyCommentNotifyInd;
+    const newSupportReplyNotify = updates.supportReplyNotifyInd !== undefined ? updates.supportReplyNotifyInd : supportReplyNotifyInd;
+    const newAccountActivityNotify = updates.accountActivityNotifyInd !== undefined ? updates.accountActivityNotifyInd : accountActivityNotifyInd;
     const newHideGettingStarted = updates.hideGettingStartedCard !== undefined ? updates.hideGettingStartedCard : hideGettingStartedCard;
     const newHideHowToAuthor = updates.hideHowToAuthorCard !== undefined ? updates.hideHowToAuthorCard : hideHowToAuthorCard;
     const newHideStorySpark = updates.hideStorySparkCard !== undefined ? updates.hideStorySparkCard : hideStorySparkCard;
@@ -314,6 +334,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       currentJsonObj.hideStorySparkCard = newHideStorySpark;
       currentJsonObj.coachMarksDisabled = newCoachMarksDisabled;
       currentJsonObj.fontScale = newFontScale;
+      currentJsonObj.storyLikeNotifyInd = newStoryLikeNotify;
+      currentJsonObj.storyCommentNotifyInd = newStoryCommentNotify;
+      currentJsonObj.supportReplyNotifyInd = newSupportReplyNotify;
+      currentJsonObj.accountActivityNotifyInd = newAccountActivityNotify;
       if (updates.completedCoachTours !== undefined) {
         currentJsonObj.completedCoachTours = updates.completedCoachTours;
       }
@@ -463,6 +487,11 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     savePreferencesChange({ mbrPrefAutoSaveInd: checked });
   };
 
+  const handleToggleNotificationsInd = (checked: boolean) => {
+    setNotificationsInd(checked);
+    savePreferencesChange({ mbrPrefNotificationsInd: checked });
+  };
+
   const handleToggleConnReqNotify = (checked: boolean) => {
     setConnReqNotifyInd(checked);
     savePreferencesChange({ mbrPrefConnReqNotifyInd: checked });
@@ -471,6 +500,26 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const handleToggleStoryPubNotify = (checked: boolean) => {
     setStoryPubNotifyInd(checked);
     savePreferencesChange({ mbrPrefStoryPubNotifyInd: checked });
+  };
+
+  const handleToggleStoryLikeNotify = (checked: boolean) => {
+    setStoryLikeNotifyInd(checked);
+    savePreferencesChange({ storyLikeNotifyInd: checked });
+  };
+
+  const handleToggleStoryCommentNotify = (checked: boolean) => {
+    setStoryCommentNotifyInd(checked);
+    savePreferencesChange({ storyCommentNotifyInd: checked });
+  };
+
+  const handleToggleSupportReplyNotify = (checked: boolean) => {
+    setSupportReplyNotifyInd(checked);
+    savePreferencesChange({ supportReplyNotifyInd: checked });
+  };
+
+  const handleToggleAccountActivityNotify = (checked: boolean) => {
+    setAccountActivityNotifyInd(checked);
+    savePreferencesChange({ accountActivityNotifyInd: checked });
   };
 
   return (
@@ -549,10 +598,20 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
               {/* Sub-Panel 3: My Notifications */}
               {activeSubTab === 'notifications' && (
                 <NotificationsPreferencesPanel
+                  notificationsInd={notificationsInd}
+                  onToggleNotificationsInd={handleToggleNotificationsInd}
                   connReqNotifyInd={connReqNotifyInd}
                   onToggleConnReqNotify={handleToggleConnReqNotify}
                   storyPubNotifyInd={storyPubNotifyInd}
                   onToggleStoryPubNotify={handleToggleStoryPubNotify}
+                  storyLikeNotifyInd={storyLikeNotifyInd}
+                  onToggleStoryLikeNotify={handleToggleStoryLikeNotify}
+                  storyCommentNotifyInd={storyCommentNotifyInd}
+                  onToggleStoryCommentNotify={handleToggleStoryCommentNotify}
+                  supportReplyNotifyInd={supportReplyNotifyInd}
+                  onToggleSupportReplyNotify={handleToggleSupportReplyNotify}
+                  accountActivityNotifyInd={accountActivityNotifyInd}
+                  onToggleAccountActivityNotify={handleToggleAccountActivityNotify}
                   saving={saving}
                 />
               )}

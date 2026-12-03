@@ -25,6 +25,9 @@ export interface StoryAudioPlayerProps {
   className?: string;
   initialAudioMedia?: MbrMedia | null;
   authorMbrId?: string;
+  requireSavedAudio?: boolean;
+  missingAudioTooltip?: string;
+  refreshKey?: number;
 }
 
 const memberMediaPromiseCache = new Map<string, { ts: number; promise: Promise<MbrMedia[]> }>();
@@ -49,7 +52,10 @@ export default function StoryAudioPlayer({
   showLabel = true,
   className = '',
   initialAudioMedia,
-  authorMbrId
+  authorMbrId,
+  requireSavedAudio = false,
+  missingAudioTooltip = 'No AI Voice Narration created.',
+  refreshKey = 0
 }: StoryAudioPlayerProps) {
   const {
     isSupported,
@@ -93,6 +99,11 @@ export default function StoryAudioPlayer({
     if (!storyId || storyId === 'current-story' || storyId === 'editor-story') {
       setSavedAudioMedia(null);
       return;
+    }
+
+    // Immediately reflect explicit parent updates (e.g. newly generated or just deleted audio)
+    if (initialAudioMedia !== undefined) {
+      setSavedAudioMedia(initialAudioMedia);
     }
 
     const loadSavedNarration = async (forceFetch = false) => {
@@ -147,7 +158,7 @@ export default function StoryAudioPlayer({
       }
     };
 
-    loadSavedNarration(false);
+    loadSavedNarration(refreshKey > 0);
 
     const handleMediaUpdated = (evt: Event) => {
       const customEvt = evt as CustomEvent;
@@ -180,7 +191,7 @@ export default function StoryAudioPlayer({
       window.removeEventListener('media-updated', handleMediaUpdated);
       window.removeEventListener('stop-storybook-tts', handleGlobalStop);
     };
-  }, [storyId, initialAudioMedia, authorMbrId]);
+  }, [storyId, initialAudioMedia, authorMbrId, refreshKey]);
 
   useEffect(() => {
     return () => {
@@ -232,8 +243,16 @@ export default function StoryAudioPlayer({
     }).catch(() => {});
   };
 
+  const savedAudioUrl = savedAudioMedia?.mbrMediaPath
+    ? resolveMediaUrl(savedAudioMedia.mbrMediaPath)
+    : (savedAudioMedia?.mbrMediaUrl ? resolveMediaUrl(savedAudioMedia.mbrMediaUrl) : '');
+  const isDisabledForMissingAudio = requireSavedAudio && !savedAudioUrl;
+
   const togglePlay = (narrationText: string, id?: string, narrationTitle?: string) => {
-    const savedUrl = savedAudioMedia?.mbrMediaPath ? resolveMediaUrl(savedAudioMedia.mbrMediaPath) : '';
+    if (isDisabledForMissingAudio) {
+      return;
+    }
+    const savedUrl = savedAudioUrl;
     if (savedUrl) {
       // Stop any browser speechSynthesis
       ttsStop();
@@ -289,7 +308,7 @@ export default function StoryAudioPlayer({
   const isCurrentPaused = isNativePaused || (ttsPaused && currentId === storyId);
   const progress = isNativePlaying ? nativeProgress : ttsProgress;
 
-  if (!isSupported || !text || !text.trim()) {
+  if ((!requireSavedAudio && !isSupported) || !text || !text.trim()) {
     return null;
   }
 
@@ -298,50 +317,59 @@ export default function StoryAudioPlayer({
   // Inline / Icon Button Variant (perfect for action toolbars, feed cards and list rows)
   if (variant === 'inline-button' || variant === 'icon-button') {
     const isIconOnly = variant === 'icon-button' || showLabel === false;
+    const tooltipText = isDisabledForMissingAudio
+      ? missingAudioTooltip
+      : (isCurrentPlaying ? (isCurrentPaused ? 'Resume narration' : 'Pause narration') : 'Play story narration');
     return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          togglePlay(text, storyId, title);
-        }}
-        className={`${
-          isIconOnly
-            ? 'p-2 rounded-xl text-xs font-serif font-semibold transition-all cursor-pointer shadow-2xs'
-            : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-serif font-semibold transition-all cursor-pointer shadow-2xs'
-        } ${
-          isCurrentPlaying && !isCurrentPaused
-            ? 'bg-amber-100 text-amber-900 border border-amber-300 ring-2 ring-amber-400/30 animate-pulse'
-            : isCurrentPaused
-            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-            : 'bg-white hover:bg-slate-50 text-slate-700 border border-[#EFECE7]'
-        } ${className}`}
-        title={isCurrentPlaying ? (isCurrentPaused ? 'Resume narration' : 'Pause narration') : 'Play story narration'}
-      >
-        {isCurrentPlaying && !isCurrentPaused ? (
-          <>
-            <Pause className={`${isIconOnly ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-amber-600 shrink-0`} />
-            {!isIconOnly && <span>Listening</span>}
-            {!isIconOnly && (
-              <span className="flex items-end gap-0.5 h-3 px-0.5">
-                <span className="w-0.5 h-2 bg-amber-600 rounded-full animate-bounce [animation-delay:0.1s]" />
-                <span className="w-0.5 h-3 bg-amber-600 rounded-full animate-bounce [animation-delay:0.3s]" />
-                <span className="w-0.5 h-1.5 bg-amber-600 rounded-full animate-bounce [animation-delay:0.2s]" />
-              </span>
-            )}
-          </>
-        ) : isCurrentPaused ? (
-          <>
-            <Play className={`${isIconOnly ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-amber-600 fill-amber-600 shrink-0`} />
-            {!isIconOnly && <span>Paused</span>}
-          </>
-        ) : (
-          <>
-            <Headphones className={`${isIconOnly ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-indigo-500 shrink-0`} />
-            {!isIconOnly && <span>Listen</span>}
-          </>
-        )}
-      </button>
+      <span title={tooltipText} className="inline-flex shrink-0">
+        <button
+          type="button"
+          disabled={isDisabledForMissingAudio}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (isDisabledForMissingAudio) return;
+            togglePlay(text, storyId, title);
+          }}
+          className={`${
+            isIconOnly
+              ? 'p-2 rounded-xl text-xs font-serif font-semibold transition-all shadow-2xs'
+              : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-serif font-semibold transition-all shadow-2xs'
+          } ${
+            isDisabledForMissingAudio
+              ? 'bg-slate-50 text-slate-300 border border-slate-200 opacity-60 cursor-not-allowed'
+              : isCurrentPlaying && !isCurrentPaused
+              ? 'bg-amber-100 text-amber-900 border border-amber-300 ring-2 ring-amber-400/30 animate-pulse cursor-pointer'
+              : isCurrentPaused
+              ? 'bg-amber-50 text-amber-800 border border-amber-200 cursor-pointer'
+              : 'bg-white hover:bg-slate-50 text-slate-700 border border-[#EFECE7] cursor-pointer'
+          } ${className}`}
+          aria-label={tooltipText}
+        >
+          {isCurrentPlaying && !isCurrentPaused ? (
+            <>
+              <Pause className={`${isIconOnly ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-amber-600 shrink-0`} />
+              {!isIconOnly && <span>Listening</span>}
+              {!isIconOnly && (
+                <span className="flex items-end gap-0.5 h-3 px-0.5">
+                  <span className="w-0.5 h-2 bg-amber-600 rounded-full animate-bounce [animation-delay:0.1s]" />
+                  <span className="w-0.5 h-3 bg-amber-600 rounded-full animate-bounce [animation-delay:0.3s]" />
+                  <span className="w-0.5 h-1.5 bg-amber-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+                </span>
+              )}
+            </>
+          ) : isCurrentPaused ? (
+            <>
+              <Play className={`${isIconOnly ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-amber-600 fill-amber-600 shrink-0`} />
+              {!isIconOnly && <span>Paused</span>}
+            </>
+          ) : (
+            <>
+              <Headphones className={`${isIconOnly ? 'w-4 h-4' : 'w-3.5 h-3.5'} ${isDisabledForMissingAudio ? 'text-slate-300' : 'text-indigo-500'} shrink-0`} />
+              {!isIconOnly && <span>Listen</span>}
+            </>
+          )}
+        </button>
+      </span>
     );
   }
 

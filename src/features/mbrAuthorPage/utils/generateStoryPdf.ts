@@ -12,6 +12,11 @@ export type StoryPdfFontSize = 'compact' | 'regular' | 'large';
 export type StoryPdfMargin = 'standard' | 'wide' | 'narrow';
 export type StoryPdfColorTheme = 'amber' | 'slate' | 'burgundy' | 'emerald' | 'monochrome';
 
+export interface StoryPdfPhoto {
+  url: string;
+  caption?: string;
+}
+
 export interface GenerateStoryPdfOptions {
   storyTitle: string;
   storyContent: string;
@@ -38,6 +43,86 @@ export interface GenerateStoryPdfOptions {
   includeColophon?: boolean;
   includeAuthor?: boolean;
   includeDateLocation?: boolean;
+
+  // Photo Layout & Gallery Photos
+  includePhotos?: boolean;
+  headerPhoto?: StoryPdfPhoto | null;
+  galleryPhotos?: StoryPdfPhoto[];
+}
+
+interface LoadedPdfImage {
+  dataUrl: string;
+  width: number;
+  height: number;
+  caption?: string;
+}
+
+async function loadImageForPdf(photo: StoryPdfPhoto): Promise<LoadedPdfImage | null> {
+  if (!photo?.url) return null;
+  try {
+    let blobUrl: string | null = null;
+    let imgSrc = photo.url;
+
+    if (!photo.url.startsWith('data:')) {
+      const resp = await fetch(photo.url, { mode: 'cors' });
+      if (!resp.ok) return null;
+      const blob = await resp.blob();
+      blobUrl = URL.createObjectURL(blob);
+      imgSrc = blobUrl;
+    }
+
+    const loaded = await new Promise<{ dataUrl: string; width: number; height: number } | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const maxDim = 1200;
+          let targetW = img.naturalWidth || img.width;
+          let targetH = img.naturalHeight || img.height;
+          if (!targetW || !targetH) {
+            resolve(null);
+            return;
+          }
+          if (targetW > maxDim || targetH > maxDim) {
+            const scale = Math.min(maxDim / targetW, maxDim / targetH);
+            targetW = Math.round(targetW * scale);
+            targetH = Math.round(targetH * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          resolve({ dataUrl, width: targetW, height: targetH });
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = imgSrc;
+    });
+
+    if (blobUrl) {
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {}
+    }
+
+    if (!loaded) return null;
+    return {
+      ...loaded,
+      caption: photo.caption?.trim() || undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 const PAGE_DIMENSIONS: Record<StoryPdfPageSize, [number, number]> = {
@@ -111,7 +196,7 @@ const THEME_COLORS: Record<
  * Generates a beautifully formatted PDF styled with customizable page size, typography,
  * orientation, and book-publishing flourishes.
  */
-export function generateStoryPdf({
+export async function generateStoryPdf({
   storyTitle,
   storyContent,
   topicTitle = 'Story',
@@ -133,7 +218,10 @@ export function generateStoryPdf({
   includeColophon = true,
   includeAuthor = true,
   includeDateLocation = true,
-}: GenerateStoryPdfOptions): void {
+  includePhotos = false,
+  headerPhoto = null,
+  galleryPhotos = [],
+}: GenerateStoryPdfOptions): Promise<void> {
   // 1. Resolve Dimensions
   const baseDim = PAGE_DIMENSIONS[pageSize] || PAGE_DIMENSIONS['trade-paperback'];
   const [dimW, dimH] = baseDim;
@@ -344,10 +432,71 @@ export function generateStoryPdf({
     cursorY += 16;
   }
 
+  // Preload photos concurrently if Photo Layout photos are enabled
+  let loadedHeaderPhoto: LoadedPdfImage | null = null;
+  let loadedGalleryPhotos: LoadedPdfImage[] = [];
+  if (includePhotos) {
+    const normalizeUrl = (u?: string) => (u || '').split('?')[0].trim();
+    const headerNorm = normalizeUrl(headerPhoto?.url);
+    const dedupedGallery: StoryPdfPhoto[] = [];
+    const seenUrls = new Set<string>();
+    if (headerNorm) seenUrls.add(headerNorm);
+    for (const gp of galleryPhotos || []) {
+      const norm = normalizeUrl(gp?.url);
+      if (!norm || seenUrls.has(norm)) continue;
+      seenUrls.add(norm);
+      dedupedGallery.push(gp);
+    }
+
+    const [hdrRes, galRes] = await Promise.all([
+      headerPhoto?.url ? loadImageForPdf(headerPhoto) : Promise.resolve(null),
+      Promise.all(dedupedGallery.map((p) => loadImageForPdf(p))),
+    ]);
+    loadedHeaderPhoto = hdrRes;
+    loadedGalleryPhotos = galRes.filter((img): img is LoadedPdfImage => img !== null);
+  }
+
+  // Optional Header Feature Photograph (Photo Layout)
+  if (loadedHeaderPhoto) {
+    const maxHeaderH = Math.min(200, (pageBottomLimit - cursorY) * 0.45);
+    const aspect = loadedHeaderPhoto.width / loadedHeaderPhoto.height;
+    let drawW = contentWidth;
+    let drawH = drawW / aspect;
+    if (drawH > maxHeaderH && maxHeaderH > 80) {
+      drawH = maxHeaderH;
+      drawW = drawH * aspect;
+    }
+    if (cursorY + drawH + 24 > pageBottomLimit) {
+      doc.addPage();
+      cursorY = topMarginSubsequent;
+    }
+    const drawX = marginX + (contentWidth - drawW) / 2;
+    doc.addImage(loadedHeaderPhoto.dataUrl, 'JPEG', drawX, cursorY, drawW, drawH);
+    doc.setDrawColor(theme.border[0], theme.border[1], theme.border[2]);
+    doc.setLineWidth(0.6);
+    doc.rect(drawX, cursorY, drawW, drawH, 'S');
+    cursorY += drawH + 10;
+
+    if (loadedHeaderPhoto.caption) {
+      doc.setFont(fontName, 'italic');
+      doc.setFontSize(8.5);
+      doc.setTextColor(theme.meta[0], theme.meta[1], theme.meta[2]);
+      const capLines = doc.splitTextToSize(loadedHeaderPhoto.caption, contentWidth - 16);
+      for (const cl of capLines) {
+        doc.text(cl, pageWidth / 2, cursorY, { align: 'center' });
+        cursorY += 11;
+      }
+      cursorY += 8;
+    } else {
+      cursorY += 10;
+    }
+  }
+
   // ----------------------------------------------------
   // --- BODY TEXT RENDERING WITH BOOK PARAGRAPH FLOW ---
   // ----------------------------------------------------
-  const rawParagraphs = (storyContent || '')
+  const cleanedStoryText = (storyContent || '').replace(/^<!--story-layout:[\s\S]*?-->\s*/, '');
+  const rawParagraphs = cleanedStoryText
     .split(/\r?\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
@@ -474,6 +623,95 @@ export function generateStoryPdf({
         cursorY += 6; // Paragraph spacing
       }
     });
+
+    // ----------------------------------------------------
+    // --- STORY PHOTOGRAPHS SECTION (BOTTOM OF STORY) ---
+    // ----------------------------------------------------
+    if (loadedGalleryPhotos.length > 0) {
+      const sectionHeaderSpace = 44;
+      if (cursorY + sectionHeaderSpace + 120 > pageBottomLimit) {
+        doc.addPage();
+        cursorY = topMarginSubsequent;
+      } else {
+        cursorY += 18;
+      }
+
+      // Section Rule & Label
+      doc.setDrawColor(theme.border[0], theme.border[1], theme.border[2]);
+      doc.setLineWidth(0.6);
+      doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+      cursorY += 18;
+
+      doc.setFont(fontName, 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(theme.accent[0], theme.accent[1], theme.accent[2]);
+      doc.text('S T O R Y   P H O T O G R A P H S', pageWidth / 2, cursorY, { align: 'center' });
+      cursorY += 18;
+
+      const useTwoColumns = loadedGalleryPhotos.length > 1 && contentWidth >= 320;
+      const colGap = 14;
+      const colWidth = useTwoColumns ? (contentWidth - colGap) / 2 : Math.min(contentWidth, 340);
+      const maxPhotoHeight = useTwoColumns ? 145 : 210;
+
+      for (let i = 0; i < loadedGalleryPhotos.length; i += useTwoColumns ? 2 : 1) {
+        const rowPhotos = useTwoColumns
+          ? loadedGalleryPhotos.slice(i, i + 2)
+          : [loadedGalleryPhotos[i]];
+
+        // Compute row metrics (image height + caption height)
+        const measured = rowPhotos.map((img) => {
+          const aspect = img.width / img.height;
+          let drawW = colWidth;
+          let drawH = drawW / aspect;
+          if (drawH > maxPhotoHeight) {
+            drawH = maxPhotoHeight;
+            drawW = drawH * aspect;
+          }
+          doc.setFont(fontName, 'italic');
+          doc.setFontSize(8);
+          const capLines = img.caption ? doc.splitTextToSize(img.caption, colWidth - 6).slice(0, 3) : [];
+          const capHeight = capLines.length > 0 ? capLines.length * 10 + 8 : 4;
+          return { img, drawW, drawH, capLines, capHeight };
+        });
+
+        const rowImgHeight = Math.max(...measured.map((m) => m.drawH));
+        const rowCapHeight = Math.max(...measured.map((m) => m.capHeight));
+        const totalRowHeight = rowImgHeight + rowCapHeight + 14;
+
+        if (cursorY + totalRowHeight > pageBottomLimit) {
+          doc.addPage();
+          cursorY = topMarginSubsequent;
+        }
+
+        measured.forEach((m, colIdx) => {
+          const slotX = useTwoColumns
+            ? rowPhotos.length === 1
+              ? marginX + (contentWidth - colWidth) / 2
+              : marginX + colIdx * (colWidth + colGap)
+            : marginX + (contentWidth - colWidth) / 2;
+          const imgX = slotX + (colWidth - m.drawW) / 2;
+          const imgY = cursorY + (rowImgHeight - m.drawH) / 2;
+
+          doc.addImage(m.img.dataUrl, 'JPEG', imgX, imgY, m.drawW, m.drawH);
+          doc.setDrawColor(theme.border[0], theme.border[1], theme.border[2]);
+          doc.setLineWidth(0.5);
+          doc.rect(imgX, imgY, m.drawW, m.drawH, 'S');
+
+          if (m.capLines.length > 0) {
+            doc.setFont(fontName, 'italic');
+            doc.setFontSize(8);
+            doc.setTextColor(theme.meta[0], theme.meta[1], theme.meta[2]);
+            let capY = cursorY + rowImgHeight + 11;
+            for (const line of m.capLines) {
+              doc.text(line, slotX + colWidth / 2, capY, { align: 'center' });
+              capY += 10;
+            }
+          }
+        });
+
+        cursorY += totalRowHeight;
+      }
+    }
 
     // ----------------------------------------------------
     // --- CHAPTER END VIGNETTE & COLOPHON ---

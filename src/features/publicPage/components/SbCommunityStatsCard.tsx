@@ -18,28 +18,28 @@ export default function SbCommunityStatsCard() {
         {/* Members */}
         <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-2xl flex flex-col gap-1">
           <Users className="w-4 h-4 text-blue-500" />
-          <span className="text-sm font-bold text-slate-800 block mt-1">48,200+</span>
+          <span className="text-sm font-bold text-slate-800 block mt-1">12,812</span>
           <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Members</span>
         </div>
 
         {/* Chapters */}
         <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-2xl flex flex-col gap-1">
           <BookOpen className="w-4 h-4 text-emerald-500" />
-          <span className="text-sm font-bold text-slate-800 block mt-1">312,000+</span>
+          <span className="text-sm font-bold text-slate-800 block mt-1">179,318</span>
           <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Chapters</span>
         </div>
 
         {/* Stories shared */}
         <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-2xl flex flex-col gap-1">
           <Share2 className="w-4 h-4 text-indigo-500" />
-          <span className="text-sm font-bold text-slate-800 block mt-1">1.4M+</span>
+          <span className="text-sm font-bold text-slate-800 block mt-1">618,722</span>
           <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Shared</span>
         </div>
 
         {/* Countries */}
         <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-2xl flex flex-col gap-1">
           <Globe className="w-4 h-4 text-amber-500" />
-          <span className="text-sm font-bold text-slate-800 block mt-1">94</span>
+          <span className="text-sm font-bold text-slate-800 block mt-1">6</span>
           <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Countries</span>
         </div>
       </div>

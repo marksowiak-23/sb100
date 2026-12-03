@@ -303,25 +303,45 @@ html[data-theme="Ocean"] .bg-slate-200 {
 html[data-theme="Rustic"] body,
 html[data-theme="Rustic"] #app-container {
   background-color: #151311 !important;
-  color: #F5EBE6 !important;
+  color: #FAF3ED !important;
 }
 
-html[data-theme="Rustic"] .bg-\[\#FAF8F5\] {
+html[data-theme="Rustic"] ::-webkit-scrollbar-track {
+  background: #1B1815;
+}
+html[data-theme="Rustic"] ::-webkit-scrollbar-thumb {
+  background: #5C4D42;
+}
+html[data-theme="Rustic"] ::-webkit-scrollbar-thumb:hover {
+  background: #7A6657;
+}
+
+html[data-theme="Rustic"] .bg-\[\#FAF8F5\],
+html[data-theme="Rustic"] .bg-\[\#FAF8F5\]\/50 {
   background-color: #151311 !important;
 }
 
 html[data-theme="Rustic"] .bg-\[\#FDFCFB\],
-html[data-theme="Rustic"] .bg-white {
+html[data-theme="Rustic"] .bg-\[\#FFFDF7\],
+html[data-theme="Rustic"] .bg-\[\#FDFCF9\],
+html[data-theme="Rustic"] .bg-white,
+html[data-theme="Rustic"] .bg-white\/95,
+html[data-theme="Rustic"] .bg-white\/90,
+html[data-theme="Rustic"] .bg-white\/80,
+html[data-theme="Rustic"] .bg-white\/70 {
   background-color: #221E1B !important;
-  color: #F5EBE6 !important;
-  border-color: #4A3F37 !important;
+  color: #FAF3ED !important;
+  border-color: #4F433A !important;
 }
 
 html[data-theme="Rustic"] .border-\[\#EFECE7\],
 html[data-theme="Rustic"] .border-slate-100,
 html[data-theme="Rustic"] .border-slate-200,
-html[data-theme="Rustic"] .border-slate-300 {
-  border-color: #4A3F37 !important;
+html[data-theme="Rustic"] .border-slate-200\/80,
+html[data-theme="Rustic"] .border-slate-300,
+html[data-theme="Rustic"] .border-stone-200,
+html[data-theme="Rustic"] .border-gray-200 {
+  border-color: #54473D !important;
 }
 
 html[data-theme="Rustic"] .bg-\[\#2E2C2A\] {
@@ -329,51 +349,298 @@ html[data-theme="Rustic"] .bg-\[\#2E2C2A\] {
   border-color: #2E2824 !important;
 }
 
+/* High-contrast Rustic Bar typography */
 html[data-theme="Rustic"] .text-slate-800,
-html[data-theme="Rustic"] .text-slate-900 {
-  color: #E58B35 !important;
+html[data-theme="Rustic"] .text-slate-850,
+html[data-theme="Rustic"] .text-slate-900,
+html[data-theme="Rustic"] .text-slate-950,
+html[data-theme="Rustic"] .text-stone-800,
+html[data-theme="Rustic"] .text-stone-900,
+html[data-theme="Rustic"] .text-gray-800,
+html[data-theme="Rustic"] .text-gray-900 {
+  color: #F4A950 !important;
 }
 
 html[data-theme="Rustic"] .text-slate-700,
-html[data-theme="Rustic"] .text-slate-650 {
-  color: #F5EBE6 !important;
+html[data-theme="Rustic"] .text-slate-650,
+html[data-theme="Rustic"] .text-stone-700,
+html[data-theme="Rustic"] .text-gray-700 {
+  color: #FAF3ED !important;
 }
 
 html[data-theme="Rustic"] .text-slate-600,
-html[data-theme="Rustic"] .text-slate-500 {
-  color: #CBB5A7 !important;
+html[data-theme="Rustic"] .text-slate-500,
+html[data-theme="Rustic"] .text-stone-600,
+html[data-theme="Rustic"] .text-stone-500,
+html[data-theme="Rustic"] .text-gray-600,
+html[data-theme="Rustic"] .text-gray-500 {
+  color: #DFCEC0 !important;
 }
 
 html[data-theme="Rustic"] .text-slate-450,
-html[data-theme="Rustic"] .text-slate-400 {
-  color: #BFA899 !important;
+html[data-theme="Rustic"] .text-slate-400,
+html[data-theme="Rustic"] .text-stone-400,
+html[data-theme="Rustic"] .text-gray-400 {
+  color: #CBB5A4 !important;
 }
 
+/* Nested light card & list-item surfaces */
+html[data-theme="Rustic"] .bg-\[\#FAF9F7\],
+html[data-theme="Rustic"] .bg-\[\#F6F3ED\],
+html[data-theme="Rustic"] .bg-\[\#F8FAFC\],
+html[data-theme="Rustic"] .bg-\[\#FBF9F5\],
+html[data-theme="Rustic"] .bg-\[\#FBF9F5\]\/90,
+html[data-theme="Rustic"] .bg-\[\#F2ECE1\],
+html[data-theme="Rustic"] .bg-\[\#F1ECE1\],
+html[data-theme="Rustic"] .bg-\[\#EBE5DA\],
 html[data-theme="Rustic"] .bg-slate-50,
 html[data-theme="Rustic"] .bg-slate-50\/50,
 html[data-theme="Rustic"] .bg-slate-50\/70,
 html[data-theme="Rustic"] .bg-slate-50\/80,
-html[data-theme="Rustic"] .bg-slate-50\/90 {
-  background-color: #2B2521 !important;
-  color: #F5EBE6 !important;
+html[data-theme="Rustic"] .bg-slate-50\/90,
+html[data-theme="Rustic"] .bg-stone-50,
+html[data-theme="Rustic"] .bg-gray-50 {
+  background-color: #2D2622 !important;
+  color: #FAF3ED !important;
 }
 
-html[data-theme="Rustic"] .bg-slate-100 {
-  background-color: #342D28 !important;
-  color: #F5EBE6 !important;
+html[data-theme="Rustic"] .bg-slate-100,
+html[data-theme="Rustic"] .bg-slate-100\/80,
+html[data-theme="Rustic"] .bg-slate-100\/90,
+html[data-theme="Rustic"] .bg-stone-100,
+html[data-theme="Rustic"] .bg-gray-100,
+html[data-theme="Rustic"] .hover\:bg-slate-50:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-50\/50:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-50\/60:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-50\/70:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-50\/80:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-100:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-100\/50:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-100\/70:hover,
+html[data-theme="Rustic"] .hover\:bg-slate-100\/80:hover,
+html[data-theme="Rustic"] .hover\:bg-stone-50\/40:hover,
+html[data-theme="Rustic"] .hover\:bg-white:hover {
+  background-color: #382F29 !important;
+  color: #FAF3ED !important;
 }
 
-html[data-theme="Rustic"] .bg-slate-200 {
-  background-color: #423933 !important;
+html[data-theme="Rustic"] .bg-slate-200,
+html[data-theme="Rustic"] .bg-stone-200 {
+  background-color: #463B34 !important;
   color: #FFFFFF !important;
+}
+
+/* Rich dark-tinted semantic surfaces (prevents washed-out pastel cards, pills & gradients) */
+html[data-theme="Rustic"] .bg-amber-50,
+html[data-theme="Rustic"] .bg-amber-50\/40,
+html[data-theme="Rustic"] .bg-amber-50\/45,
+html[data-theme="Rustic"] .bg-amber-50\/50,
+html[data-theme="Rustic"] .bg-amber-50\/60,
+html[data-theme="Rustic"] .bg-amber-50\/70,
+html[data-theme="Rustic"] .bg-amber-50\/80,
+html[data-theme="Rustic"] .bg-amber-50\/90,
+html[data-theme="Rustic"] .bg-amber-50\/95,
+html[data-theme="Rustic"] .bg-amber-100,
+html[data-theme="Rustic"] .bg-amber-100\/50,
+html[data-theme="Rustic"] .bg-amber-100\/70,
+html[data-theme="Rustic"] .bg-amber-100\/80,
+html[data-theme="Rustic"] .bg-amber-100\/90,
+html[data-theme="Rustic"] [class*="from-amber-50"],
+html[data-theme="Rustic"] [class*="from-amber-100"] {
+  background-color: #3D2E1E !important;
+  background-image: none !important;
+  border-color: #B47B38 !important;
+  color: #FDE8C8 !important;
+}
+
+html[data-theme="Rustic"] .bg-blue-50,
+html[data-theme="Rustic"] .bg-blue-50\/20,
+html[data-theme="Rustic"] .bg-blue-50\/30,
+html[data-theme="Rustic"] .bg-blue-50\/40,
+html[data-theme="Rustic"] .bg-blue-50\/50,
+html[data-theme="Rustic"] .bg-blue-50\/60,
+html[data-theme="Rustic"] .bg-blue-50\/70,
+html[data-theme="Rustic"] .bg-blue-50\/75,
+html[data-theme="Rustic"] .bg-blue-50\/80,
+html[data-theme="Rustic"] .bg-blue-50\/90,
+html[data-theme="Rustic"] .bg-blue-100,
+html[data-theme="Rustic"] .bg-blue-100\/70,
+html[data-theme="Rustic"] .bg-blue-100\/80,
+html[data-theme="Rustic"] .bg-sky-50,
+html[data-theme="Rustic"] .bg-sky-50\/70,
+html[data-theme="Rustic"] .bg-sky-100\/80,
+html[data-theme="Rustic"] [class*="from-blue-50"],
+html[data-theme="Rustic"] [class*="from-sky-50"] {
+  background-color: #1E2C3E !important;
+  background-image: none !important;
+  border-color: #3B5B84 !important;
+  color: #E0EEFF !important;
+}
+
+html[data-theme="Rustic"] .bg-emerald-50,
+html[data-theme="Rustic"] .bg-emerald-50\/20,
+html[data-theme="Rustic"] .bg-emerald-50\/50,
+html[data-theme="Rustic"] .bg-emerald-50\/60,
+html[data-theme="Rustic"] .bg-emerald-50\/70,
+html[data-theme="Rustic"] .bg-emerald-50\/80,
+html[data-theme="Rustic"] .bg-emerald-50\/90,
+html[data-theme="Rustic"] .bg-emerald-100,
+html[data-theme="Rustic"] .bg-emerald-100\/70,
+html[data-theme="Rustic"] .bg-emerald-100\/80,
+html[data-theme="Rustic"] .bg-teal-50,
+html[data-theme="Rustic"] .bg-teal-50\/80,
+html[data-theme="Rustic"] .bg-teal-50\/90,
+html[data-theme="Rustic"] .bg-teal-100\/90,
+html[data-theme="Rustic"] .bg-green-50,
+html[data-theme="Rustic"] [class*="from-emerald-50"],
+html[data-theme="Rustic"] [class*="from-teal-50"] {
+  background-color: #1B3028 !important;
+  background-image: none !important;
+  border-color: #2F6651 !important;
+  color: #D1FAE5 !important;
+}
+
+html[data-theme="Rustic"] .bg-rose-50,
+html[data-theme="Rustic"] .bg-rose-50\/50,
+html[data-theme="Rustic"] .bg-rose-50\/70,
+html[data-theme="Rustic"] .bg-rose-50\/75,
+html[data-theme="Rustic"] .bg-rose-100,
+html[data-theme="Rustic"] .bg-rose-100\/70,
+html[data-theme="Rustic"] .bg-rose-100\/90,
+html[data-theme="Rustic"] .bg-red-50,
+html[data-theme="Rustic"] .bg-red-50\/90,
+html[data-theme="Rustic"] .bg-red-100\/80,
+html[data-theme="Rustic"] [class*="from-rose-50"] {
+  background-color: #381E22 !important;
+  background-image: none !important;
+  border-color: #7F3944 !important;
+  color: #FFE4E6 !important;
+}
+
+html[data-theme="Rustic"] .bg-indigo-50,
+html[data-theme="Rustic"] .bg-indigo-50\/30,
+html[data-theme="Rustic"] .bg-indigo-50\/50,
+html[data-theme="Rustic"] .bg-indigo-50\/60,
+html[data-theme="Rustic"] .bg-indigo-50\/70,
+html[data-theme="Rustic"] .bg-indigo-50\/75,
+html[data-theme="Rustic"] .bg-indigo-50\/90,
+html[data-theme="Rustic"] .bg-indigo-100,
+html[data-theme="Rustic"] .bg-indigo-100\/60,
+html[data-theme="Rustic"] .bg-indigo-100\/70,
+html[data-theme="Rustic"] .bg-indigo-100\/80,
+html[data-theme="Rustic"] .bg-purple-50,
+html[data-theme="Rustic"] .bg-purple-50\/40,
+html[data-theme="Rustic"] .bg-purple-50\/70,
+html[data-theme="Rustic"] .bg-purple-50\/80,
+html[data-theme="Rustic"] .bg-purple-50\/90,
+html[data-theme="Rustic"] .bg-purple-100,
+html[data-theme="Rustic"] .bg-purple-100\/90,
+html[data-theme="Rustic"] .bg-violet-50,
+html[data-theme="Rustic"] .bg-violet-100,
+html[data-theme="Rustic"] .bg-violet-100\/80,
+html[data-theme="Rustic"] [class*="from-indigo-50"],
+html[data-theme="Rustic"] [class*="from-purple-50"] {
+  background-color: #2A223B !important;
+  background-image: none !important;
+  border-color: #6D54A3 !important;
+  color: #EDE9FE !important;
+}
+
+html[data-theme="Rustic"] [class*="from-stone-50"],
+html[data-theme="Rustic"] [class*="from-slate-100"] {
+  background-color: #2D2622 !important;
+  background-image: none !important;
+  color: #FAF3ED !important;
+}
+
+/* Brightened interactive/accent text colors for dark Rustic surfaces */
+html[data-theme="Rustic"] .text-blue-600,
+html[data-theme="Rustic"] .text-blue-700,
+html[data-theme="Rustic"] .text-blue-800 {
+  color: #7BB8FF !important;
+}
+
+html[data-theme="Rustic"] .text-amber-600,
+html[data-theme="Rustic"] .text-amber-700,
+html[data-theme="Rustic"] .text-amber-800 {
+  color: #F7B955 !important;
+}
+
+html[data-theme="Rustic"] .text-emerald-600,
+html[data-theme="Rustic"] .text-emerald-700,
+html[data-theme="Rustic"] .text-emerald-800 {
+  color: #4ADE80 !important;
+}
+
+html[data-theme="Rustic"] .text-rose-600,
+html[data-theme="Rustic"] .text-rose-700,
+html[data-theme="Rustic"] .text-rose-800 {
+  color: #FDA4AF !important;
+}
+
+html[data-theme="Rustic"] .text-indigo-600,
+html[data-theme="Rustic"] .text-indigo-700,
+html[data-theme="Rustic"] .text-purple-600,
+html[data-theme="Rustic"] .text-purple-700,
+html[data-theme="Rustic"] .text-violet-600,
+html[data-theme="Rustic"] .text-violet-700 {
+  color: #D8CCFF !important;
+}
+
+/* Hover states on icon/action buttons */
+html[data-theme="Rustic"] .hover\:bg-blue-50:hover,
+html[data-theme="Rustic"] .hover\:bg-blue-50\/60:hover,
+html[data-theme="Rustic"] .hover\:bg-blue-50\/80:hover,
+html[data-theme="Rustic"] .hover\:bg-blue-100\/80:hover,
+html[data-theme="Rustic"] .hover\:bg-sky-50\/70:hover {
+  background-color: #24374E !important;
+}
+
+html[data-theme="Rustic"] .hover\:bg-rose-50:hover,
+html[data-theme="Rustic"] .hover\:bg-rose-50\/60:hover {
+  background-color: #472329 !important;
+}
+
+html[data-theme="Rustic"] .hover\:bg-amber-50:hover,
+html[data-theme="Rustic"] .hover\:bg-amber-50\/30:hover,
+html[data-theme="Rustic"] .hover\:bg-amber-50\/50:hover,
+html[data-theme="Rustic"] .hover\:bg-amber-50\/70:hover,
+html[data-theme="Rustic"] .hover\:bg-amber-50\/80:hover,
+html[data-theme="Rustic"] .hover\:bg-amber-50\/90:hover,
+html[data-theme="Rustic"] .hover\:bg-amber-100\/70:hover {
+  background-color: #4A3724 !important;
+}
+
+html[data-theme="Rustic"] .hover\:bg-emerald-50:hover,
+html[data-theme="Rustic"] .hover\:bg-emerald-100\/90:hover,
+html[data-theme="Rustic"] .hover\:bg-teal-50\/40:hover {
+  background-color: #233E34 !important;
+}
+
+html[data-theme="Rustic"] .hover\:bg-purple-50:hover,
+html[data-theme="Rustic"] .hover\:bg-purple-50\/40:hover,
+html[data-theme="Rustic"] .hover\:bg-purple-100:hover,
+html[data-theme="Rustic"] .hover\:bg-purple-100\/80:hover,
+html[data-theme="Rustic"] .hover\:bg-purple-100\/90:hover,
+html[data-theme="Rustic"] .hover\:bg-indigo-50:hover,
+html[data-theme="Rustic"] .hover\:bg-indigo-50\/40:hover,
+html[data-theme="Rustic"] .hover\:bg-indigo-50\/60:hover,
+html[data-theme="Rustic"] .hover\:bg-indigo-50\/70:hover,
+html[data-theme="Rustic"] .hover\:bg-indigo-100\/60:hover {
+  background-color: #392E52 !important;
 }
 
 html[data-theme="Rustic"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="Rustic"] select,
 html[data-theme="Rustic"] textarea {
   background-color: #221E1B !important;
-  color: #F5EBE6 !important;
-  border-color: #4A3F37 !important;
+  color: #FAF3ED !important;
+  border-color: #54473D !important;
+}
+
+html[data-theme="Rustic"] input::placeholder,
+html[data-theme="Rustic"] textarea::placeholder {
+  color: #A89383 !important;
 }
 
 /* 5. Luxury Gold (Obsidian & Champagne - Dark) Theme */

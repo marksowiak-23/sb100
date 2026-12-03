@@ -209,20 +209,6 @@ export const userManager = {
         return { success: false, error: errorMsg };
       }
     } catch (err: any) {
-      // Fallback sandbox testing if backend is offline
-      if (email === 'mark.sowiak@gmail.com' || email === 'msowiak') {
-        return {
-          success: true,
-          user: {
-            user_id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
-            email: 'mark.sowiak@gmail.com',
-            user_typeCd: 'MBR',
-            is_active: true,
-            created_at: '2026-07-01T08:00:00Z',
-            updated_at: '2026-07-01T08:00:00Z'
-          }
-        };
-      }
       return { success: false, error: err.message || 'Logon failed. Please try again.' };
     }
   },
@@ -428,44 +414,29 @@ export const userManager = {
           expires_in: data.expires_in
         };
       } else {
-        if (email === 'mark.sowiak@gmail.com' || email === 'msowiak') {
-          return {
-            success: true,
-            user: {
-              user_id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
-              email: 'mark.sowiak@gmail.com',
-              user_typeCd: 'MBR',
-              is_active: true,
-              created_at: '2026-07-01T08:00:00Z',
-              updated_at: '2026-07-01T08:00:00Z'
-            }
-          };
-        }
         return { success: false, error: 'User record not found' };
       }
     } catch (err: any) {
-      if (email === 'mark.sowiak@gmail.com' || email === 'msowiak') {
-        return {
-          success: true,
-          user: {
-            user_id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
-            email: 'mark.sowiak@gmail.com',
-            user_typeCd: 'MBR',
-            is_active: true,
-            created_at: '2026-07-01T08:00:00Z',
-            updated_at: '2026-07-01T08:00:00Z'
-          }
-        };
-      }
       return { success: false, error: err.message || 'Logon Failed' };
     }
   },
 
   /**
-   * Logs out the current user by clearing out all user session data, cached state, and JWT tokens.
+   * Logs out the current user by revoking the server-side JWT token and clearing all local session data.
    */
   userLogout(): void {
     try {
+      const token = this.getToken();
+      if (token) {
+        fetch(`${API_BASE_URL}/users/logout`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+          },
+          keepalive: true,
+        }).catch(() => {});
+      }
       sessionStorage.clear();
     } catch (e) {
       console.warn('Error clearing session data on logout:', e);

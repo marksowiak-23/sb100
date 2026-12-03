@@ -4,24 +4,140 @@
  */
 
 import React from 'react';
-import { Bell, UserPlus, BookOpenCheck, CheckCircle2 } from 'lucide-react';
+import {
+  Bell,
+  UserPlus,
+  BookOpenCheck,
+  Heart,
+  MessageCircle,
+  LifeBuoy,
+  Sparkles,
+  CheckCircle2,
+} from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 interface NotificationsPreferencesPanelProps {
+  notificationsInd: boolean;
+  onToggleNotificationsInd: (enabled: boolean) => void;
   connReqNotifyInd: boolean;
   onToggleConnReqNotify: (enabled: boolean) => void;
   storyPubNotifyInd: boolean;
   onToggleStoryPubNotify: (enabled: boolean) => void;
+  storyLikeNotifyInd: boolean;
+  onToggleStoryLikeNotify: (enabled: boolean) => void;
+  storyCommentNotifyInd: boolean;
+  onToggleStoryCommentNotify: (enabled: boolean) => void;
+  supportReplyNotifyInd: boolean;
+  onToggleSupportReplyNotify: (enabled: boolean) => void;
+  accountActivityNotifyInd: boolean;
+  onToggleAccountActivityNotify: (enabled: boolean) => void;
   saving?: boolean;
 }
 
+interface ToggleRowConfig {
+  key: string;
+  title: string;
+  description: string;
+  checked: boolean;
+  onToggle: (enabled: boolean) => void;
+  icon: React.ComponentType<{ className?: string }>;
+  activeBg: string;
+  activeSwitch: string;
+  activeRing: string;
+}
+
 export default function NotificationsPreferencesPanel({
+  notificationsInd,
+  onToggleNotificationsInd,
   connReqNotifyInd,
   onToggleConnReqNotify,
   storyPubNotifyInd,
   onToggleStoryPubNotify,
+  storyLikeNotifyInd,
+  onToggleStoryLikeNotify,
+  storyCommentNotifyInd,
+  onToggleStoryCommentNotify,
+  supportReplyNotifyInd,
+  onToggleSupportReplyNotify,
+  accountActivityNotifyInd,
+  onToggleAccountActivityNotify,
   saving = false,
 }: NotificationsPreferencesPanelProps) {
+  const categoryToggles: ToggleRowConfig[] = [
+    {
+      key: 'connReq',
+      title: 'Connection Requests & Acceptances',
+      description:
+        'Receive a notification when another member invites you to connect or accepts your request.',
+      checked: connReqNotifyInd,
+      onToggle: onToggleConnReqNotify,
+      icon: UserPlus,
+      activeBg: 'bg-blue-600 text-white shadow-xs',
+      activeSwitch: 'bg-blue-600',
+      activeRing: 'focus:ring-blue-500/40',
+    },
+    {
+      key: 'storyPub',
+      title: 'Story Published Notifications',
+      description:
+        'Receive a notification when a connected member publishes a new story shared with you.',
+      checked: storyPubNotifyInd,
+      onToggle: onToggleStoryPubNotify,
+      icon: BookOpenCheck,
+      activeBg: 'bg-indigo-600 text-white shadow-xs',
+      activeSwitch: 'bg-indigo-600',
+      activeRing: 'focus:ring-indigo-500/40',
+    },
+    {
+      key: 'storyLike',
+      title: 'Story Likes',
+      description:
+        'Receive a notification when another member likes one of your published stories.',
+      checked: storyLikeNotifyInd,
+      onToggle: onToggleStoryLikeNotify,
+      icon: Heart,
+      activeBg: 'bg-rose-500 text-white shadow-xs',
+      activeSwitch: 'bg-rose-500',
+      activeRing: 'focus:ring-rose-500/40',
+    },
+    {
+      key: 'storyComment',
+      title: 'Story Comments & Replies',
+      description:
+        'Receive a notification when someone comments on your story or replies to your comment.',
+      checked: storyCommentNotifyInd,
+      onToggle: onToggleStoryCommentNotify,
+      icon: MessageCircle,
+      activeBg: 'bg-purple-600 text-white shadow-xs',
+      activeSwitch: 'bg-purple-600',
+      activeRing: 'focus:ring-purple-500/40',
+    },
+    {
+      key: 'supportReply',
+      title: 'Support Ticket Updates',
+      description:
+        'Receive a notification when BackStory Support replies to or resolves your support tickets.',
+      checked: supportReplyNotifyInd,
+      onToggle: onToggleSupportReplyNotify,
+      icon: LifeBuoy,
+      activeBg: 'bg-teal-600 text-white shadow-xs',
+      activeSwitch: 'bg-teal-600',
+      activeRing: 'focus:ring-teal-500/40',
+    },
+    {
+      key: 'accountActivity',
+      title: 'Credits & Story Book Orders',
+      description:
+        'Receive notifications for credit grants, promotional offers, and printed Story Book order updates.',
+      checked: accountActivityNotifyInd,
+      onToggle: onToggleAccountActivityNotify,
+      icon: Sparkles,
+      activeBg: 'bg-amber-500 text-white shadow-xs',
+      activeSwitch: 'bg-amber-500',
+      activeRing: 'focus:ring-amber-500/40',
+    },
+  ];
+
   return (
     <div className="space-y-4 sm:space-y-6 relative">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
@@ -35,121 +151,134 @@ export default function NotificationsPreferencesPanel({
                 Notification Preferences
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Choose which member activity notifications you would like to receive. Changes save automatically.
+                Choose which member activity notifications appear in your Notifications menu. Changes save automatically.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="space-y-3">
-          {/* 1. Connection Request Notifications */}
-          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70">
-            <div className="flex items-start gap-3.5 min-w-0">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                  connReqNotifyInd
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <UserPlus className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-serif font-bold text-slate-900 dark:text-white">
-                    Connection Request Notifications
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                      connReqNotifyInd
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                        : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {connReqNotifyInd ? 'ON' : 'OFF'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Receive a notification when another member invites you to connect on BackStory.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={connReqNotifyInd}
-              aria-label="Toggle Connection Request Notifications"
-              disabled={saving}
-              onClick={() => onToggleConnReqNotify(!connReqNotifyInd)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60 ${
-                connReqNotifyInd ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+        {/* Master Switch */}
+        <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                notificationsInd
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
               }`}
             >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
-                  connReqNotifyInd ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
+              <Bell className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-serif font-bold text-slate-900 dark:text-white">
+                  Enable In-App Notifications
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    notificationsInd
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                      : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {notificationsInd ? 'ON' : 'OFF'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Master switch for all activity notifications in your top navigation bell menu. Direct messages remain on the Messaging icon.
+              </p>
+            </div>
           </div>
 
-          {/* 2. Story Published Notifications */}
-          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70">
-            <div className="flex items-start gap-3.5 min-w-0">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={notificationsInd}
+            aria-label="Toggle All In-App Notifications"
+            disabled={saving}
+            onClick={() => onToggleNotificationsInd(!notificationsInd)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60 ${
+              notificationsInd ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                notificationsInd ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Category Toggles */}
+        <div
+          className={`space-y-3 transition-opacity ${
+            notificationsInd ? 'opacity-100' : 'opacity-50 pointer-events-none'
+          }`}
+        >
+          {categoryToggles.map((item) => {
+            const Icon = item.icon;
+            const isActive = notificationsInd && item.checked;
+            return (
               <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                  storyPubNotifyInd
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
-                }`}
+                key={item.key}
+                className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70"
               >
-                <BookOpenCheck className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-serif font-bold text-slate-900 dark:text-white">
-                    Story Published Notifications
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                      storyPubNotifyInd
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                        : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      isActive
+                        ? item.activeBg
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    {storyPubNotifyInd ? 'ON' : 'OFF'}
-                  </span>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-serif font-bold text-slate-900 dark:text-white">
+                        {item.title}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                          isActive
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                            : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {isActive ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {item.description}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Receive a notification when a connected member publishes a new story shared with you.
-                </p>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={storyPubNotifyInd}
-              aria-label="Toggle Story Published Notifications"
-              disabled={saving}
-              onClick={() => onToggleStoryPubNotify(!storyPubNotifyInd)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-60 ${
-                storyPubNotifyInd ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
-                  storyPubNotifyInd ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={item.checked}
+                  aria-label={`Toggle ${item.title}`}
+                  disabled={saving || !notificationsInd}
+                  onClick={() => item.onToggle(!item.checked)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 ${item.activeRing} disabled:opacity-60 ${
+                    item.checked ? item.activeSwitch : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                      item.checked ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
         </div>
 
         <div className="pt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-          <span>Both notification settings default to On for all BackStory members.</span>
+          <span>All notification preferences default to On for BackStory members.</span>
         </div>
       </div>
 

@@ -172,7 +172,7 @@ export default function MbrAuthorAiPhotoPanel({
         </div>
 
         <span className="relative z-10 px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/40 text-[9px] font-mono font-bold text-amber-200 uppercase tracking-wider shrink-0">
-          6 Scenes
+          4 Scenes
         </span>
       </div>
 
