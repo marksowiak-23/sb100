@@ -75,15 +75,17 @@ const SANDBOX_RELATIONSHIPS: MbrTopicRelationship[] = [
 ];
 
 const DEFAULT_RELATIONSHIP_CODES: Partial<Cd>[] = [
-  { cdValue: 'BEST_FRIEND', cdLabel: 'Best Friend', cdDesc: 'Best or closest lifelong friend', cdSortOrder: 1 },
-  { cdValue: 'CLOSE_FRIEND', cdLabel: 'Close Friend', cdDesc: 'Close personal friend', cdSortOrder: 2 },
-  { cdValue: 'CHILDHOOD', cdLabel: 'Childhood Friend', cdDesc: 'Friend from childhood or school years', cdSortOrder: 3 },
-  { cdValue: 'PARTNER', cdLabel: 'Partner', cdDesc: 'Partner or significant other', cdSortOrder: 4 },
-  { cdValue: 'MENTOR', cdLabel: 'Mentor / Advisor', cdDesc: 'Mentor, guide, or advisor', cdSortOrder: 5 },
-  { cdValue: 'COLLEAGUE', cdLabel: 'Colleague / Coworker', cdDesc: 'Professional colleague or work companion', cdSortOrder: 6 },
-  { cdValue: 'TEACHER', cdLabel: 'Teacher / Coach', cdDesc: 'Teacher, professor, or coach', cdSortOrder: 7 },
-  { cdValue: 'NEIGHBOR', cdLabel: 'Neighbor', cdDesc: 'Neighbor or community acquaintance', cdSortOrder: 8 },
-  { cdValue: 'OTHER', cdLabel: 'Other', cdDesc: 'Other meaningful connection or relationship', cdSortOrder: 9 }
+  { cdValue: 'SPOUSE', cdLabel: 'Spouse', cdDesc: 'Husband or Wife', cdSortOrder: 0 },
+  { cdValue: 'EX_SPOUSE', cdLabel: 'Ex-Spouse', cdDesc: 'Former spouse', cdSortOrder: 1 },
+  { cdValue: 'BEST_FRIEND', cdLabel: 'Best Friend', cdDesc: 'Best or closest lifelong friend', cdSortOrder: 2 },
+  { cdValue: 'CLOSE_FRIEND', cdLabel: 'Close Friend', cdDesc: 'Close personal friend', cdSortOrder: 3 },
+  { cdValue: 'CHILDHOOD', cdLabel: 'Childhood Friend', cdDesc: 'Friend from childhood or school years', cdSortOrder: 4 },
+  { cdValue: 'PARTNER', cdLabel: 'Partner', cdDesc: 'Partner or significant other', cdSortOrder: 5 },
+  { cdValue: 'MENTOR', cdLabel: 'Mentor / Advisor', cdDesc: 'Mentor, guide, or advisor', cdSortOrder: 6 },
+  { cdValue: 'COLLEAGUE', cdLabel: 'Colleague / Coworker', cdDesc: 'Professional colleague or work companion', cdSortOrder: 7 },
+  { cdValue: 'TEACHER', cdLabel: 'Teacher / Coach', cdDesc: 'Teacher, professor, or coach', cdSortOrder: 8 },
+  { cdValue: 'NEIGHBOR', cdLabel: 'Neighbor', cdDesc: 'Neighbor or community acquaintance', cdSortOrder: 9 },
+  { cdValue: 'OTHER', cdLabel: 'Other', cdDesc: 'Other meaningful connection or relationship', cdSortOrder: 10 }
 ];
 
 // Module-level cache for relationshipTypeCd lookup codes (5-minute TTL)

@@ -3904,8 +3904,13 @@ Output Rules:
     e.preventDefault();
     e.stopPropagation();
     const startY = e.clientY;
-    const startHeight = headerPhotoHeight;
+    const imgEl = e.currentTarget.parentElement?.querySelector('img');
+    const renderedImgHeight = imgEl ? Math.round(imgEl.getBoundingClientRect().height) : 0;
     const cfg = HEADER_PHOTO_DEFAULTS[headerPhotoStyle];
+    const startHeight =
+      renderedImgHeight >= cfg.min && renderedImgHeight <= cfg.max
+        ? renderedImgHeight
+        : headerPhotoHeight;
     let latestHeight = startHeight;
     setIsResizingPhoto(true);
 
@@ -5269,12 +5274,8 @@ Output Rules:
                       <img
                         src={resolveMediaUrl(displayPhotoUrl)}
                         alt={displayCaption || title || 'Story hero photograph'}
-                        style={{ height: `${headerPhotoHeight}px` }}
-                        className={`w-full ${
-                          headerPhotoBgColor !== DEFAULT_HEADER_PHOTO_BG || displayPhotoUrl.includes('story_cropped_')
-                            ? 'object-contain'
-                            : 'object-cover'
-                        } transition-[transform] duration-500 group-hover/hero:scale-[1.01] select-none`}
+                        style={{ maxHeight: `${headerPhotoHeight}px` }}
+                        className="mx-auto max-w-full h-auto block object-contain transition-[transform] duration-500 group-hover/hero:scale-[1.01] select-none"
                       />
                       {isResizingPhoto && (
                         <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-mono font-bold z-20">
@@ -5411,8 +5412,8 @@ Output Rules:
                         <img
                           src={resolveMediaUrl(displayPhotoUrl)}
                           alt={displayCaption || title || 'Story headline photograph'}
-                          style={{ height: `${headerPhotoHeight}px` }}
-                          className="w-full object-cover select-none"
+                          style={{ maxHeight: `${headerPhotoHeight}px` }}
+                          className="mx-auto max-w-full h-auto block object-contain select-none"
                         />
                         {isResizingPhoto && (
                           <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/75 text-white text-[10px] font-mono font-bold z-20">

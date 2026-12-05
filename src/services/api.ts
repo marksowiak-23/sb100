@@ -8468,3 +8468,44 @@ export const helpChatApi = {
     return handleResponse<HelpChatReply>(response);
   },
 };
+
+export interface SysGuideSection {
+  guideSectionId: string;
+  guideSlug: string;
+  guideCategoryCd: string;
+  guideChapterNum: number;
+  guideChapterTitle: string;
+  guideTitle: string;
+  guideSummary?: string | null;
+  guideContentMd: string;
+  guideTags?: string | null;
+  guideAudience: string;
+  guideSourcePath?: string | null;
+  guideDisplayOrder: number;
+  guideActiveInd: boolean;
+  guideUpdatedBy?: string | null;
+  guideCreatedAt: string;
+  guideUpdatedAt: string;
+}
+
+export const sysGuideApi = {
+  async list(options?: {
+    categoryCd?: string;
+    activeOnly?: boolean;
+    q?: string;
+    limit?: number;
+  }): Promise<SysGuideSection[]> {
+    const params = new URLSearchParams();
+    if (options?.categoryCd) params.set('category_cd', options.categoryCd);
+    if (options?.activeOnly !== undefined) params.set('active_only', String(options.activeOnly));
+    if (options?.q) params.set('q', options.q);
+    if (options?.limit) params.set('limit', String(options.limit));
+    const qs = params.toString();
+    const response = await fetch(`${API_BASE_URL}/sys-guide${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<SysGuideSection[]>(response);
+  },
+};

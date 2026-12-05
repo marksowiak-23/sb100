@@ -34,6 +34,7 @@ export default function MbrPhotoGalleryPanel({
   const [mediaItems, setMediaItems] = useState<MbrMedia[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const [deletingMediaId, setDeletingMediaId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -212,10 +213,11 @@ export default function MbrPhotoGalleryPanel({
   };
 
   const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const selectedFiles: File[] = e.target.files ? Array.from(e.target.files) : [];
+    if (selectedFiles.length === 0) return;
 
-    if (mediaItems.length >= maxPhotos) {
+    const remainingSlots = Math.max(0, maxPhotos - mediaItems.length);
+    if (remainingSlots === 0) {
       setError(`Maximum limit of ${maxPhotos} ${categoryTitle.toLowerCase()} photos reached. Please delete an existing photo first.`);
       e.target.value = '';
       return;
@@ -224,74 +226,144 @@ export default function MbrPhotoGalleryPanel({
     const validMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
     const validExtensions = /\.(jpg|jpeg|png|gif|webp|svg)$/i;
 
-    if (!validMimeTypes.includes(file.type) && !validExtensions.test(file.name)) {
-      setError("Invalid file format. Please upload an image file.");
+    const validFiles: File[] = [];
+    const skippedReasons: string[] = [];
+
+    for (const file of selectedFiles) {
+      if (!validMimeTypes.includes(file.type) && !validExtensions.test(file.name)) {
+        skippedReasons.push(`${file.name} (unsupported format)`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        skippedReasons.push(`${file.name} (exceeds 10MB)`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) {
+      setError(
+        skippedReasons.length > 0
+          ? `Could not upload selected file(s): ${skippedReasons.join(', ')}.`
+          : 'Invalid file format. Please upload image files.'
+      );
       e.target.value = '';
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError("File size exceeds 10MB limit.");
-      e.target.value = '';
-      return;
+    let filesToUpload = validFiles;
+    if (validFiles.length > remainingSlots) {
+      const droppedCount = validFiles.length - remainingSlots;
+      filesToUpload = validFiles.slice(0, remainingSlots);
+      skippedReasons.push(`${droppedCount} file${droppedCount === 1 ? '' : 's'} skipped (limit ${maxPhotos})`);
     }
 
     setUploading(true);
+    setUploadProgress({ current: 0, total: filesToUpload.length });
     setError(null);
     setSuccessMsg(null);
 
+    const uploadedRecords: MbrMedia[] = [];
+    const failedNames: string[] = [];
+    let completedCount = 0;
+
     try {
-      const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const destinationPath = subordinateId
-        ? `member/${mbrId}/${categoryCd.toLowerCase()}/${subordinateId}/${cleanFileName}`
-        : `member/${mbrId}/${categoryCd.toLowerCase()}/${cleanFileName}`;
-
-      const uploadRes = await mediaApi.uploadMedia(file, destinationPath);
+      const batchSize = 3;
       const mediaBase = MEDIA_API_BASE_URL;
-      const rawUrl = uploadRes.data?.name ? `${mediaBase}/media/read/${uploadRes.data.name}` : `${mediaBase}/media/read/${destinationPath}`;
-      const storageUrl = resolveMediaUrl(rawUrl);
 
-      if (!isSandbox) {
-        const newMediaRecord = await taskApi.createMemberMedia({
-          mbrId: mbrId,
-          mbrMediaSubordinateId: subordinateId || undefined,
-          mbrMediaPath: storageUrl,
-          mbrMediaOriginalFilename: file.name,
-          mbrMediaMimeType: file.type,
-          mbrMediaCategoryCd: categoryCd,
-          mbrMediaDescription: ''
-        });
-        setMediaItems((prev) => [newMediaRecord, ...prev]);
-      } else {
-        const mockItem: MbrMedia = {
-          mbrMediaId: `${categoryCd.toLowerCase()}-mock-${Date.now()}`,
-          mbrId: mbrId,
-          mbrMediaSubordinateId: subordinateId || undefined,
-          mbrMediaPath: storageUrl,
-          mbrMediaOriginalFilename: file.name,
-          mbrMediaMimeType: file.type,
-          mbrMediaCategoryCd: categoryCd,
-          mbrMediaDescription: '',
-          mbrMediaCreatedAt: new Date().toISOString()
-        };
-        const existingStr = sessionStorage.getItem('sandbox_media');
-        let existingList: MbrMedia[] = [];
-        if (existingStr) {
-          try {
-            existingList = JSON.parse(existingStr);
-          } catch {}
+      for (let i = 0; i < filesToUpload.length; i += batchSize) {
+        const batch = filesToUpload.slice(i, i + batchSize);
+        const batchResults = await Promise.all(
+          batch.map(async (file, offset) => {
+            try {
+              const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+              const destinationPath = subordinateId
+                ? `member/${mbrId}/${categoryCd.toLowerCase()}/${subordinateId}/${cleanFileName}`
+                : `member/${mbrId}/${categoryCd.toLowerCase()}/${cleanFileName}`;
+
+              const uploadRes = await mediaApi.uploadMedia(file, destinationPath);
+              const rawUrl = uploadRes.data?.name
+                ? `${mediaBase}/media/read/${uploadRes.data.name}`
+                : `${mediaBase}/media/read/${destinationPath}`;
+              const storageUrl = resolveMediaUrl(rawUrl);
+
+              if (!isSandbox) {
+                return await taskApi.createMemberMedia({
+                  mbrId: mbrId,
+                  mbrMediaSubordinateId: subordinateId || undefined,
+                  mbrMediaPath: storageUrl,
+                  mbrMediaOriginalFilename: file.name,
+                  mbrMediaMimeType: file.type,
+                  mbrMediaCategoryCd: categoryCd,
+                  mbrMediaDescription: '',
+                });
+              } else {
+                const mockItem: MbrMedia = {
+                  mbrMediaId: `${categoryCd.toLowerCase()}-mock-${Date.now()}-${i + offset}`,
+                  mbrId: mbrId,
+                  mbrMediaSubordinateId: subordinateId || undefined,
+                  mbrMediaPath: storageUrl,
+                  mbrMediaOriginalFilename: file.name,
+                  mbrMediaMimeType: file.type,
+                  mbrMediaCategoryCd: categoryCd,
+                  mbrMediaDescription: '',
+                  mbrMediaCreatedAt: new Date().toISOString(),
+                };
+                return mockItem;
+              }
+            } catch (fileErr) {
+              console.error(`Error uploading ${file.name}:`, fileErr);
+              failedNames.push(file.name);
+              return null;
+            } finally {
+              completedCount += 1;
+              setUploadProgress({ current: completedCount, total: filesToUpload.length });
+            }
+          })
+        );
+
+        for (const rec of batchResults) {
+          if (rec) uploadedRecords.push(rec);
         }
-        sessionStorage.setItem('sandbox_media', JSON.stringify([mockItem, ...existingList]));
-        setMediaItems((prev) => [mockItem, ...prev]);
       }
 
-      setCurrentIndex(0);
-      setSuccessMsg(`${categoryTitle} photo uploaded successfully.`);
+      if (uploadedRecords.length > 0) {
+        if (isSandbox) {
+          const existingStr = sessionStorage.getItem('sandbox_media');
+          let existingList: MbrMedia[] = [];
+          if (existingStr) {
+            try {
+              existingList = JSON.parse(existingStr);
+            } catch {}
+          }
+          sessionStorage.setItem('sandbox_media', JSON.stringify([...uploadedRecords, ...existingList]));
+        }
+        setMediaItems((prev) => [...uploadedRecords, ...prev]);
+        setCurrentIndex(0);
+        window.dispatchEvent(new CustomEvent('media-updated'));
+        setSuccessMsg(
+          uploadedRecords.length === 1
+            ? `${categoryTitle} photo uploaded successfully.`
+            : `${uploadedRecords.length} ${categoryTitle.toLowerCase()} photos uploaded successfully.`
+        );
+      }
+
+      const warnings: string[] = [];
+      if (failedNames.length > 0) {
+        warnings.push(`Failed to upload: ${failedNames.join(', ')}`);
+      }
+      if (skippedReasons.length > 0) {
+        warnings.push(`Skipped: ${skippedReasons.join(', ')}`);
+      }
+      if (warnings.length > 0) {
+        setError(warnings.join(' · '));
+      }
     } catch (err: any) {
-      console.error(`Error uploading ${categoryTitle} photo:`, err);
+      console.error(`Error uploading ${categoryTitle} photos:`, err);
       setError(`Upload failed: ${err.message || 'Unknown error'}`);
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       e.target.value = '';
     }
   };
@@ -477,17 +549,21 @@ export default function MbrPhotoGalleryPanel({
                             ? 'bg-blue-600 opacity-70 cursor-wait'
                             : 'bg-blue-600 hover:bg-blue-700 hover:scale-[1.02] active:scale-[0.98]'
                       }`}
-                      title={mediaItems.length >= maxPhotos ? `Maximum limit of ${maxPhotos} photos reached` : `Upload ${categoryTitle} Photo`}
+                      title={mediaItems.length >= maxPhotos ? `Maximum limit of ${maxPhotos} photos reached` : `Upload one or more ${categoryTitle} photos`}
                     >
                       {uploading ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                          <span>Uploading...</span>
+                          <span>
+                            {uploadProgress && uploadProgress.total > 1
+                              ? `Uploading ${uploadProgress.current}/${uploadProgress.total}...`
+                              : 'Uploading...'}
+                          </span>
                         </>
                       ) : (
                         <>
                           <Upload className="w-3.5 h-3.5" />
-                          <span>Upload Photo ({mediaItems.length}/{maxPhotos})</span>
+                          <span>Upload Photos ({mediaItems.length}/{maxPhotos})</span>
                         </>
                       )}
                     </label>
@@ -553,11 +629,12 @@ export default function MbrPhotoGalleryPanel({
                   </div>
                 )}
 
-                {/* Shared Hidden File Input */}
+                {/* Shared Hidden File Input (supports multiple file selection) */}
                 {canUpload && (
                   <input
                     id={`gallery-upload-${categoryCd}`}
                     type="file"
+                    multiple
                     accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
                     onChange={handleUploadPhoto}
                     disabled={uploading || mediaItems.length >= maxPhotos}
@@ -740,23 +817,13 @@ export default function MbrPhotoGalleryPanel({
                     </p>
                   </div>
                   {canUpload && (
-                    <>
-                      <label
-                        htmlFor={`gallery-upload-${categoryCd}`}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold font-sans cursor-pointer shadow-md transition-all hover:scale-105 active:scale-95"
-                      >
-                        <Upload className="w-4 h-4" />
-                        <span>Add {categoryTitle} Photos</span>
-                      </label>
-                      <input
-                        id={`gallery-upload-${categoryCd}`}
-                        type="file"
-                        accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
-                        onChange={handleUploadPhoto}
-                        disabled={uploading}
-                        className="hidden"
-                      />
-                    </>
+                    <label
+                      htmlFor={`gallery-upload-${categoryCd}`}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold font-sans cursor-pointer shadow-md transition-all hover:scale-105 active:scale-95"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Add {categoryTitle} Photos</span>
+                    </label>
                   )}
                 </div>
               )}

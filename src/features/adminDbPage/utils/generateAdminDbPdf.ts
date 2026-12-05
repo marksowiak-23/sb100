@@ -96,6 +96,7 @@ const TABLE_TITLE_MAP: Record<string, string> = {
   mbrAlbumGroupPrivs: 'Album Group Access Privileges (mbrAlbumGroupPrivs)',
   mbrAlbumConnectionPrivs: 'Album Connection Access Privileges (mbrAlbumConnectionPrivs)',
   sysConfig: 'System Global Configurations (sysConfig)',
+  sysGuideSection: 'Systems Design & Administration Guide Sections (sysGuideSection)',
   topic: 'Standard Story Topics Directory (topic)',
   mbrMessage: 'Member Private Mail Messages (mbrMessage)',
   mbrMessageRecipient: 'Member Mail Recipient Deliveries (mbrMessageRecipient)',

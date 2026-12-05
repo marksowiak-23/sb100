@@ -1106,6 +1106,28 @@ const TABLES: TableDefinition[] = [
     ]
   },
   {
+    id: 'sysGuideSection',
+    name: 'sysGuideSection',
+    endpoint: '/sys-guide',
+    primaryKey: 'guideSectionId',
+    searchField: 'guideTitle',
+    fields: [
+      { name: 'guideSlug', label: 'Slug', type: 'string', required: true },
+      { name: 'guideCategoryCd', label: 'Category', type: 'string', required: true },
+      { name: 'guideChapterNum', label: 'Chapter #', type: 'number', required: true },
+      { name: 'guideChapterTitle', label: 'Chapter Title', type: 'string', required: true },
+      { name: 'guideTitle', label: 'Section Title', type: 'string', required: true },
+      { name: 'guideSummary', label: 'Summary', type: 'string', required: false },
+      { name: 'guideContentMd', label: 'Markdown Body', type: 'textarea', required: true },
+      { name: 'guideTags', label: 'Tags', type: 'string', required: false },
+      { name: 'guideAudience', label: 'Audience', type: 'string', required: true },
+      { name: 'guideSourcePath', label: 'Source Path', type: 'string', required: false },
+      { name: 'guideDisplayOrder', label: 'Order', type: 'number', required: false },
+      { name: 'guideActiveInd', label: 'Active', type: 'boolean', required: false },
+      { name: 'guideUpdatedBy', label: 'Updated By', type: 'string', required: false }
+    ]
+  },
+  {
     id: 'topic',
     name: 'topic',
     endpoint: '/topics',
