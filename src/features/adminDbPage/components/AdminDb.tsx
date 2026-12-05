@@ -382,7 +382,8 @@ const TABLES: TableDefinition[] = [
       { name: 'mbrEmploymentTypeCd', label: 'Employment Type Code', type: 'string', required: false },
       { name: 'mbrEmploymentStartDate', label: 'Start Date', type: 'date', required: false },
       { name: 'mbrEmploymentEndDate', label: 'End Date', type: 'date', required: false },
-      { name: 'mbrEmploymentDescription', label: 'Job Description', type: 'textarea', required: false }
+      { name: 'mbrEmploymentDescription', label: 'Job Description', type: 'textarea', required: false },
+      { name: 'mbrEmploymentDisplayOrder', label: 'Display Order', type: 'number', required: false }
     ]
   },
   {
@@ -562,6 +563,8 @@ const TABLES: TableDefinition[] = [
       { name: 'mbrStoryTypeCd', label: 'Story Type Code', type: 'string', required: true },
       { name: 'mbrStoryPublishStatusCd', label: 'Publish Status Code', type: 'string', required: true },
       { name: 'mbrStoryTitle', label: 'Title', type: 'string', required: true },
+      { name: 'mbrStoryTitleSub', label: 'Subtitle', type: 'string', required: false },
+      { name: 'mbrStoryPinnedInd', label: 'Pinned', type: 'boolean', required: false },
       { name: 'mbrStoryContent', label: 'Content', type: 'textarea', required: false },
       { name: 'mbrStoryVersion', label: 'Version', type: 'number', required: true },
       { name: 'mbrStoryStartDate', label: 'Start Date', type: 'date', required: false },
@@ -1178,6 +1181,42 @@ const TABLES: TableDefinition[] = [
       { name: 'mbrNotifGroupKey', label: 'Group Key', type: 'string', required: false },
       { name: 'mbrNotifReadInd', label: 'Read', type: 'boolean', required: true },
       { name: 'mbrNotifDismissedInd', label: 'Dismissed', type: 'boolean', required: true }
+    ]
+  },
+  {
+    id: 'helpFaq',
+    name: 'helpFaq',
+    endpoint: '/help-faqs',
+    primaryKey: 'faqId',
+    searchField: 'faqQuestion',
+    fields: [
+      { name: 'faqCategoryCd', label: 'Category Code', type: 'string', required: true, placeholder: 'getting-started | stories-authoring | books-audio | connections-messaging | account-credits | privacy-security | general' },
+      { name: 'faqQuestion', label: 'Question', type: 'string', required: true },
+      { name: 'faqSummary', label: 'Summary', type: 'string', required: false },
+      { name: 'faqAnswer', label: 'Answer', type: 'textarea', required: true },
+      { name: 'faqStepsJson', label: 'Steps (JSON Array)', type: 'textarea', required: false },
+      { name: 'faqTip', label: 'Pro Tip', type: 'textarea', required: false },
+      { name: 'faqTags', label: 'Tags', type: 'string', required: false },
+      { name: 'faqSortOrder', label: 'Sort Order', type: 'number', required: false },
+      { name: 'faqActiveInd', label: 'Active', type: 'boolean', required: true }
+    ]
+  },
+  {
+    id: 'helpChatFeedback',
+    name: 'helpChatFeedback',
+    endpoint: '/help-chat-feedback',
+    primaryKey: 'feedbackId',
+    searchField: 'userQuestion',
+    fields: [
+      { name: 'mbrId', label: 'Member ID (UUID)', type: 'uuid', required: false },
+      { name: 'sessionId', label: 'Session ID', type: 'string', required: true },
+      { name: 'userQuestion', label: 'User Question', type: 'textarea', required: true },
+      { name: 'botAnswer', label: 'Bot Answer', type: 'textarea', required: true },
+      { name: 'ratingCd', label: 'Rating (UP | DOWN)', type: 'string', required: true },
+      { name: 'reasonCd', label: 'Reason Code', type: 'string', required: false },
+      { name: 'feedbackComment', label: 'Member Comment', type: 'textarea', required: false },
+      { name: 'resolvedInd', label: 'Resolved', type: 'boolean', required: true },
+      { name: 'adminNotes', label: 'Admin Notes', type: 'textarea', required: false }
     ]
   },
   {

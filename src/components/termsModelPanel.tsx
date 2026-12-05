@@ -26,6 +26,7 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { AdminComponentTag } from './AdminComponentTag';
+import { useCompanyName } from '@/src/hooks/useCompanyName';
 
 export interface TermsModelPanelProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ interface TermSection {
 }
 
 export default function TermsModelPanel({ isOpen, onClose }: TermsModelPanelProps) {
+  const companyName = useCompanyName();
   const [activeTab, setActiveTab] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -65,7 +67,7 @@ export default function TermsModelPanel({ isOpen, onClose }: TermsModelPanelProp
       content: (
         <div className="space-y-3">
           <p className="font-semibold text-slate-800">
-            Welcome to BackStory. These Terms of Service (&quot;Terms&quot;) constitute a legally binding agreement between you (&quot;you&quot;, &quot;your&quot;, or &quot;User&quot;) and BackStory, Inc. (&quot;BackStory&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;).
+            Welcome to BackStory, developed and operated by {companyName}. These Terms of Service (&quot;Terms&quot;) constitute a legally binding agreement between you (&quot;you&quot;, &quot;your&quot;, or &quot;User&quot;) and {companyName} (&quot;BackStory&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;).
           </p>
           <p>
             These Terms govern your access to and use of BackStory websites, mobile applications, social connection tools, memoir publishing tools, interactive community features, AI-assisted writing companions (including StoryMate), photo archives, and custom book printing services (collectively, the &quot;Services&quot;).
@@ -240,7 +242,7 @@ export default function TermsModelPanel({ isOpen, onClose }: TermsModelPanelProp
           <div className="p-3.5 bg-white border border-[#EFECE7] rounded-2xl space-y-2 shadow-2xs">
             <span className="font-bold text-slate-900 text-xs block">BackStory Platform Property vs. User Memoirs</span>
             <p className="text-[11px] leading-relaxed">
-              All copyright and rights in the BackStory website design, layout architecture, software code, graphic artwork, prompts, question spark libraries, brand names, and logos belong exclusively to BackStory, Inc. You are granted a limited, personal, revocable license to access and view the website for your own personal use.
+              All copyright and rights in the BackStory website design, layout architecture, software code, graphic artwork, prompts, question spark libraries, brand names, and logos belong exclusively to {companyName}. You are granted a limited, personal, revocable license to access and view the website for your own personal use.
             </p>
             <p className="text-[11px] font-semibold text-slate-800">
               You are strictly prohibited from using data mining robots, scraping crawlers, metatagging, framing, or mirroring BackStory website content without our prior written permission.
@@ -341,10 +343,10 @@ export default function TermsModelPanel({ isOpen, onClose }: TermsModelPanelProp
             <strong>&quot;As Is&quot; Provision:</strong> We work diligently to provide reliable, beautiful software and print production. However, digital services are provided on an &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis without warranties of any kind, express or implied.
           </p>
           <p>
-            <strong>User Indemnification:</strong> By accessing and using StoryBook, you agree to indemnify, defend, and hold harmless StoryBook, Inc., its directors, officers, and employees from any claims, actions, liabilities, damages, and legal costs arising from content you publish, stories or photos you upload, or your breach of these Terms.
+            <strong>User Indemnification:</strong> By accessing and using BackStory, you agree to indemnify, defend, and hold harmless {companyName}, its directors, officers, and employees from any claims, actions, liabilities, damages, and legal costs arising from content you publish, stories or photos you upload, or your breach of these Terms.
           </p>
           <p>
-            <strong>Limitation of Liability:</strong> To the fullest extent permitted by law, StoryBook shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or loss of profits or data. Our aggregate liability for any claims arising from the Services shall not exceed the greater of $100 or the total amount paid by you to StoryBook in the preceding 12 months.
+            <strong>Limitation of Liability:</strong> To the fullest extent permitted by law, {companyName} shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or loss of profits or data. Our aggregate liability for any claims arising from the Services shall not exceed the greater of $100 or the total amount paid by you to {companyName} in the preceding 12 months.
           </p>
           <p>
             <strong>Governing Law &amp; Jurisdiction:</strong> These Terms are governed by and construed in accordance with applicable laws without regard to conflict of law principles. Any dispute arising under these Terms shall be resolved in competent courts as specified in our detailed dispute resolution protocol.
@@ -352,7 +354,7 @@ export default function TermsModelPanel({ isOpen, onClose }: TermsModelPanelProp
         </div>
       )
     }
-  ], []);
+  ], [companyName]);
 
   // Filter sections by search query or active category
   const filteredSections = useMemo(() => {
@@ -563,7 +565,7 @@ export default function TermsModelPanel({ isOpen, onClose }: TermsModelPanelProp
             <div className="p-4 px-6 border-t border-[#EFECE7] bg-slate-50 flex items-center justify-between text-[11px] text-slate-500 font-sans shrink-0">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>StoryBook, Inc. • Community &amp; Trust Assured</span>
+                <span>{companyName} • Community &amp; Trust Assured</span>
               </span>
               <button
                 type="button"

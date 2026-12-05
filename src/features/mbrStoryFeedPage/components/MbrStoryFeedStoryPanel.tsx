@@ -12,13 +12,14 @@ import {
 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { playUiSound } from '@/src/services/soundService';
-import { resolveMediaUrl, taskApi, MbrStoryLikes, MbrStoryComments, MbrMedia } from '@/src/services/api';
+import { resolveMediaUrl, taskApi, MbrStoryLikes, MbrStoryComments, MbrMedia, parseHeaderPhotoStyle } from '@/src/services/api';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
 import { storyCache } from '@/src/utils/storyCache';
 
 export interface FeedStoryItem {
   mbrStoryId: string;
   mbrStoryTitle: string;
+  mbrStoryTitleSub?: string | null;
   mbrStoryContent?: string;
   mbrStoryPublishStatusCd?: string;
   mbrStoryPublishedDate?: string;
@@ -50,6 +51,7 @@ export interface ParsedFeedStoryLayout {
   photoUrl: string;
   caption: string;
   style: 'banner' | 'split';
+  bgColor: string;
   cleanContent: string;
 }
 
@@ -59,9 +61,9 @@ export function parseFeedStoryLayout(content?: string, storyObj?: Partial<FeedSt
     : 'default';
   let photoUrl = storyObj?.mbrStoryHeaderPhotoUrl || '';
   let caption = storyObj?.mbrStoryHeaderPhotoCaption || '';
-  let style: 'banner' | 'split' = (storyObj?.mbrStoryHeaderPhotoStyleCd === 'split' || storyObj?.mbrStoryHeaderPhotoStyleCd === 'banner')
-    ? storyObj.mbrStoryHeaderPhotoStyleCd
-    : 'banner';
+  const initialStyleParsed = parseHeaderPhotoStyle(storyObj?.mbrStoryHeaderPhotoStyleCd);
+  let style: 'banner' | 'split' = initialStyleParsed.style;
+  let bgColor: string = initialStyleParsed.bgColor;
   let cleanContent = content || '';
 
   const match = cleanContent.match(/<!--story-layout:([\s\S]*?)-->/);
@@ -77,15 +79,17 @@ export function parseFeedStoryLayout(content?: string, storyObj?: Partial<FeedSt
       if (!caption && (meta.headerPhotoCaption || meta.caption)) {
         caption = meta.headerPhotoCaption || meta.caption;
       }
-      if (!storyObj?.mbrStoryHeaderPhotoStyleCd && (meta.headerPhotoStyle === 'banner' || meta.headerPhotoStyle === 'split' || meta.style === 'banner' || meta.style === 'split')) {
-        style = meta.headerPhotoStyle || meta.style;
+      if (!storyObj?.mbrStoryHeaderPhotoStyleCd && (meta.headerPhotoStyle || meta.style)) {
+        const parsedMeta = parseHeaderPhotoStyle(meta.headerPhotoStyle || meta.style);
+        style = parsedMeta.style;
+        bgColor = parsedMeta.bgColor;
       }
     } catch {}
   }
   // Thoroughly strip all layout comment blocks anywhere in the content
   cleanContent = cleanContent.replace(/<!--story-layout:[\s\S]*?-->\s*/g, '').trim();
 
-  return { layout, photoUrl, caption, style, cleanContent };
+  return { layout, photoUrl, caption, style, bgColor, cleanContent };
 }
 
 export interface MbrStoryFeedStoryPanelProps {
@@ -1197,7 +1201,8 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
             {/* Hero Image */}
             <div 
               onClick={handleOpenStory}
-              className="relative w-full rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-slate-900 shadow-sm max-h-[260px] sm:max-h-[300px] group/photo cursor-pointer"
+              style={{ backgroundColor: layoutInfo.bgColor }}
+              className="relative w-full rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-sm max-h-[260px] sm:max-h-[300px] group/photo cursor-pointer"
             >
               <img
                 src={resolveMediaUrl(activePhoto.url || layoutInfo.photoUrl)}
@@ -1270,6 +1275,11 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
             >
               {story.mbrStoryTitle}
             </h3>
+            {story.mbrStoryTitleSub && (
+              <p className="font-serif text-sm italic text-slate-500 dark:text-slate-300 leading-snug -mt-1">
+                {story.mbrStoryTitleSub}
+              </p>
+            )}
 
             {/* Narrative Excerpt */}
             {layoutInfo.cleanContent && (
@@ -1288,6 +1298,11 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
               >
                 {story.mbrStoryTitle}
               </h3>
+              {story.mbrStoryTitleSub && (
+                <p className="font-serif text-sm italic text-slate-500 dark:text-slate-300 leading-snug">
+                  {story.mbrStoryTitleSub}
+                </p>
+              )}
 
               {activePhoto.caption && (
                 <div className="px-2.5 py-1.5 bg-amber-50/70 dark:bg-amber-950/30 border-l-2 border-amber-500 rounded-r-lg text-[11.5px] font-serif italic text-amber-900 dark:text-amber-200">
@@ -1306,7 +1321,10 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
               onClick={handleOpenStory}
               className="md:col-span-5 flex flex-col gap-1 cursor-pointer group/split"
             >
-              <div className="relative rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 shadow-sm max-h-[195px]">
+              <div
+                style={{ backgroundColor: layoutInfo.bgColor }}
+                className="relative rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-sm max-h-[195px]"
+              >
                 <img
                   src={resolveMediaUrl(activePhoto.url || layoutInfo.photoUrl)}
                   alt={activePhoto.caption || layoutInfo.caption || story.mbrStoryTitle}
@@ -1373,6 +1391,11 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
           >
             {story.mbrStoryTitle}
           </h3>
+          {story.mbrStoryTitleSub && (
+            <p className="font-serif text-sm italic text-slate-500 dark:text-slate-300 leading-snug -mt-1 mb-1.5">
+              {story.mbrStoryTitleSub}
+            </p>
+          )}
 
           {layoutInfo.cleanContent && (
             <p className="text-slate-700 dark:text-slate-200 font-serif text-[14.5px] sm:text-[15px] leading-[1.6] line-clamp-3 sm:line-clamp-4 mb-2.5 whitespace-pre-line font-normal">

@@ -547,44 +547,91 @@ html[data-theme="Rustic"] [class*="from-purple-50"] {
 }
 
 html[data-theme="Rustic"] [class*="from-stone-50"],
-html[data-theme="Rustic"] [class*="from-slate-100"] {
+html[data-theme="Rustic"] [class*="from-slate-50"],
+html[data-theme="Rustic"] [class*="from-slate-100"],
+html[data-theme="Rustic"] [class*="from-gray-50"],
+html[data-theme="Rustic"] [class*="from-neutral-50"],
+html[data-theme="Rustic"] [class*="from-zinc-50"],
+html[data-theme="Rustic"] [class*="from-white"],
+html[data-theme="Rustic"] [class*="from-[#FAF6EE]"],
+html[data-theme="Rustic"] [class*="from-[#FFFDF9]"],
+html[data-theme="Rustic"] [class*="from-[#FBF9FF]"],
+html[data-theme="Rustic"] [class*="from-[#F4FBF9]"],
+html[data-theme="Rustic"] [class*="from-[#FAF8F5]"],
+html[data-theme="Rustic"] [class*="from-[#FDFCFB]"] {
   background-color: #2D2622 !important;
   background-image: none !important;
   color: #FAF3ED !important;
 }
 
-/* Brightened interactive/accent text colors for dark Rustic surfaces */
+/* Brightened interactive/accent & dark-900/950 text colors for dark Rustic surfaces */
 html[data-theme="Rustic"] .text-blue-600,
 html[data-theme="Rustic"] .text-blue-700,
-html[data-theme="Rustic"] .text-blue-800 {
+html[data-theme="Rustic"] .text-blue-800,
+html[data-theme="Rustic"] .text-blue-900,
+html[data-theme="Rustic"] .text-blue-950,
+html[data-theme="Rustic"] .text-\[\#13547A\] {
   color: #7BB8FF !important;
 }
 
 html[data-theme="Rustic"] .text-amber-600,
 html[data-theme="Rustic"] .text-amber-700,
-html[data-theme="Rustic"] .text-amber-800 {
+html[data-theme="Rustic"] .text-amber-800,
+html[data-theme="Rustic"] .text-amber-900,
+html[data-theme="Rustic"] .text-amber-950 {
   color: #F7B955 !important;
 }
 
 html[data-theme="Rustic"] .text-emerald-600,
 html[data-theme="Rustic"] .text-emerald-700,
-html[data-theme="Rustic"] .text-emerald-800 {
+html[data-theme="Rustic"] .text-emerald-800,
+html[data-theme="Rustic"] .text-emerald-900,
+html[data-theme="Rustic"] .text-emerald-950,
+html[data-theme="Rustic"] .text-teal-900 {
   color: #4ADE80 !important;
 }
 
 html[data-theme="Rustic"] .text-rose-600,
 html[data-theme="Rustic"] .text-rose-700,
-html[data-theme="Rustic"] .text-rose-800 {
+html[data-theme="Rustic"] .text-rose-800,
+html[data-theme="Rustic"] .text-rose-900,
+html[data-theme="Rustic"] .text-rose-950 {
   color: #FDA4AF !important;
 }
 
 html[data-theme="Rustic"] .text-indigo-600,
 html[data-theme="Rustic"] .text-indigo-700,
+html[data-theme="Rustic"] .text-indigo-900,
 html[data-theme="Rustic"] .text-purple-600,
 html[data-theme="Rustic"] .text-purple-700,
+html[data-theme="Rustic"] .text-purple-900,
 html[data-theme="Rustic"] .text-violet-600,
 html[data-theme="Rustic"] .text-violet-700 {
   color: #D8CCFF !important;
+}
+
+html[data-theme="Rustic"] .text-\[\#1C1917\] {
+  color: #FAF3ED !important;
+}
+
+/* Author Topic Header Panel (preserves inspiring photo with warm dark scrim + high-contrast text) */
+html[data-theme="Rustic"] .author-topic-header-scrim {
+  background-color: transparent !important;
+  background-image: linear-gradient(to right, rgba(21, 19, 17, 0.92), rgba(34, 30, 27, 0.74), rgba(34, 30, 27, 0.30)) !important;
+}
+
+html[data-theme="Rustic"] .author-topic-header-content h1 {
+  color: #FFFFFF !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85)) !important;
+}
+
+html[data-theme="Rustic"] .author-topic-header-content p {
+  color: #E2DDD8 !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85)) !important;
+}
+
+html[data-theme="Rustic"] .author-topic-header-dot-active {
+  background-color: #F4A950 !important;
 }
 
 /* Hover states on icon/action buttons */

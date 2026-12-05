@@ -406,7 +406,7 @@ export default function MbrProfileBriefPanel({
   }
 
   const showTown = settings ? settings.mbrSettingsShowTown !== false : true;
-  const avatarUrl = profile.mbrProfilePic || profile.avatarUrl;
+  const avatarUrl = resolveMediaUrl(profile.mbrProfilePic || profile.avatarUrl);
 
   return (
     <div className="bg-[#FDFCFB] border border-[#EFECE7] hover:border-slate-300/80 rounded-3xl p-5 shadow-[0_8px_20px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.06)] transition-all duration-300 flex flex-col gap-3 relative overflow-hidden group">

@@ -7,6 +7,7 @@ import React from 'react';
 import { MapPin, Briefcase, Check } from 'lucide-react';
 import { UnifiedGroupOption, MemberConnectionItem } from '../types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import { resolveMediaUrl } from '@/src/services/api';
 
 interface MemberConnectionCardProps {
   key?: React.Key;
@@ -39,7 +40,7 @@ export default function MemberConnectionCard({
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 dark:from-slate-800 dark:to-slate-700 flex items-center justify-center font-bold text-sm text-slate-700 dark:text-slate-200 shrink-0 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs">
           {m.mbrProfilePic ? (
             <img
-              src={m.mbrProfilePic}
+              src={resolveMediaUrl(m.mbrProfilePic)}
               alt={fullName}
               className="w-full h-full object-cover"
             />

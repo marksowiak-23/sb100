@@ -14,6 +14,7 @@ import TermsModelPanel from '@/src/components/termsModelPanel';
 import AboutModelPanel from '@/src/components/aboutModelPanel';
 import PrivacyModelPanel from '@/src/components/privacyModelPanel';
 import { useSessionTimeout } from '@/src/hooks/useSessionTimeout';
+import { useCompanyName } from '@/src/hooks/useCompanyName';
 
 // Restrict values for the tab parameter.
 type TabType =
@@ -117,6 +118,7 @@ export default function MainLayout({
   );
 
   const [isDropdownOpen, setDropdownOpen] = React.useState(false);
+  const companyName = useCompanyName();
   const [mailUnreadCount, setMailUnreadCount] = React.useState(0);
   const [notifUnreadCount, setNotifUnreadCount] = React.useState(0);
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
@@ -1299,9 +1301,9 @@ export default function MainLayout({
           <span
             onClick={handleFooterSecretTap}
             className="cursor-default select-none"
-            title="BackStory"
+            title={`BackStory — Developed by ${companyName}`}
           >
-            &copy; {new Date().getFullYear()} BackStory
+            &copy; {new Date().getFullYear()} BackStory &bull; Developed by {companyName}
           </span>
           <div className="flex items-center gap-3 border-l border-slate-700 pl-4 text-[11px]">
             <button

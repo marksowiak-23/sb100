@@ -11,7 +11,7 @@ import {
   Reply, Pencil, Trash2, Check, ChevronDown, ChevronLeft, ChevronRight, Camera, Images
 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import { resolveMediaUrl, taskApi, MbrStoryLikes, MbrStoryComments, MbrMedia } from '@/src/services/api';
+import { resolveMediaUrl, taskApi, MbrStoryLikes, MbrStoryComments, MbrMedia, parseHeaderPhotoStyle } from '@/src/services/api';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
 import { storyCache } from '@/src/utils/storyCache';
 
@@ -19,6 +19,7 @@ export interface StoryPageStoryPanelProps {
   storyId?: string | null;
   authorMbrId?: string | null;
   storyTitle?: string;
+  storyTitleSub?: string | null;
   storyContent?: string;
   storyTopic?: string;
   mbrStoryLayoutCd?: 'default' | 'news_header' | string | null;
@@ -41,6 +42,8 @@ export interface ParsedStoryPageLayout {
   photoUrl: string;
   caption: string;
   style: 'banner' | 'split';
+  heightPx: number;
+  bgColor: string;
   cleanContent: string;
 }
 
@@ -56,9 +59,10 @@ export function parseStoryPageLayout(
     : 'default';
   let photoUrl = photoUrlProp || '';
   let caption = photoCaptionProp || '';
-  let style: 'banner' | 'split' = (photoStyleCd === 'split' || photoStyleCd === 'banner')
-    ? photoStyleCd
-    : 'banner';
+  const initialStyleParsed = parseHeaderPhotoStyle(photoStyleCd);
+  let style: 'banner' | 'split' = initialStyleParsed.style;
+  let heightPx: number = initialStyleParsed.heightPx;
+  let bgColor: string = initialStyleParsed.bgColor;
   let cleanContent = rawContent || '';
 
   const match = cleanContent.match(/<!--story-layout:([\s\S]*?)-->/);
@@ -74,15 +78,18 @@ export function parseStoryPageLayout(
       if (!caption && (meta.headerPhotoCaption || meta.caption)) {
         caption = meta.headerPhotoCaption || meta.caption;
       }
-      if (!photoStyleCd && (meta.headerPhotoStyle === 'banner' || meta.headerPhotoStyle === 'split' || meta.style === 'banner' || meta.style === 'split')) {
-        style = meta.headerPhotoStyle || meta.style;
+      if (!photoStyleCd && (meta.headerPhotoStyle || meta.style)) {
+        const parsedMeta = parseHeaderPhotoStyle(meta.headerPhotoStyle || meta.style);
+        style = parsedMeta.style;
+        heightPx = parsedMeta.heightPx;
+        bgColor = parsedMeta.bgColor;
       }
     } catch {}
   }
   // Thoroughly strip all layout comment blocks anywhere in the content
   cleanContent = cleanContent.replace(/<!--story-layout:[\s\S]*?-->\s*/g, '').trim();
 
-  return { layout, photoUrl, caption, style, cleanContent };
+  return { layout, photoUrl, caption, style, heightPx, bgColor, cleanContent };
 }
 
 const topicBadgeColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -591,6 +598,7 @@ function CommentThreadItem({
 function StoryPageStoryPanel({
   storyId,
   storyTitle = 'Untitled Story',
+  storyTitleSub,
   storyContent = '',
   storyTopic,
   mbrStoryLayoutCd,
@@ -1105,6 +1113,11 @@ function StoryPageStoryPanel({
       <h1 className="font-serif text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight leading-snug mb-2">
         {storyTitle}
       </h1>
+      {storyTitleSub && (
+        <p className="font-serif text-base sm:text-lg italic text-slate-600 dark:text-slate-300 leading-snug -mt-1 mb-3">
+          {storyTitleSub}
+        </p>
+      )}
 
       {/* Story Metadata: Date Published & Estimated Read / Word Count + Play Story Narration */}
       <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 mb-6 flex-wrap">
@@ -1134,12 +1147,16 @@ function StoryPageStoryPanel({
 
       {/* Photo Layout: Hero Banner Style */}
       {layoutInfo.layout === 'news_header' && (activePhoto.url || resolvedPhotoUrl) && layoutInfo.style === 'banner' && (
-        <div className="mb-8 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-slate-900 relative group/photo shadow-sm max-h-[320px] sm:max-h-[380px]">
-          <div className="relative w-full overflow-hidden bg-slate-950">
+        <div
+          style={{ backgroundColor: layoutInfo.bgColor }}
+          className="mb-8 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 relative group/photo shadow-sm"
+        >
+          <div style={{ backgroundColor: layoutInfo.bgColor }} className="relative w-full overflow-hidden">
             <img
               src={resolveMediaUrl(activePhoto.url || resolvedPhotoUrl)}
               alt={activePhoto.caption || layoutInfo.caption || storyTitle}
-              className="w-full h-[200px] sm:h-[280px] md:h-[320px] object-cover transition-transform duration-500 group-hover/photo:scale-[1.02]"
+              style={{ height: `${layoutInfo.heightPx}px` }}
+              className="w-full object-cover transition-transform duration-500 group-hover/photo:scale-[1.02]"
               onError={(e) => {
                 (e.target as HTMLElement).style.display = 'none';
               }}
@@ -1207,12 +1224,16 @@ function StoryPageStoryPanel({
       {/* Photo Layout: Split Side-by-Side Style */}
       {layoutInfo.layout === 'news_header' && (activePhoto.url || resolvedPhotoUrl) && layoutInfo.style === 'split' && (
         <div className="mb-8 grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
-          <div className="md:col-span-5 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 shadow-sm max-h-[240px] flex flex-col justify-between group/split">
-            <div className="relative w-full h-full overflow-hidden bg-slate-950">
+          <div
+            style={{ backgroundColor: layoutInfo.bgColor }}
+            className="md:col-span-5 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between group/split"
+          >
+            <div style={{ backgroundColor: layoutInfo.bgColor }} className="relative w-full h-full overflow-hidden">
               <img
                 src={resolveMediaUrl(activePhoto.url || resolvedPhotoUrl)}
                 alt={activePhoto.caption || layoutInfo.caption || storyTitle}
-                className="w-full h-full max-h-[220px] object-cover transition-transform duration-500 group-hover/split:scale-[1.02]"
+                style={{ height: `${layoutInfo.heightPx}px` }}
+                className="w-full object-cover transition-transform duration-500 group-hover/split:scale-[1.02]"
                 onError={(e) => {
                   (e.target as HTMLElement).style.display = 'none';
                 }}
@@ -1508,6 +1529,11 @@ function StoryPageStoryPanel({
                     <h2 className="font-serif text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug truncate">
                       {storyTitle}
                     </h2>
+                    {storyTitleSub && (
+                      <p className="font-serif text-xs italic text-slate-500 dark:text-slate-300 leading-snug truncate">
+                        {storyTitleSub}
+                      </p>
+                    )}
                   </div>
 
                   {layoutInfo.cleanContent ? (

@@ -17,6 +17,16 @@ import { AlertTriangle, Wrench, X } from 'lucide-react';
 import { taskApi, sysConfigApi, HealthCheckResponse } from '@/src/services/api';
 import { MaintenanceScreen } from '@/src/components/MaintenanceScreen';
 import { userManager } from '@/src/services/userManager';
+import {
+  consumeGoogleOAuthCallbackParams,
+  isGoogleOAuthCallbackUrl,
+  GOOGLE_OAUTH_ERROR_STORAGE_KEY
+} from '@/src/services/googleAuth';
+import {
+  consumeAppleOAuthCallbackParams,
+  isAppleOAuthCallbackUrl,
+  APPLE_OAUTH_ERROR_STORAGE_KEY
+} from '@/src/services/appleAuth';
 import { analytics } from '@/src/services/analytics';
 import { sessionReplayService } from '@/src/services/sessionReplayService';
 import { loadSoundConfig } from '@/src/services/soundService';
@@ -254,6 +264,11 @@ const getInitialNavState = (): InitialNavState => {
   return defaultState;
 };
 
+// Module-level singleton promises so React StrictMode double-invoked mount effects
+// share the exact same OAuth exchange request without dropping the splash screen.
+let _inFlightGoogleLoginPromise: Promise<Awaited<ReturnType<typeof userManager.loginWithGoogle>>> | null = null;
+let _inFlightAppleLoginPromise: Promise<Awaited<ReturnType<typeof userManager.loginWithApple>>> | null = null;
+
 export default function App() {
   // --- STATE DEFINITIONS ---
   // Restore navigation state if user is logged in and refreshing the page
@@ -293,6 +308,11 @@ export default function App() {
   });
   const [checkingMaintenance, setCheckingMaintenance] = useState(false);
   const [maintenanceChecked, setMaintenanceChecked] = useState(false);
+  const [completingOAuthProvider, setCompletingOAuthProvider] = useState<'Google' | 'Apple' | null>(() => {
+    if (isGoogleOAuthCallbackUrl()) return 'Google';
+    if (isAppleOAuthCallbackUrl()) return 'Apple';
+    return null;
+  });
   const [authVersion, setAuthVersion] = useState(0);
   const [isProfileDirty, setIsProfileDirty] = useState(false);
   const [profileInitialSubTab, setProfileInitialSubTab] = useState<ProfileSubTab>('profile');
@@ -437,6 +457,131 @@ export default function App() {
 
     loadHealth();
 
+    // Handle same-window Google & Apple OAuth 2.0 redirect callbacks
+    let isEffectActive = true;
+    const googleCallback = consumeGoogleOAuthCallbackParams();
+    const appleCallback = !googleCallback ? consumeAppleOAuthCallbackParams() : null;
+
+    if (googleCallback) {
+      if (googleCallback.error) {
+        try {
+          sessionStorage.setItem(GOOGLE_OAUTH_ERROR_STORAGE_KEY, googleCallback.error);
+        } catch {}
+        applyNavigation((googleCallback.returnTab as TabType) || 'publicPage', { skipHistory: true });
+        setCompletingOAuthProvider(null);
+      } else if (googleCallback.code) {
+        setCompletingOAuthProvider('Google');
+        if (!_inFlightGoogleLoginPromise) {
+          _inFlightGoogleLoginPromise = userManager.loginWithGoogle({
+            code: googleCallback.code,
+            code_verifier: googleCallback.codeVerifier,
+            redirect_uri: googleCallback.redirectUri,
+          });
+        }
+        _inFlightGoogleLoginPromise
+          .then((result) => {
+            if (!isEffectActive) return;
+            if (result.success && result.user) {
+              try {
+                sessionStorage.setItem('user', JSON.stringify(result.user));
+              } catch {}
+              sessionReplayService.init(result.member?.mbrId).catch(() => {});
+              if (googleCallback.targetStoryMemberId) {
+                applyNavigation('mbrStoryPage', {
+                  selectedMemberId: googleCallback.targetStoryMemberId,
+                  targetStoryMemberId: null,
+                  replace: true,
+                });
+              } else {
+                applyNavigation('mbrHomePage', { replace: true });
+              }
+            } else {
+              try {
+                sessionStorage.setItem(
+                  GOOGLE_OAUTH_ERROR_STORAGE_KEY,
+                  result.error || 'Google Sign-In failed. Please try again.'
+                );
+              } catch {}
+              applyNavigation((googleCallback.returnTab as TabType) || 'publicPage', { skipHistory: true });
+            }
+          })
+          .catch((err: any) => {
+            if (!isEffectActive) return;
+            try {
+              sessionStorage.setItem(
+                GOOGLE_OAUTH_ERROR_STORAGE_KEY,
+                err?.message || 'Google Sign-In failed. Please try again.'
+              );
+            } catch {}
+            applyNavigation((googleCallback.returnTab as TabType) || 'publicPage', { skipHistory: true });
+          })
+          .finally(() => {
+            if (!isEffectActive) return;
+            setCompletingOAuthProvider(null);
+          });
+      } else {
+        setCompletingOAuthProvider(null);
+      }
+    } else if (appleCallback) {
+      if (appleCallback.error) {
+        try {
+          sessionStorage.setItem(APPLE_OAUTH_ERROR_STORAGE_KEY, appleCallback.error);
+        } catch {}
+        applyNavigation((appleCallback.returnTab as TabType) || 'publicPage', { skipHistory: true });
+        setCompletingOAuthProvider(null);
+      } else if (appleCallback.ticket) {
+        setCompletingOAuthProvider('Apple');
+        if (!_inFlightAppleLoginPromise) {
+          _inFlightAppleLoginPromise = userManager.loginWithApple(appleCallback.ticket);
+        }
+        _inFlightAppleLoginPromise
+          .then((result) => {
+            if (!isEffectActive) return;
+            if (result.success && result.user) {
+              try {
+                sessionStorage.setItem('user', JSON.stringify(result.user));
+              } catch {}
+              sessionReplayService.init(result.member?.mbrId).catch(() => {});
+              if (appleCallback.targetStoryMemberId) {
+                applyNavigation('mbrStoryPage', {
+                  selectedMemberId: appleCallback.targetStoryMemberId,
+                  targetStoryMemberId: null,
+                  replace: true,
+                });
+              } else {
+                applyNavigation('mbrHomePage', { replace: true });
+              }
+            } else {
+              try {
+                sessionStorage.setItem(
+                  APPLE_OAUTH_ERROR_STORAGE_KEY,
+                  result.error || 'Apple Sign-In failed. Please try again.'
+                );
+              } catch {}
+              applyNavigation((appleCallback.returnTab as TabType) || 'publicPage', { skipHistory: true });
+            }
+          })
+          .catch((err: any) => {
+            if (!isEffectActive) return;
+            try {
+              sessionStorage.setItem(
+                APPLE_OAUTH_ERROR_STORAGE_KEY,
+                err?.message || 'Apple Sign-In failed. Please try again.'
+              );
+            } catch {}
+            applyNavigation((appleCallback.returnTab as TabType) || 'publicPage', { skipHistory: true });
+          })
+          .finally(() => {
+            if (!isEffectActive) return;
+            setCompletingOAuthProvider(null);
+          });
+      } else {
+        setCompletingOAuthProvider(null);
+      }
+    } else {
+      setCompletingOAuthProvider(null);
+    }
+
     // 1. Initialize browser history state and session storage for current initial view if not already present
     const currentState = window.history.state;
     const initialObj = {
@@ -541,6 +686,7 @@ export default function App() {
     window.addEventListener('user-switched', handleUserSwitched);
     window.addEventListener('maintenance-mode-changed', handleMaintenanceChanged);
     return () => {
+      isEffectActive = false;
       clearInterval(healthInterval);
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('theme-changed', applyGlobalTheme);
@@ -727,6 +873,20 @@ export default function App() {
         isChecking={checkingMaintenance}
         message={maintenanceModeMsg}
       />
+    );
+  }
+
+  if (completingOAuthProvider) {
+    return (
+      <div className="min-h-screen w-full bg-[#F8F6F2] flex items-center justify-center p-6">
+        <div className="bg-white border border-[#EFECE7] rounded-3xl px-8 py-7 shadow-xl flex flex-col items-center gap-3.5 text-center max-w-xs w-full">
+          <div className="w-9 h-9 rounded-full border-3 border-blue-600 border-t-transparent animate-spin" />
+          <p className="font-serif text-base font-bold text-slate-900">
+            Signing in with {completingOAuthProvider}...
+          </p>
+          <p className="text-xs text-slate-500 font-serif">Preparing your BackStory workspace</p>
+        </div>
+      </div>
     );
   }
 

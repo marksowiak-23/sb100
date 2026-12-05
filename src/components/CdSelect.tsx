@@ -29,6 +29,13 @@ const DEFAULT_FALLBACK_CODES: Record<string, { cdValue: string; cdLabel: string;
     { cdValue: 'WRITE', cdLabel: 'Comment on Content (Write)', cdDesc: 'Allow group members to view and comment' },
     { cdValue: 'NONE', cdLabel: 'No Access (None)', cdDesc: 'Disallow access for this group' }
   ],
+  helpchatfeedbackreasoncd: [
+    { cdValue: 'INACCURATE', cdLabel: 'Answer was inaccurate' },
+    { cdValue: 'INCOMPLETE', cdLabel: 'Missing details or steps' },
+    { cdValue: 'OFF_TOPIC', cdLabel: "Didn't answer my question" },
+    { cdValue: 'OUTDATED', cdLabel: 'Information seems outdated' },
+    { cdValue: 'OTHER', cdLabel: 'Other' }
+  ],
   panel_style: [
     { cdValue: 'INFO', cdLabel: 'Info (Blue)', cdDesc: 'Informational notice in soft blue' },
     { cdValue: 'SUCCESS', cdLabel: 'Success (Emerald)', cdDesc: 'Positive confirmation in emerald' },

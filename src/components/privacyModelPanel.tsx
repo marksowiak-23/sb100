@@ -20,6 +20,7 @@ import {
   FileCheck
 } from 'lucide-react';
 import { AdminComponentTag } from './AdminComponentTag';
+import { useCompanyName } from '@/src/hooks/useCompanyName';
 
 export interface PrivacyModelPanelProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ interface PrivacySection {
 }
 
 export default function PrivacyModelPanel({ isOpen, onClose }: PrivacyModelPanelProps) {
+  const companyName = useCompanyName();
   const [activeTab, setActiveTab] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -62,7 +64,7 @@ export default function PrivacyModelPanel({ isOpen, onClose }: PrivacyModelPanel
             At BackStory, your personal memories, life stories, and family photos are deeply sacred. We believe your history belongs to you and your loved ones.
           </p>
           <p>
-            This Privacy Policy explains how BackStory, Inc. (&quot;BackStory&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) collects, uses, protects, and discloses personal information when you visit our website, utilize our storytelling applications, collaborate on family tribute books, interact with our AI writing companion (StoryMate), or order custom printed editions.
+            This Privacy Policy explains how {companyName}, the developer and operator of BackStory (&quot;BackStory&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), collects, uses, protects, and discloses personal information when you visit our website, utilize our storytelling applications, collaborate on family tribute books, interact with our AI writing companion (StoryMate), or order custom printed editions.
           </p>
           <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl text-[11px] space-y-1">
             <span className="font-bold text-emerald-900 block font-mono uppercase tracking-wider">The BackStory Privacy Pledge</span>
@@ -242,13 +244,13 @@ export default function PrivacyModelPanel({ isOpen, onClose }: PrivacyModelPanel
             <span className="font-bold text-slate-900 font-mono uppercase tracking-wider block">Privacy Officer &amp; Inquiries</span>
             <p>If you have any questions, requests to exercise privacy rights, or feedback regarding this policy, please reach out to us:</p>
             <p className="font-semibold text-slate-800">
-              Email: privacy@backstory.ai • BackStory, Inc. Data Protection Office
+              Email: privacy@backstory.ai • {companyName} Data Protection Office
             </p>
           </div>
         </div>
       )
     }
-  ], []);
+  ], [companyName]);
 
   // Filter sections by search query or active category
   const filteredSections = useMemo(() => {
@@ -443,7 +445,7 @@ export default function PrivacyModelPanel({ isOpen, onClose }: PrivacyModelPanel
             <div className="p-4 px-6 border-t border-[#EFECE7] bg-slate-50 flex items-center justify-between text-[11px] text-slate-500 font-sans shrink-0">
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>BackStory, Inc. • High-Assurance Data Privacy</span>
+                <span>{companyName} • High-Assurance Data Privacy</span>
               </span>
               <button
                 type="button"

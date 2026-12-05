@@ -11,6 +11,7 @@ import StoryPageStoryPanel from './StoryPageStoryPanel';
 interface CenterColumnProps {
   storyId?: string | null;
   storyTitle?: string;
+  storyTitleSub?: string | null;
   storyContent?: string;
   storyTopic?: string;
   publishedDate?: string;
@@ -34,6 +35,7 @@ interface CenterColumnProps {
 export default function CenterColumn({
   storyId,
   storyTitle = 'Untitled Story',
+  storyTitleSub,
   storyContent = '',
   storyTopic,
   mbrStoryLayoutCd,
@@ -190,6 +192,7 @@ export default function CenterColumn({
       <StoryPageStoryPanel
         storyId={storyId}
         storyTitle={storyTitle}
+        storyTitleSub={storyTitleSub}
         storyContent={storyContent}
         storyTopic={storyTopic}
         mbrStoryLayoutCd={mbrStoryLayoutCd}

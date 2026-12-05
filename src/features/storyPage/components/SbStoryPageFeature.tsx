@@ -287,6 +287,7 @@ export default function SbStoryPageFeature({
           <CenterColumn
             storyId={story?.mbrStoryId || storyId}
             storyTitle={story?.mbrStoryTitle}
+            storyTitleSub={story?.mbrStoryTitleSub}
             storyContent={story?.mbrStoryContent}
             storyTopic={story?.mbrStoryTypeCd}
             mbrStoryLayoutCd={story?.mbrStoryLayoutCd}

@@ -104,6 +104,8 @@ export interface MbrStory {
   mbrStoryTypeCd: string;
   mbrStoryPublishStatusCd: string;
   mbrStoryTitle: string;
+  mbrStoryTitleSub?: string | null;
+  mbrStoryPinnedInd?: boolean;
   mbrStoryContent?: string;
   mbrStoryVersion: number;
   mbrStoryStartDate?: string;
@@ -2123,6 +2125,21 @@ export const taskApi = {
       body: JSON.stringify(employment),
     });
     return handleResponse<any>(response);
+  },
+
+  /**
+   * Reorder a member's employment records in a single atomic request.
+   */
+  async reorderEmployments(mbrId: string, orderedIds: string[]): Promise<any[]> {
+    const response = await fetch(`${API_BASE_URL}/mbr-employments/reorder`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({ mbrId, orderedIds }),
+    });
+    return handleResponse<any[]>(response);
   },
 
   /**
@@ -5864,6 +5881,98 @@ export function resolveMediaUrl(url: string | null | undefined): string {
   return url;
 }
 
+export type HeaderPhotoLayoutStyle = 'banner' | 'split';
+
+export const HEADER_PHOTO_DEFAULTS: Record<HeaderPhotoLayoutStyle, { min: number; max: number; default: number; presets: { id: string; label: string; px: number }[] }> = {
+  banner: {
+    min: 160,
+    max: 600,
+    default: 340,
+    presets: [
+      { id: 'sm', label: 'Small', px: 220 },
+      { id: 'md', label: 'Medium', px: 340 },
+      { id: 'lg', label: 'Large', px: 460 },
+      { id: 'xl', label: 'Full', px: 580 },
+    ],
+  },
+  split: {
+    min: 140,
+    max: 420,
+    default: 240,
+    presets: [
+      { id: 'sm', label: 'Small', px: 170 },
+      { id: 'md', label: 'Medium', px: 240 },
+      { id: 'lg', label: 'Large', px: 320 },
+      { id: 'xl', label: 'Tall', px: 400 },
+    ],
+  },
+};
+
+export const DEFAULT_HEADER_PHOTO_BG = '#0f172a';
+
+/**
+ * Parses mbrStoryHeaderPhotoStyleCd (e.g. 'banner', 'split', 'banner:460', 'banner:460:#f8f6f2')
+ * into a normalized layout style, clamped pixel height, and hex background color.
+ */
+export function parseHeaderPhotoStyle(styleCd?: string | null): {
+  style: HeaderPhotoLayoutStyle;
+  heightPx: number;
+  bgColor: string;
+} {
+  const raw = (styleCd || 'banner').trim().toLowerCase();
+  const [basePart, sizePart, colorPart] = raw.split(':');
+  const style: HeaderPhotoLayoutStyle = basePart === 'split' ? 'split' : 'banner';
+  const cfg = HEADER_PHOTO_DEFAULTS[style];
+
+  let heightPx = cfg.default;
+  if (sizePart) {
+    const presetMatch = cfg.presets.find((p) => p.id === sizePart);
+    if (presetMatch) {
+      heightPx = presetMatch.px;
+    } else {
+      const parsedNum = parseInt(sizePart, 10);
+      if (!isNaN(parsedNum)) {
+        heightPx = Math.min(cfg.max, Math.max(cfg.min, parsedNum));
+      }
+    }
+  }
+
+  let bgColor = DEFAULT_HEADER_PHOTO_BG;
+  if (colorPart && /^#[0-9a-f]{6}$/i.test(colorPart)) {
+    bgColor = colorPart;
+  }
+
+  return { style, heightPx, bgColor };
+}
+
+/**
+ * Formats a layout style, pixel height, and optional hex background color
+ * back into mbrStoryHeaderPhotoStyleCd (<= 40 chars).
+ */
+export function formatHeaderPhotoStyle(
+  style: HeaderPhotoLayoutStyle,
+  heightPx?: number | null,
+  bgColor?: string | null
+): string {
+  const cfg = HEADER_PHOTO_DEFAULTS[style];
+  const clamped =
+    heightPx === undefined || heightPx === null || isNaN(heightPx)
+      ? cfg.default
+      : Math.round(Math.min(cfg.max, Math.max(cfg.min, heightPx)));
+  const normalizedBg =
+    bgColor && /^#[0-9a-f]{6}$/i.test(bgColor.trim())
+      ? bgColor.trim().toLowerCase()
+      : DEFAULT_HEADER_PHOTO_BG;
+
+  if (normalizedBg !== DEFAULT_HEADER_PHOTO_BG) {
+    return `${style}:${clamped}:${normalizedBg}`;
+  }
+  if (clamped !== cfg.default) {
+    return `${style}:${clamped}`;
+  }
+  return style;
+}
+
 /**
  * Utility to identify whether a media record represents an audio/voice narration asset.
  */
@@ -8179,5 +8288,183 @@ export const mbrNotificationApi = {
       headers: getAuthHeaders({ Accept: 'application/json' }),
     });
     return handleResponse<MbrNotification>(response);
+  },
+};
+
+// ==========================================
+// Help Page Chatbot: FAQs, Feedback & AI Chat
+// ==========================================
+export interface HelpFaq {
+  faqId: string;
+  faqCategoryCd: string;
+  faqQuestion: string;
+  faqSummary?: string | null;
+  faqAnswer: string;
+  faqStepsJson?: string | null;
+  faqTip?: string | null;
+  faqTags?: string | null;
+  faqSortOrder: number;
+  faqActiveInd: boolean;
+  faqCreatedAt?: string;
+  faqUpdatedAt?: string;
+}
+
+export interface HelpChatFeedback {
+  feedbackId: string;
+  mbrId?: string | null;
+  memberName?: string | null;
+  sessionId: string;
+  userQuestion: string;
+  botAnswer: string;
+  matchedFaqIdsJson?: string | null;
+  ratingCd: 'UP' | 'DOWN';
+  reasonCd?: string | null;
+  feedbackComment?: string | null;
+  resolvedInd: boolean;
+  adminNotes?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface HelpChatFeedbackStats {
+  total: number;
+  upCount: number;
+  downCount: number;
+  unresolvedCount: number;
+  helpfulRatePct: number;
+  byReason: Record<string, number>;
+}
+
+export interface HelpChatReply {
+  answer: string;
+  matchedFaqIds: string[];
+  blocked: boolean;
+  latencyMs: number;
+}
+
+export const helpFaqApi = {
+  async list(options?: { activeOnly?: boolean; category?: string; search?: string; limit?: number }): Promise<HelpFaq[]> {
+    const params = new URLSearchParams();
+    if (options?.activeOnly) params.set('active_only', 'true');
+    if (options?.category) params.set('category', options.category);
+    if (options?.search) params.set('search', options.search);
+    if (options?.limit) params.set('limit', String(options.limit));
+    const qs = params.toString();
+    const response = await fetch(`${API_BASE_URL}/help-faqs${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<HelpFaq[]>(response);
+  },
+
+  async create(payload: Omit<HelpFaq, 'faqId' | 'faqCreatedAt' | 'faqUpdatedAt'>): Promise<HelpFaq> {
+    const response = await fetch(`${API_BASE_URL}/help-faqs`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<HelpFaq>(response);
+  },
+
+  async update(faqId: string, payload: Partial<HelpFaq>): Promise<HelpFaq> {
+    const response = await fetch(`${API_BASE_URL}/help-faqs/${faqId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<HelpFaq>(response);
+  },
+
+  async remove(faqId: string): Promise<{ deleted: boolean; faqId: string }> {
+    const response = await fetch(`${API_BASE_URL}/help-faqs/${faqId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<{ deleted: boolean; faqId: string }>(response);
+  },
+};
+
+export const helpChatFeedbackApi = {
+  async list(options?: { ratingCd?: 'UP' | 'DOWN'; resolved?: boolean; limit?: number }): Promise<HelpChatFeedback[]> {
+    const params = new URLSearchParams();
+    if (options?.ratingCd) params.set('rating_cd', options.ratingCd);
+    if (options?.resolved !== undefined) params.set('resolved', String(options.resolved));
+    if (options?.limit) params.set('limit', String(options.limit));
+    const qs = params.toString();
+    const response = await fetch(`${API_BASE_URL}/help-chat-feedback${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<HelpChatFeedback[]>(response);
+  },
+
+  async stats(): Promise<HelpChatFeedbackStats> {
+    const response = await fetch(`${API_BASE_URL}/help-chat-feedback/stats`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<HelpChatFeedbackStats>(response);
+  },
+
+  async submit(payload: {
+    sessionId: string;
+    userQuestion: string;
+    botAnswer: string;
+    matchedFaqIdsJson?: string | null;
+    ratingCd: 'UP' | 'DOWN';
+    reasonCd?: string | null;
+    feedbackComment?: string | null;
+  }): Promise<HelpChatFeedback> {
+    const response = await fetch(`${API_BASE_URL}/help-chat-feedback`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<HelpChatFeedback>(response);
+  },
+
+  async update(feedbackId: string, payload: Partial<HelpChatFeedback>): Promise<HelpChatFeedback> {
+    const response = await fetch(`${API_BASE_URL}/help-chat-feedback/${feedbackId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<HelpChatFeedback>(response);
+  },
+
+  async remove(feedbackId: string): Promise<{ deleted: boolean; feedbackId: string }> {
+    const response = await fetch(`${API_BASE_URL}/help-chat-feedback/${feedbackId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<{ deleted: boolean; feedbackId: string }>(response);
+  },
+};
+
+export const helpChatApi = {
+  async sendMessage(payload: {
+    message: string;
+    history: Array<{ role: 'user' | 'assistant'; content: string }>;
+    sessionId?: string;
+  }): Promise<HelpChatReply> {
+    const response = await fetch(`${AI_API_BASE_URL}/help-chat`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    if (response.status === 429) {
+      let detail = 'You are sending questions too quickly. Please wait a moment and try again.';
+      try {
+        const errBody = await response.json();
+        if (errBody?.detail) detail = String(errBody.detail);
+      } catch {}
+      const err: any = new Error(detail);
+      err.status = 429;
+      throw err;
+    }
+    return handleResponse<HelpChatReply>(response);
   },
 };

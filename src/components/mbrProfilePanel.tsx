@@ -25,6 +25,7 @@ export interface MbrProfilePanelProps {
   onConnectSuccess?: () => void;
   onClickReadStory?: (memberId: string) => void;
   onClickAuthorProfile?: () => void;
+  enableHeaderStoryLink?: boolean;
   defaultCollapseIntro?: boolean;
   defaultCollapseDetails?: boolean;
   clampIntroduction?: boolean;
@@ -59,6 +60,7 @@ export default function MbrProfilePanel({
   onConnectSuccess,
   onClickReadStory,
   onClickAuthorProfile,
+  enableHeaderStoryLink = false,
   defaultCollapseIntro = false,
   defaultCollapseDetails = false,
   clampIntroduction = false,
@@ -864,6 +866,20 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
     }
   };
 
+  const canNavigateHeaderToStory = !isSelf && enableHeaderStoryLink && Boolean(profile?.mbrId || profile?.id || memberId);
+
+  const handleNavigateToStoryPage = (e: React.MouseEvent) => {
+    if (!canNavigateHeaderToStory) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const targetMbrId = profile?.mbrId || profile?.id || memberId || '';
+    if (onClickReadStory && targetMbrId) {
+      onClickReadStory(targetMbrId);
+    } else if (targetMbrId) {
+      window.dispatchEvent(new CustomEvent('open-member-story', { detail: { memberId: targetMbrId } }));
+    }
+  };
+
   return (
     <div className="bg-[#FDFCFB] border border-[#EFECE7] hover:border-slate-300/80 rounded-3xl p-5 shadow-[0_8px_20px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.06)] transition-all duration-300 flex flex-col gap-4 relative overflow-hidden group">
       {/* Top Accent Line */}
@@ -872,12 +888,12 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
       {/* Top Header & Metadata Block */}
       <div className="flex items-start gap-4">
         {/* Avatar image */}
-        {isSelf ? (
+        {isSelf || canNavigateHeaderToStory ? (
           <button
             type="button"
-            onClick={handleNavigateToEditProfile}
-            title="Edit your profile"
-            aria-label="Edit your profile"
+            onClick={isSelf ? handleNavigateToEditProfile : handleNavigateToStoryPage}
+            title={isSelf ? 'Edit your profile' : `View ${fullName}'s story page`}
+            aria-label={isSelf ? 'Edit your profile' : `View ${fullName}'s story page`}
             className="relative w-14 h-14 md:w-16 md:h-16 shrink-0 mt-0.5 rounded-2xl cursor-pointer hover:ring-2 hover:ring-blue-400/70 hover:scale-[1.03] active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             {profile.mbrProfilePic ? (
@@ -912,11 +928,11 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif text-xl md:text-2xl font-black text-slate-800 tracking-tight leading-tight">
-              {isSelf ? (
+              {isSelf || canNavigateHeaderToStory ? (
                 <button
                   type="button"
-                  onClick={handleNavigateToEditProfile}
-                  title="Edit your profile"
+                  onClick={isSelf ? handleNavigateToEditProfile : handleNavigateToStoryPage}
+                  title={isSelf ? 'Edit your profile' : `View ${fullName}'s story page`}
                   className="text-left hover:text-blue-700 hover:underline decoration-blue-400/70 underline-offset-4 transition-colors cursor-pointer focus:outline-none focus:underline"
                 >
                   {fullName}

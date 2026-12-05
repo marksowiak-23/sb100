@@ -12,7 +12,7 @@ export default function RightColumn() {
   return (
     <div className="space-y-8 flex flex-col justify-between h-full relative">
       <SponsorsPanel />
-      <LinksPanel className="pt-6 border-t border-slate-100/70" />
+      <LinksPanel showHelp={false} className="pt-6 border-t border-slate-100/70" />
       <AdminComponentTag name="RightColumn" />
     </div>
   );

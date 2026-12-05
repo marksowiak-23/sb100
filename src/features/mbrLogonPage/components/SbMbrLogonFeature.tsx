@@ -7,7 +7,14 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Loader2, AlertCircle, ArrowLeft, ShieldCheck, LogIn, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { userManager } from '@/src/services/userManager';
-import { requestGoogleAccessToken } from '@/src/services/googleAuth';
+import {
+  startGoogleRedirectSignIn,
+  GOOGLE_OAUTH_ERROR_STORAGE_KEY
+} from '@/src/services/googleAuth';
+import {
+  startAppleRedirectSignIn,
+  APPLE_OAUTH_ERROR_STORAGE_KEY
+} from '@/src/services/appleAuth';
 import { sessionReplayService } from '@/src/services/sessionReplayService';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import EmailVerificationStep from '@/src/components/EmailVerificationStep';
@@ -43,32 +50,51 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
   const [maskedEmail, setMaskedEmail] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [appleSubmitting, setAppleSubmitting] = useState(false);
+
+  useEffect(() => {
+    try {
+      const pendingGoogleErr = sessionStorage.getItem(GOOGLE_OAUTH_ERROR_STORAGE_KEY);
+      if (pendingGoogleErr) {
+        setErrorMessage(pendingGoogleErr);
+        sessionStorage.removeItem(GOOGLE_OAUTH_ERROR_STORAGE_KEY);
+        return;
+      }
+      const pendingAppleErr = sessionStorage.getItem(APPLE_OAUTH_ERROR_STORAGE_KEY);
+      if (pendingAppleErr) {
+        setErrorMessage(pendingAppleErr);
+        sessionStorage.removeItem(APPLE_OAUTH_ERROR_STORAGE_KEY);
+      }
+    } catch {}
+  }, []);
 
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
     setGoogleSubmitting(true);
     try {
-      const accessToken = await requestGoogleAccessToken();
-      const result = await userManager.loginWithGoogle({ access_token: accessToken });
-      if (result.success && result.user) {
-        await finalizeSignedInSession(result);
-      } else {
-        setErrorMessage(result.error || 'Google Sign-In failed. Please try again.');
-      }
+      await startGoogleRedirectSignIn({
+        returnTab: 'mbrLogonPage',
+        targetStoryMemberId: targetStoryMemberId || null
+      });
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Google Sign-In was cancelled or failed.');
-    } finally {
+      setErrorMessage(err?.message || 'Unable to start Google Sign-In. Please try again.');
       setGoogleSubmitting(false);
     }
   };
 
-  // If a social logon type is explicitly passed from another screen, trigger Google or inform for Apple
-  useEffect(() => {
-    if (!logonType) return;
-    if (logonType === 'Apple') {
-      setErrorMessage('Apple Sign-In is coming soon. Please sign in with Google or Email.');
+  const handleAppleSignIn = async () => {
+    setErrorMessage(null);
+    setAppleSubmitting(true);
+    try {
+      await startAppleRedirectSignIn({
+        returnTab: 'mbrLogonPage',
+        targetStoryMemberId: targetStoryMemberId || null
+      });
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Unable to start Sign in with Apple. Please try again.');
+      setAppleSubmitting(false);
     }
-  }, [logonType]);
+  };
 
   const finalizeSignedInSession = async (authPayload: any) => {
     const completed = await userManager.completeAuthResponse(authPayload);
@@ -462,14 +488,19 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
 
               <button
                 type="button"
-                disabled
-                title="Apple Sign-In coming soon"
-                className="flex items-center justify-center gap-2 py-2.5 bg-slate-300 text-slate-500 font-semibold text-xs rounded-xl opacity-50 cursor-not-allowed select-none"
+                disabled={isSubmitting || googleSubmitting || appleSubmitting}
+                onClick={handleAppleSignIn}
+                title="Continue with Apple"
+                className="flex items-center justify-center gap-2 py-2.5 bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-60 font-semibold text-xs rounded-xl transition-colors cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-.96.04-2.13.64-2.82 1.45-.6.69-1.12 1.84-.98 2.94.12 0 2.15-.52 2.81-1.33z" />
-                </svg>
-                <span>Apple</span>
+                {appleSubmitting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                ) : (
+                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-.96.04-2.13.64-2.82 1.45-.6.69-1.12 1.84-.98 2.94.12 0 2.15-.52 2.81-1.33z" />
+                  </svg>
+                )}
+                <span>{appleSubmitting ? 'Signing in...' : 'Apple'}</span>
               </button>
             </div>
 

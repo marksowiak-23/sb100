@@ -100,6 +100,8 @@ const TABLE_TITLE_MAP: Record<string, string> = {
   mbrMessage: 'Member Private Mail Messages (mbrMessage)',
   mbrMessageRecipient: 'Member Mail Recipient Deliveries (mbrMessageRecipient)',
   mbrNotification: 'Member Notifications (mbrNotification)',
+  helpFaq: 'Help Chatbot FAQs (helpFaq)',
+  helpChatFeedback: 'Help Chatbot Member Feedback (helpChatFeedback)',
   panel: 'Dynamic Site Messaging Panels (panel)',
   uiSoundEvent: 'UI Feedback Sound Event Mappings (uiSoundEvent)',
   user: 'User Authentication & Accounts (user)',

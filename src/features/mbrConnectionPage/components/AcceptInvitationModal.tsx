@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { UserCheck, X, Users, Check, Shield, MapPin, Briefcase } from 'lucide-react';
 import { MemberInvitationItem, UnifiedGroupOption } from '../types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import { resolveMediaUrl } from '@/src/services/api';
 import { useModalA11y } from '@/src/hooks/useModalA11y';
 
 interface AcceptInvitationModalProps {
@@ -98,7 +99,7 @@ export default function AcceptInvitationModal({
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 dark:from-slate-800 dark:to-slate-700 flex items-center justify-center font-bold text-sm text-slate-700 dark:text-slate-200 shrink-0 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs">
               {sender?.mbrProfilePic ? (
-                <img src={sender.mbrProfilePic} alt={senderName} className="w-full h-full object-cover" />
+                <img src={resolveMediaUrl(sender.mbrProfilePic)} alt={senderName} className="w-full h-full object-cover" />
               ) : (
                 <span className="font-serif text-base">{senderInitials}</span>
               )}

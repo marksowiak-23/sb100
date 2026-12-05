@@ -149,7 +149,8 @@ export const userManager = {
     }
     const targetMbrId = data.member?.mbrId || data.member?.id;
     if (targetMbrId) {
-      await this.applyUserThemePreference(targetMbrId);
+      // Apply saved workspace theme in the background so login navigation is never blocked
+      void this.applyUserThemePreference(targetMbrId);
     }
     return {
       success: true,
@@ -216,7 +217,13 @@ export const userManager = {
   /**
    * Authenticates (or auto-provisions) a member via verified Google OAuth token.
    */
-  async loginWithGoogle(params: { access_token?: string; id_token?: string }): Promise<LogonResult> {
+  async loginWithGoogle(params: {
+    code?: string;
+    code_verifier?: string;
+    redirect_uri?: string;
+    access_token?: string;
+    id_token?: string;
+  }): Promise<LogonResult> {
     try {
       const response = await fetch(`${API_BASE_URL}/users/google-auth`, {
         method: 'POST',
@@ -226,6 +233,9 @@ export const userManager = {
           'Accept': 'application/json',
         },
         body: JSON.stringify({
+          code: params.code,
+          code_verifier: params.code_verifier,
+          redirect_uri: params.redirect_uri,
           access_token: params.access_token,
           id_token: params.id_token,
           client_metadata: getClientBrowserMetadata(),
@@ -238,6 +248,44 @@ export const userManager = {
       }
 
       let errorMsg = 'Google Sign-In failed. Please try again.';
+      try {
+        const errData = await response.json();
+        if (errData?.detail) {
+          errorMsg = Array.isArray(errData.detail)
+            ? errData.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ')
+            : errData.detail;
+        }
+      } catch {}
+      return { success: false, error: errorMsg };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Unable to reach BackStory authentication service.' };
+    }
+  },
+
+  /**
+   * Redeems a single-use Apple OAuth exchange ticket returned after Apple's form_post callback.
+   */
+  async loginWithApple(ticket: string): Promise<LogonResult> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/apple-auth/exchange`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          ticket,
+          client_metadata: getClientBrowserMetadata(),
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return this.completeAuthResponse(data);
+      }
+
+      let errorMsg = 'Apple Sign-In failed. Please try again.';
       try {
         const errData = await response.json();
         if (errData?.detail) {

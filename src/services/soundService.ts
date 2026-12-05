@@ -108,6 +108,9 @@ const DEFAULT_FALLBACK_MAP: Record<string, { soundPresetCd: string; volumeAmt: n
   STORY_LIKE: { soundPresetCd: 'SOFT_POP', volumeAmt: 0.10, isEnabled: true },
   COMMENT_POST: { soundPresetCd: 'GENTLE_PING', volumeAmt: 0.12, isEnabled: true },
   WARNING_ALERT: { soundPresetCd: 'DOUBLE_TAP', volumeAmt: 0.14, isEnabled: true },
+  HELP_CHAT_SEND: { soundPresetCd: 'WOODBLOCK_TICK', volumeAmt: 0.12, isEnabled: true },
+  HELP_CHAT_REPLY: { soundPresetCd: 'GENTLE_PING', volumeAmt: 0.12, isEnabled: true },
+  HELP_CHAT_FEEDBACK: { soundPresetCd: 'SOFT_POP', volumeAmt: 0.10, isEnabled: true },
 };
 
 const USER_SOUND_PREF_KEY = 'sb_ui_sounds_enabled';

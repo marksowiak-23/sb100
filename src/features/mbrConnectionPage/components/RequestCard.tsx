@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { MemberRequestItem, RequestDecision, UnifiedGroupOption } from '../types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import { resolveMediaUrl } from '@/src/services/api';
 
 interface RequestCardProps {
   key?: React.Key;
@@ -69,7 +70,7 @@ export default function RequestCard({
           <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-slate-200 to-slate-100 dark:from-slate-800 dark:to-slate-700 flex items-center justify-center font-bold text-sm text-slate-700 dark:text-slate-200 shrink-0 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs">
             {targetMember?.mbrProfilePic ? (
               <img
-                src={targetMember.mbrProfilePic}
+                src={resolveMediaUrl(targetMember.mbrProfilePic)}
                 alt={recipientName}
                 className="w-full h-full object-cover"
               />

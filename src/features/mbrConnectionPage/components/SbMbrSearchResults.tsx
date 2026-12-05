@@ -118,6 +118,7 @@ export default function SbMbrSearchResults({
                 isRequestSent={isRequestSent}
                 viewerMbrId={viewerMbrId}
                 onClickReadStory={onClickReadStory}
+                enableHeaderStoryLink={true}
                 clampIntroduction={true}
                 maxIntroLines={8}
               />

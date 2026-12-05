@@ -5,8 +5,8 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react';
-import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi } from '@/src/services/api';
+import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin } from 'lucide-react';
+import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi, parseHeaderPhotoStyle, formatHeaderPhotoStyle, HEADER_PHOTO_DEFAULTS, DEFAULT_HEADER_PHOTO_BG } from '@/src/services/api';
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
@@ -15,6 +15,7 @@ import AiVoiceModal from '@/src/components/AiVoiceModal';
 import NoVoiceCreditsModal from '@/src/components/NoVoiceCreditsModal';
 import NoImageCreditsModal from '@/src/components/NoImageCreditsModal';
 import StoryPdfPrintModal from './StoryPdfPrintModal';
+import StoryPhotoCropModal from './StoryPhotoCropModal';
 import AiPhotoGeneratorModal from '@/src/components/AiPhotoGeneratorModal';
 import { playUiSound } from '@/src/services/soundService';
 import MbrStoryPrivacyModal from '@/src/components/mbrStoryPrivacyModal';
@@ -622,12 +623,16 @@ export function parseStoryLayout(rawContent: string, storyId?: string | null, st
   photoUrl: string;
   caption: string;
   style: HeaderPhotoStyle;
+  heightPx: number;
+  bgColor: string;
   bodyContent: string;
 } {
   let layout: StoryLayoutType = 'default';
   let photoUrl = '';
   let caption = '';
   let style: HeaderPhotoStyle = 'banner';
+  let heightPx: number = HEADER_PHOTO_DEFAULTS.banner.default;
+  let bgColor: string = DEFAULT_HEADER_PHOTO_BG;
   let bodyContent = rawContent || '';
 
   // Check database columns on storyObj first
@@ -637,8 +642,11 @@ export function parseStoryLayout(rawContent: string, storyId?: string | null, st
     }
     if (storyObj.mbrStoryHeaderPhotoUrl) photoUrl = storyObj.mbrStoryHeaderPhotoUrl;
     if (storyObj.mbrStoryHeaderPhotoCaption) caption = storyObj.mbrStoryHeaderPhotoCaption;
-    if (storyObj.mbrStoryHeaderPhotoStyleCd === 'banner' || storyObj.mbrStoryHeaderPhotoStyleCd === 'split') {
-      style = storyObj.mbrStoryHeaderPhotoStyleCd as HeaderPhotoStyle;
+    if (storyObj.mbrStoryHeaderPhotoStyleCd) {
+      const parsedStyle = parseHeaderPhotoStyle(storyObj.mbrStoryHeaderPhotoStyleCd);
+      style = parsedStyle.style;
+      heightPx = parsedStyle.heightPx;
+      bgColor = parsedStyle.bgColor;
     }
   }
 
@@ -649,8 +657,11 @@ export function parseStoryLayout(rawContent: string, storyId?: string | null, st
       if (!storyObj?.mbrStoryLayoutCd && (meta.layout === 'news_header' || meta.layout === 'default')) layout = meta.layout;
       if (!storyObj?.mbrStoryHeaderPhotoUrl && (meta.headerPhotoUrl || meta.photoUrl)) photoUrl = meta.headerPhotoUrl || meta.photoUrl;
       if (!storyObj?.mbrStoryHeaderPhotoCaption && (meta.headerPhotoCaption || meta.caption)) caption = meta.headerPhotoCaption || meta.caption;
-      if (!storyObj?.mbrStoryHeaderPhotoStyleCd && (meta.headerPhotoStyle === 'banner' || meta.headerPhotoStyle === 'split' || meta.style === 'banner' || meta.style === 'split')) {
-        style = meta.headerPhotoStyle || meta.style;
+      if (!storyObj?.mbrStoryHeaderPhotoStyleCd && (meta.headerPhotoStyle || meta.style)) {
+        const parsedMetaStyle = parseHeaderPhotoStyle(meta.headerPhotoStyle || meta.style);
+        style = parsedMetaStyle.style;
+        heightPx = parsedMetaStyle.heightPx;
+        bgColor = parsedMetaStyle.bgColor;
       }
       bodyContent = bodyContent.slice(match[0].length);
     } catch {}
@@ -662,10 +673,15 @@ export function parseStoryLayout(rawContent: string, storyId?: string | null, st
     const savedCaption = sessionStorage.getItem(`story_header_caption_${storyId}`);
     if (savedCaption) caption = savedCaption;
     const savedStyle = sessionStorage.getItem(`story_header_style_${storyId}`);
-    if (savedStyle === 'banner' || savedStyle === 'split') style = savedStyle;
+    if (savedStyle) {
+      const parsedSaved = parseHeaderPhotoStyle(savedStyle);
+      style = parsedSaved.style;
+      heightPx = parsedSaved.heightPx;
+      bgColor = parsedSaved.bgColor;
+    }
   }
 
-  return { layout, photoUrl, caption, style, bodyContent };
+  return { layout, photoUrl, caption, style, heightPx, bgColor, bodyContent };
 }
 
 export default function StoryEditorPanel({
@@ -726,6 +742,7 @@ export default function StoryEditorPanel({
   
   // Form state
   const [title, setTitle] = useState('');
+  const [titleSub, setTitleSub] = useState('');
   const [content, setContent] = useState('');
   const [status, setStatus] = useState('Draft');
 
@@ -743,6 +760,12 @@ export default function StoryEditorPanel({
   const [headerPhotoUrl, setHeaderPhotoUrl] = useState<string>('');
   const [headerPhotoCaption, setHeaderPhotoCaption] = useState<string>('');
   const [headerPhotoStyle, setHeaderPhotoStyle] = useState<HeaderPhotoStyle>('banner');
+  const [headerPhotoHeight, setHeaderPhotoHeight] = useState<number>(HEADER_PHOTO_DEFAULTS.banner.default);
+  const [headerPhotoBgColor, setHeaderPhotoBgColor] = useState<string>(DEFAULT_HEADER_PHOTO_BG);
+  const [isResizingPhoto, setIsResizingPhoto] = useState<boolean>(false);
+  const [showPhotoCropModal, setShowPhotoCropModal] = useState<boolean>(false);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string>('');
+  const [savingCroppedPhoto, setSavingCroppedPhoto] = useState<boolean>(false);
   const [showPhotoSelectorModal, setShowPhotoSelectorModal] = useState<boolean>(false);
   const [showAiPhotoModal, setShowAiPhotoModal] = useState<boolean>(false);
   const [showAiPhotoUnavailableModal, setShowAiPhotoUnavailableModal] = useState<boolean>(false);
@@ -1043,10 +1066,14 @@ export default function StoryEditorPanel({
     }
   };
 
-  // Computed sorted stories list
+  // Computed sorted stories list (pinned stories always float to the top)
   const sortedStories = useMemo(() => {
     if (!Array.isArray(stories)) return [];
     return [...stories].sort((a, b) => {
+      const pinA = a.mbrStoryPinnedInd ? 1 : 0;
+      const pinB = b.mbrStoryPinnedInd ? 1 : 0;
+      if (pinA !== pinB) return pinB - pinA;
+
       if (sortColumn === 'topic') {
         const topicA = (a.mbrStoryTopicName || topicTitle || '').toLowerCase();
         const topicB = (b.mbrStoryTopicName || topicTitle || '').toLowerCase();
@@ -1713,7 +1740,7 @@ Output Rules:
 
   useEffect(() => {
     loadStories();
-  }, [topicId, isSandbox, componentName, subordinateId, memberId]);
+  }, [topicId, resolvedTopicId, isSandbox, componentName, subordinateId, memberId, readOnly, propViewerMbrId]);
 
   const loadStories = async () => {
     setLoading(true);
@@ -1925,11 +1952,11 @@ Output Rules:
             if (pub) publicGrpId = pub.grpId;
             if (!publicGrpId) publicGrpId = '13efcbad-d840-44ad-9b50-d6d2218e5cac';
 
-            // Fetch both story group privs AND individual connection privs for the viewer
+            // Fetch both story group privs AND individual connection privs scoped to this author (avoiding global 100-row truncation)
             const [allStoryPrivs, allStoryConnPrivs] = await Promise.all([
-              taskApi.getMemberStoryGroupPrivs().catch(() => []),
+              taskApi.getMemberStoryGroupPrivs({ mbrId: currentMbrId, limit: 1000 }).catch(() => []),
               viewerMbrId
-                ? taskApi.getMemberStoryConnectionPrivs({ mbrConnectionMbrId: viewerMbrId }).catch(() => [])
+                ? taskApi.getMemberStoryConnectionPrivs({ mbrId: currentMbrId, mbrConnectionMbrId: viewerMbrId, limit: 1000 }).catch(() => [])
                 : Promise.resolve([])
             ]);
 
@@ -2033,8 +2060,12 @@ Output Rules:
         if (isOtherOrCustom && pendingTrivia) {
           applyTriviaStory(pendingTrivia, accessibleStories);
         } else if (accessibleStories.length > 0) {
-          // Select max mbrStoryVersion if multiple stories exist
-          const sorted = [...accessibleStories].sort((a, b) => (b.mbrStoryVersion || 0) - (a.mbrStoryVersion || 0));
+          // Prefer pinned stories first, then highest version
+          const sorted = [...accessibleStories].sort((a, b) => {
+            const pinDiff = (b.mbrStoryPinnedInd ? 1 : 0) - (a.mbrStoryPinnedInd ? 1 : 0);
+            if (pinDiff !== 0) return pinDiff;
+            return (b.mbrStoryVersion || 0) - (a.mbrStoryVersion || 0);
+          });
           setStories(sorted);
 
           // Load story view stats for this member
@@ -2096,12 +2127,15 @@ Output Rules:
     setActiveStoryId(story.mbrStoryId || null);
     setGeneratedStoryAudio(undefined);
     setTitle(story.mbrStoryTitle || '');
+    setTitleSub(story.mbrStoryTitleSub || '');
     originalTitleBeforeEditRef.current = story.mbrStoryTitle || '';
     const parsed = parseStoryLayout(story.mbrStoryContent || '', story.mbrStoryId, story);
     setStoryLayout(parsed.layout);
     setHeaderPhotoUrl(parsed.photoUrl);
     setHeaderPhotoCaption(parsed.caption);
     setHeaderPhotoStyle(parsed.style);
+    setHeaderPhotoHeight(parsed.heightPx);
+    setHeaderPhotoBgColor(parsed.bgColor);
     setContent(parsed.bodyContent);
     lastSavedContentRef.current = parsed.bodyContent;
     setHasUnsavedStoryEdits(false);
@@ -2340,6 +2374,7 @@ Output Rules:
     setStories((prev) => [...prev, newStory]);
     setActiveStoryId(newId);
     setTitle(newStory.mbrStoryTitle!);
+    setTitleSub('');
     setContent('');
     lastSavedContentRef.current = '';
     setHasUnsavedStoryEdits(false);
@@ -2574,6 +2609,7 @@ Output Rules:
     setStories((prev) => [...prev, newStory]);
     setActiveStoryId(newId);
     setTitle(newStory.mbrStoryTitle!);
+    setTitleSub('');
     setContent('');
     lastSavedContentRef.current = '';
     setHasUnsavedStoryEdits(false);
@@ -2581,6 +2617,8 @@ Output Rules:
     setHeaderPhotoUrl('');
     setHeaderPhotoCaption('');
     setHeaderPhotoStyle('banner');
+    setHeaderPhotoHeight(HEADER_PHOTO_DEFAULTS.banner.default);
+    setHeaderPhotoBgColor(DEFAULT_HEADER_PHOTO_BG);
     setStatus('Draft');
     setActiveIntentId(newStory.chIntentId);
     setIsEditing(true);
@@ -2799,7 +2837,7 @@ Output Rules:
         mbrStoryLayoutCd: storyLayout,
         mbrStoryHeaderPhotoUrl: headerPhotoUrl || undefined,
         mbrStoryHeaderPhotoCaption: headerPhotoCaption || undefined,
-        mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner',
+        mbrStoryHeaderPhotoStyleCd: formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, headerPhotoBgColor),
         mbrStoryPublishStatusCd: status,
         mbrStoryPublishedDate:
           (status || '').toLowerCase() === 'published'
@@ -2961,7 +2999,7 @@ Output Rules:
           mbrStoryLayoutCd: storyLayout,
           mbrStoryHeaderPhotoUrl: headerPhotoUrl || undefined,
           mbrStoryHeaderPhotoCaption: headerPhotoCaption || undefined,
-          mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner',
+          mbrStoryHeaderPhotoStyleCd: formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, headerPhotoBgColor),
           mbrStoryPublishStatusCd: 'Published',
           mbrStoryPublishedDate: activeStory.mbrStoryPublishedDate || todayDateStr,
           mbrStoryTypeCd: finalStoryTypeCd.slice(0, 40),
@@ -3032,11 +3070,12 @@ Output Rules:
       const updatedStory: Partial<MbrStory> = {
         mbrStoryId: (activeStoryId && !activeStoryId.startsWith('temp_')) ? activeStoryId : undefined,
         mbrStoryTitle: title.trim().slice(0, 240),
+        mbrStoryTitleSub: titleSub.trim() ? titleSub.trim().slice(0, 240) : null,
         mbrStoryContent: finalContent,
         mbrStoryLayoutCd: storyLayout,
         mbrStoryHeaderPhotoUrl: headerPhotoUrl || undefined,
         mbrStoryHeaderPhotoCaption: headerPhotoCaption || undefined,
-        mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner',
+        mbrStoryHeaderPhotoStyleCd: formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, headerPhotoBgColor),
         mbrStoryPublishStatusCd: status,
         mbrStoryPublishedDate: (status || '').toLowerCase() === 'published' ? (activeStory?.mbrStoryPublishedDate || todayDateStr) : activeStory?.mbrStoryPublishedDate,
         mbrStoryTypeCd: finalStoryTypeCd.slice(0, 40),
@@ -3316,11 +3355,12 @@ Output Rules:
         const originalId = activeStory.mbrStoryOriginalId;
         const updatedOriginalStory: Partial<MbrStory> = {
           mbrStoryTitle: (title.trim() || 'Untitled Story').slice(0, 240),
+          mbrStoryTitleSub: titleSub.trim() ? titleSub.trim().slice(0, 240) : null,
           mbrStoryContent: publishContent,
           mbrStoryLayoutCd: storyLayout,
           mbrStoryHeaderPhotoUrl: headerPhotoUrl || undefined,
           mbrStoryHeaderPhotoCaption: headerPhotoCaption || undefined,
-          mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner',
+          mbrStoryHeaderPhotoStyleCd: formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, headerPhotoBgColor),
           mbrStoryPublishStatusCd: 'Published',
           mbrStoryPublishedDate: todayDateStr,
           mbrStoryTypeCd: finalStoryTypeCd.slice(0, 40),
@@ -3375,11 +3415,12 @@ Output Rules:
         const updatedStory: Partial<MbrStory> = {
           mbrStoryId: (!activeStoryId.startsWith('temp_')) ? activeStoryId : undefined,
           mbrStoryTitle: (title.trim() || 'Untitled Story').slice(0, 240),
+          mbrStoryTitleSub: titleSub.trim() ? titleSub.trim().slice(0, 240) : null,
           mbrStoryContent: publishContent,
           mbrStoryLayoutCd: storyLayout,
           mbrStoryHeaderPhotoUrl: headerPhotoUrl || undefined,
           mbrStoryHeaderPhotoCaption: headerPhotoCaption || undefined,
-          mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner',
+          mbrStoryHeaderPhotoStyleCd: formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, headerPhotoBgColor),
           mbrStoryPublishStatusCd: 'Published',
           mbrStoryPublishedDate: todayDateStr,
           mbrStoryTypeCd: finalStoryTypeCd.slice(0, 40),
@@ -3712,6 +3753,198 @@ Output Rules:
     }
   };
 
+  const [pinningStoryId, setPinningStoryId] = useState<string | null>(null);
+
+  const handleTogglePinStory = async (story: Partial<MbrStory>, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (readOnly || !story.mbrStoryId || pinningStoryId) return;
+
+    const targetId = story.mbrStoryId;
+    const nextPinned = !Boolean(story.mbrStoryPinnedInd);
+
+    // Optimistic update
+    setStories((prev) =>
+      prev.map((item) =>
+        item.mbrStoryId === targetId ? { ...item, mbrStoryPinnedInd: nextPinned } : item
+      )
+    );
+
+    if (isSandbox || targetId.startsWith('temp_')) {
+      try {
+        const finalStoryTypeCd =
+          topicId === 'family' || componentName === 'sbMbrStryFamilyMember' || componentName === 'sbMbrStryFamly'
+            ? 'sbMbrStryFamly'
+            : componentName || componentNameMap[topicId?.toLowerCase()] || topicId || 'sbMbrStryCustom';
+        const sandboxKey = `sandbox_stories_${finalStoryTypeCd}_${subordinateId || 'all'}`;
+        const updatedList = stories.map((item) =>
+          item.mbrStoryId === targetId ? { ...item, mbrStoryPinnedInd: nextPinned } : item
+        );
+        sessionStorage.setItem(sandboxKey, JSON.stringify(updatedList));
+      } catch {}
+      return;
+    }
+
+    setPinningStoryId(targetId);
+    try {
+      await taskApi.updateStory(targetId, { mbrStoryPinnedInd: nextPinned });
+    } catch (err) {
+      console.error('Failed to toggle story pin:', err);
+      // Revert optimistic update on failure
+      setStories((prev) =>
+        prev.map((item) =>
+          item.mbrStoryId === targetId ? { ...item, mbrStoryPinnedInd: !nextPinned } : item
+        )
+      );
+      setError('Could not update pin status. Please try again.');
+    } finally {
+      setPinningStoryId(null);
+    }
+  };
+
+  const handleOpenPhotoCrop = () => {
+    if (!displayPhotoUrl) return;
+    let sourceForCrop = displayPhotoUrl;
+    try {
+      const rememberedOrigin = sessionStorage.getItem(`sb_crop_origin_${displayPhotoUrl}`);
+      if (rememberedOrigin) sourceForCrop = rememberedOrigin;
+    } catch {}
+    setCropSourceUrl(resolveMediaUrl(sourceForCrop));
+    setShowPhotoCropModal(true);
+  };
+
+  const handleCroppedStoryPhotoComplete = async (croppedBlob: Blob, croppedDataUrl: string, bgColor: string) => {
+    setSavingCroppedPhoto(true);
+    setError(null);
+    try {
+      let finalStorageUrl = croppedDataUrl;
+      const fileName = `story_cropped_${Date.now()}.jpg`;
+      const croppedFile = new File([croppedBlob], fileName, { type: 'image/jpeg' });
+      const resolvedBg = bgColor || DEFAULT_HEADER_PHOTO_BG;
+      const formattedStyle = formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, resolvedBg);
+
+      if (!isSandbox && resolvedMbrId) {
+        const targetSubordinateId = activeStoryId && isUuid(activeStoryId) ? activeStoryId : undefined;
+        const destinationPath = targetSubordinateId
+          ? `member/${resolvedMbrId}/${resolvedCategoryCd.toLowerCase()}/${targetSubordinateId}/${fileName}`
+          : `member/${resolvedMbrId}/${resolvedCategoryCd.toLowerCase()}/${fileName}`;
+
+        const uploadRes = await mediaApi.uploadMedia(croppedFile, destinationPath);
+        const objectPath = uploadRes.data?.name || destinationPath;
+        finalStorageUrl = `https://storage.googleapis.com/sb-media-01/${objectPath}`;
+
+        const newMediaRecord = await taskApi.createMemberMedia({
+          mbrId: resolvedMbrId,
+          mbrMediaSubordinateId: targetSubordinateId,
+          mbrMediaPath: finalStorageUrl,
+          mbrMediaOriginalFilename: fileName,
+          mbrMediaMimeType: 'image/jpeg',
+          mbrMediaCategoryCd: resolvedCategoryCd,
+          mbrMediaDescription: title || `${topicTitle} Story Photo (Cropped)`,
+        });
+        setAvailableStoryPhotos((prev) => [newMediaRecord, ...prev]);
+        if (targetSubordinateId) {
+          setStoryPhotosCountMap((prev) => ({
+            ...prev,
+            [targetSubordinateId]: (prev[targetSubordinateId] || 0) + 1,
+          }));
+        }
+      }
+
+      setHeaderPhotoUrl(finalStorageUrl);
+      setHeaderPhotoBgColor(resolvedBg);
+      setStoryLayout('news_header');
+      setHasUnsavedStoryEdits(true);
+
+      if (displayPhotoUrl && finalStorageUrl !== displayPhotoUrl) {
+        try {
+          const originalOrigin = sessionStorage.getItem(`sb_crop_origin_${displayPhotoUrl}`) || displayPhotoUrl;
+          sessionStorage.setItem(`sb_crop_origin_${finalStorageUrl}`, originalOrigin);
+        } catch {}
+      }
+
+      if (activeStoryId) {
+        try {
+          sessionStorage.setItem(`story_header_photo_${activeStoryId}`, finalStorageUrl);
+          sessionStorage.setItem(`story_header_style_${activeStoryId}`, formattedStyle);
+        } catch {}
+        setStories((prev) =>
+          prev.map((s) =>
+            s.mbrStoryId === activeStoryId
+              ? {
+                  ...s,
+                  mbrStoryHeaderPhotoUrl: finalStorageUrl,
+                  mbrStoryHeaderPhotoStyleCd: formattedStyle,
+                  mbrStoryLayoutCd: 'news_header',
+                }
+              : s
+          )
+        );
+        if (!isSandbox && !activeStoryId.startsWith('temp_')) {
+          await taskApi.updateStory(activeStoryId, {
+            mbrStoryHeaderPhotoUrl: finalStorageUrl,
+            mbrStoryHeaderPhotoStyleCd: formattedStyle,
+            mbrStoryLayoutCd: 'news_header',
+          });
+        }
+      }
+
+      setShowPhotoCropModal(false);
+      setSuccessMsg('Story photo cropped and updated.');
+    } catch (err: any) {
+      console.error('Failed to save cropped story photo:', err);
+      setError(err?.message || 'Failed to save cropped story photo.');
+    } finally {
+      setSavingCroppedPhoto(false);
+    }
+  };
+
+  const handleStartPhotoResize = (e: React.PointerEvent<HTMLDivElement>, persistOnEnd: boolean) => {
+    if (readOnly) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startY = e.clientY;
+    const startHeight = headerPhotoHeight;
+    const cfg = HEADER_PHOTO_DEFAULTS[headerPhotoStyle];
+    let latestHeight = startHeight;
+    setIsResizingPhoto(true);
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const deltaY = moveEvent.clientY - startY;
+      latestHeight = Math.round(Math.min(cfg.max, Math.max(cfg.min, startHeight + deltaY)));
+      setHeaderPhotoHeight(latestHeight);
+    };
+
+    const onPointerUp = () => {
+      setIsResizingPhoto(false);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      if (latestHeight !== startHeight) {
+        if (!persistOnEnd) {
+          setHasUnsavedStoryEdits(true);
+        } else if (activeStoryId) {
+          const formattedStyle = formatHeaderPhotoStyle(headerPhotoStyle, latestHeight, headerPhotoBgColor);
+          try {
+            sessionStorage.setItem(`story_header_style_${activeStoryId}`, formattedStyle);
+          } catch {}
+          setStories((prev) =>
+            prev.map((s) =>
+              s.mbrStoryId === activeStoryId ? { ...s, mbrStoryHeaderPhotoStyleCd: formattedStyle } : s
+            )
+          );
+          if (!isSandbox && !activeStoryId.startsWith('temp_')) {
+            taskApi.updateStory(activeStoryId, {
+              mbrStoryHeaderPhotoStyleCd: formattedStyle,
+            }).catch((err) => console.warn('Could not persist resized photo height:', err));
+          }
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  };
+
   const handleCancel = () => {
     setShowUnsavedSavePrompt(false);
     setHasUnsavedStoryEdits(false);
@@ -3753,9 +3986,10 @@ Output Rules:
       if (activePhoto) {
         sessionStorage.setItem(`story_header_photo_${activeStoryId}`, activePhoto);
         sessionStorage.setItem(`story_header_caption_${activeStoryId}`, headerPhotoCaption);
-        sessionStorage.setItem(`story_header_style_${activeStoryId}`, headerPhotoStyle);
+        sessionStorage.setItem(`story_header_style_${activeStoryId}`, formatHeaderPhotoStyle(headerPhotoStyle, headerPhotoHeight, headerPhotoBgColor));
       }
       const activeStory = stories.find((s) => s.mbrStoryId === activeStoryId);
+      const formattedPhotoStyle = formatHeaderPhotoStyle(headerPhotoStyle || 'banner', headerPhotoHeight, headerPhotoBgColor);
       if (activeStory) {
         let updatedContent = content.replace(/^<!--story-layout:[\s\S]*?-->\s*/, '');
         if (newLayout === 'news_header' && activePhoto) {
@@ -3763,7 +3997,7 @@ Output Rules:
             layout: newLayout,
             headerPhotoUrl: activePhoto,
             headerPhotoCaption,
-            headerPhotoStyle
+            headerPhotoStyle: formattedPhotoStyle
           };
           updatedContent = `<!--story-layout:${JSON.stringify(meta)}-->\n\n${updatedContent}`;
         }
@@ -3773,7 +4007,7 @@ Output Rules:
           mbrStoryLayoutCd: newLayout,
           mbrStoryHeaderPhotoUrl: activePhoto || '',
           mbrStoryHeaderPhotoCaption: headerPhotoCaption || '',
-          mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner'
+          mbrStoryHeaderPhotoStyleCd: formattedPhotoStyle
         };
         setStories((prev) => prev.map((s) => (s.mbrStoryId === activeStoryId ? updated : s)));
 
@@ -3783,7 +4017,7 @@ Output Rules:
             mbrStoryLayoutCd: newLayout,
             mbrStoryHeaderPhotoUrl: activePhoto || '',
             mbrStoryHeaderPhotoCaption: headerPhotoCaption || '',
-            mbrStoryHeaderPhotoStyleCd: headerPhotoStyle || 'banner'
+            mbrStoryHeaderPhotoStyleCd: formattedPhotoStyle
           }).catch((e) => {
             console.warn('Could not save layout change to DB:', e);
           });
@@ -3831,6 +4065,7 @@ Output Rules:
           const draftPayload: Partial<MbrStory> = {
             mbrMbrId: resolvedMbrId,
             mbrStoryTitle: (title.trim() || 'Untitled Story').slice(0, 240),
+            mbrStoryTitleSub: titleSub.trim() ? titleSub.trim().slice(0, 240) : null,
             mbrStoryContent: content || '',
             mbrStoryPublishStatusCd: 'Draft',
             mbrStoryTypeCd: componentName || componentNameMap[topicId?.toLowerCase()] || 'sbMbrStryCustom',
@@ -4115,6 +4350,7 @@ Output Rules:
                   const isLastRow = idx === sortedStories.length - 1;
                   const displayTopicName = s.mbrStoryTopicName || topicTitle || '—';
                   const isPublished = (s.mbrStoryPublishStatusCd || '').trim().toLowerCase() === 'published';
+                  const isPinned = Boolean(s.mbrStoryPinnedInd);
                   return (
                     <tr
                       key={s.mbrStoryId}
@@ -4122,21 +4358,30 @@ Output Rules:
                       className={`cursor-pointer transition-colors duration-150 ${
                         isActive
                           ? 'bg-blue-50/70 font-bold text-slate-900'
-                          : 'hover:bg-slate-50/80 text-slate-700'
+                          : isPinned
+                            ? 'bg-amber-50/40 hover:bg-amber-50/70 text-slate-800'
+                            : 'hover:bg-slate-50/80 text-slate-700'
                       }`}
                     >
                       <td className={`py-2.5 pl-2.5 sm:pl-3 pr-1 sm:pr-2 font-serif text-left align-top border-b border-[#EFECE7] ${isLastRow ? 'border-b-0' : ''}`}>
                         <div className="flex items-start gap-1.5 sm:gap-2 min-w-0 pt-0.5">
-                          <div className={`w-1 sm:w-1.5 h-4 rounded-full shrink-0 mt-0.5 ${isActive ? 'bg-blue-600' : 'bg-transparent'}`} />
+                          <div className={`w-1 sm:w-1.5 h-4 rounded-full shrink-0 mt-0.5 ${isActive ? 'bg-blue-600' : isPinned ? 'bg-amber-500' : 'bg-transparent'}`} />
                           <span className="text-left font-serif text-slate-800 truncate" title={displayTopicName}>
                             {displayTopicName}
                           </span>
                         </div>
                       </td>
                       <td className={`py-2.5 px-1 sm:px-2 font-serif text-left align-top border-b border-[#EFECE7] ${isLastRow ? 'border-b-0' : ''}`}>
-                        <span className="text-left whitespace-normal break-words leading-snug block">
-                          {s.mbrStoryTitle || 'Untitled Story'}
-                        </span>
+                        <div className="flex items-start gap-1.5 min-w-0">
+                          {isPinned && readOnly && (
+                            <span title="Pinned Story" className="shrink-0 mt-0.5 text-amber-600">
+                              <Pin className="w-3.5 h-3.5 fill-amber-500/30" />
+                            </span>
+                          )}
+                          <span className="text-left whitespace-normal break-words leading-snug block">
+                            {s.mbrStoryTitle || 'Untitled Story'}
+                          </span>
+                        </div>
                       </td>
                       <td className={`py-2.5 px-1 sm:px-2 text-right font-mono text-[10.5px] sm:text-[11px] text-slate-600 align-top border-b border-[#EFECE7] ${isLastRow ? 'border-b-0' : ''}`}>
                         {viewCount.toLocaleString()}
@@ -4145,11 +4390,29 @@ Output Rules:
                         {formattedDate}
                       </td>
                       <td className={`py-2.5 pr-2.5 sm:pr-3.5 pl-1 text-center align-top border-b border-[#EFECE7] ${isLastRow ? 'border-b-0' : ''}`}>
-                        {isPublished && (
-                          <div className="flex items-center justify-center pt-0.5" title="Published">
-                            <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" />
-                          </div>
-                        )}
+                        <div className="flex items-center justify-center gap-1.5 pt-0.5">
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              disabled={pinningStoryId === s.mbrStoryId}
+                              onClick={(e) => void handleTogglePinStory(s, e)}
+                              title={isPinned ? 'Unpin story' : 'Pin story to top'}
+                              aria-label={isPinned ? 'Unpin story' : 'Pin story to top'}
+                              className={`p-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                                isPinned
+                                  ? 'text-amber-600 bg-amber-100/80 hover:bg-amber-200/80'
+                                  : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'
+                              }`}
+                            >
+                              <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-amber-500/30' : ''}`} />
+                            </button>
+                          )}
+                          {isPublished && (
+                            <span title="Published" className="inline-flex items-center">
+                              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" />
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -4227,9 +4490,35 @@ Output Rules:
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              maxLength={240}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setHasUnsavedStoryEdits(true);
+              }}
               placeholder="e.g. A Summer to Remember..."
               className="w-full bg-white border border-[#EFECE7] rounded-xl font-serif text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 px-3 py-2 sm:py-2.5 outline-none focus:border-slate-800 transition-colors tracking-tight leading-snug"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
+                Story Subtitle <span className="font-normal normal-case tracking-normal text-slate-400">(optional)</span>
+              </label>
+              <span className="text-[10px] font-mono text-slate-400">
+                {titleSub.length}/240
+              </span>
+            </div>
+            <input
+              type="text"
+              value={titleSub}
+              maxLength={240}
+              onChange={(e) => {
+                setTitleSub(e.target.value);
+                setHasUnsavedStoryEdits(true);
+              }}
+              placeholder="e.g. Reflections from our family cabin on the lake..."
+              className="w-full bg-white border border-[#EFECE7] rounded-xl font-serif text-sm sm:text-base italic text-slate-600 dark:text-slate-300 px-3 py-2 outline-none focus:border-slate-800 transition-colors leading-snug"
             />
           </div>
 
@@ -4373,6 +4662,17 @@ Output Rules:
                       <ImageIcon className="w-3.5 h-3.5" />
                       <span>{headerPhotoUrl ? 'Change Photo' : 'Select Photo'}</span>
                     </button>
+                    {displayPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={handleOpenPhotoCrop}
+                        className="text-[11px] font-bold text-amber-700 hover:text-amber-800 hover:underline flex items-center gap-1 cursor-pointer"
+                        title="Crop, zoom, rotate, and resize story photo"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Crop / Resize</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => headerPhotoInputRef.current?.click()}
@@ -4436,7 +4736,11 @@ Output Rules:
                         <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
                           <button
                             type="button"
-                            onClick={() => setHeaderPhotoStyle('banner')}
+                            onClick={() => {
+                              setHeaderPhotoStyle('banner');
+                              setHeaderPhotoHeight(HEADER_PHOTO_DEFAULTS.banner.default);
+                              setHasUnsavedStoryEdits(true);
+                            }}
                             className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                               headerPhotoStyle === 'banner'
                                 ? 'bg-white text-slate-800 shadow-2xs font-bold'
@@ -4447,7 +4751,11 @@ Output Rules:
                           </button>
                           <button
                             type="button"
-                            onClick={() => setHeaderPhotoStyle('split')}
+                            onClick={() => {
+                              setHeaderPhotoStyle('split');
+                              setHeaderPhotoHeight(HEADER_PHOTO_DEFAULTS.split.default);
+                              setHasUnsavedStoryEdits(true);
+                            }}
                             className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                               headerPhotoStyle === 'split'
                                 ? 'bg-white text-slate-800 shadow-2xs font-bold'
@@ -4456,6 +4764,62 @@ Output Rules:
                           >
                             Split Headline (Side-by-Side)
                           </button>
+                        </div>
+                      </div>
+
+                      {/* Photo Height / Resize Controls */}
+                      <div className="flex flex-col gap-1.5 pt-0.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] font-bold text-slate-700">Photo Size:</span>
+                          <div className="inline-flex items-center gap-1 flex-wrap">
+                            {HEADER_PHOTO_DEFAULTS[headerPhotoStyle].presets.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setHeaderPhotoHeight(preset.px);
+                                  setHasUnsavedStoryEdits(true);
+                                }}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                                  Math.abs(headerPhotoHeight - preset.px) <= 10
+                                    ? 'bg-amber-50 text-amber-800 border-amber-300 font-bold'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white hover:text-slate-800'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="range"
+                            min={HEADER_PHOTO_DEFAULTS[headerPhotoStyle].min}
+                            max={HEADER_PHOTO_DEFAULTS[headerPhotoStyle].max}
+                            step={10}
+                            value={headerPhotoHeight}
+                            onChange={(e) => {
+                              setHeaderPhotoHeight(Number(e.target.value));
+                              setHasUnsavedStoryEdits(true);
+                            }}
+                            aria-label="Story photo height in pixels"
+                            className="flex-1 h-1.5 accent-amber-600 cursor-pointer"
+                          />
+                          <span className="text-[10px] font-mono font-bold text-slate-500 w-11 text-right shrink-0">
+                            {headerPhotoHeight}px
+                          </span>
+                          {headerPhotoHeight !== HEADER_PHOTO_DEFAULTS[headerPhotoStyle].default && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeaderPhotoHeight(HEADER_PHOTO_DEFAULTS[headerPhotoStyle].default);
+                                setHasUnsavedStoryEdits(true);
+                              }}
+                              className="text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer shrink-0"
+                            >
+                              Reset
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -4898,12 +5262,37 @@ Output Rules:
                 {headerPhotoStyle === 'banner' ? (
                   /* HERO BANNER STYLE */
                   <div className="flex flex-col gap-3">
-                    <div className="relative w-full rounded-2xl overflow-hidden border border-[#EFECE7] bg-slate-900 shadow-sm max-h-[360px] sm:max-h-[420px] group/hero">
+                    <div
+                      style={{ backgroundColor: headerPhotoBgColor }}
+                      className="relative w-full rounded-2xl overflow-hidden border border-[#EFECE7] shadow-sm group/hero"
+                    >
                       <img
                         src={resolveMediaUrl(displayPhotoUrl)}
                         alt={displayCaption || title || 'Story hero photograph'}
-                        className="w-full h-[220px] sm:h-[320px] md:h-[350px] object-cover transition-transform duration-500 group-hover/hero:scale-[1.01]"
+                        style={{ height: `${headerPhotoHeight}px` }}
+                        className={`w-full ${
+                          headerPhotoBgColor !== DEFAULT_HEADER_PHOTO_BG || displayPhotoUrl.includes('story_cropped_')
+                            ? 'object-contain'
+                            : 'object-cover'
+                        } transition-[transform] duration-500 group-hover/hero:scale-[1.01] select-none`}
                       />
+                      {isResizingPhoto && (
+                        <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-mono font-bold z-20">
+                          {headerPhotoHeight}px
+                        </div>
+                      )}
+                      {!readOnly && (
+                        <div
+                          role="separator"
+                          aria-orientation="horizontal"
+                          aria-label="Drag to resize story photo"
+                          title="Drag up or down to resize photo"
+                          onPointerDown={(e) => handleStartPhotoResize(e, true)}
+                          className="absolute bottom-0 inset-x-0 h-3.5 flex items-center justify-center bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover/hero:opacity-100 transition-opacity cursor-ns-resize z-20"
+                        >
+                          <span className="w-12 h-1 rounded-full bg-white/85 shadow-xs" />
+                        </div>
+                      )}
 
                       {/* Carousel controls if more than 1 picture associated with story */}
                       {storyGalleryPhotos.length > 1 && (
@@ -4970,6 +5359,11 @@ Output Rules:
                       <h3 className="font-serif text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-snug">
                         {title || 'Untitled Story'}
                       </h3>
+                      {titleSub.trim() && (
+                        <p className="font-serif text-base sm:text-lg italic text-slate-600 dark:text-slate-300 leading-snug">
+                          {titleSub}
+                        </p>
+                      )}
                       <div className="flex items-center gap-2 text-xs font-serif text-slate-500 italic">
                         <span>By {authorName}</span>
                         {authorLocation && (
@@ -4988,6 +5382,11 @@ Output Rules:
                       <h3 className="font-serif text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
                         {title || 'Untitled Story'}
                       </h3>
+                      {titleSub.trim() && (
+                        <p className="font-serif text-base sm:text-lg italic text-slate-600 dark:text-slate-300 leading-snug">
+                          {titleSub}
+                        </p>
+                      )}
                       <div className="flex items-center gap-2 text-xs font-serif text-slate-500 italic">
                         <span>By {authorName}</span>
                         {authorLocation && (
@@ -5005,12 +5404,33 @@ Output Rules:
                     </div>
 
                     <div className="md:col-span-5 flex flex-col gap-1.5">
-                      <div className="relative rounded-2xl overflow-hidden border border-[#EFECE7] bg-slate-900 shadow-sm max-h-[250px] group/split">
+                      <div
+                        style={{ backgroundColor: headerPhotoBgColor }}
+                        className="relative rounded-2xl overflow-hidden border border-[#EFECE7] shadow-sm group/split"
+                      >
                         <img
                           src={resolveMediaUrl(displayPhotoUrl)}
                           alt={displayCaption || title || 'Story headline photograph'}
-                          className="w-full h-full max-h-[240px] object-cover"
+                          style={{ height: `${headerPhotoHeight}px` }}
+                          className="w-full object-cover select-none"
                         />
+                        {isResizingPhoto && (
+                          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/75 text-white text-[10px] font-mono font-bold z-20">
+                            {headerPhotoHeight}px
+                          </div>
+                        )}
+                        {!readOnly && (
+                          <div
+                            role="separator"
+                            aria-orientation="horizontal"
+                            aria-label="Drag to resize story photo"
+                            title="Drag up or down to resize photo"
+                            onPointerDown={(e) => handleStartPhotoResize(e, true)}
+                            className="absolute bottom-0 inset-x-0 h-3.5 flex items-center justify-center bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover/split:opacity-100 transition-opacity cursor-ns-resize z-20"
+                          >
+                            <span className="w-10 h-1 rounded-full bg-white/85 shadow-xs" />
+                          </div>
+                        )}
 
                         {/* Carousel controls if more than 1 picture associated with story */}
                         {storyGalleryPhotos.length > 1 && (
@@ -5080,10 +5500,17 @@ Output Rules:
             ) : (
               /* DEFAULT CLASSIC MANUSCRIPT PRESENTATION */
               <div className="flex flex-col gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <h4 className="font-serif text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 leading-snug tracking-tight">
-                    {title || 'Untitled Story'}
-                  </h4>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <h4 className="font-serif text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 leading-snug tracking-tight">
+                      {title || 'Untitled Story'}
+                    </h4>
+                  </div>
+                  {titleSub.trim() && (
+                    <p className="font-serif text-sm sm:text-base italic text-slate-500 dark:text-slate-300 leading-snug">
+                      {titleSub}
+                    </p>
+                  )}
                 </div>
 
                 {content ? (
@@ -6158,6 +6585,16 @@ Output Rules:
         onChange={handleHeaderPhotoFileSelected}
         accept="image/*"
         className="hidden"
+      />
+
+      <StoryPhotoCropModal
+        isOpen={showPhotoCropModal}
+        imageSrc={cropSourceUrl}
+        initialAspect={headerPhotoStyle === 'split' ? '4:3' : '16:9'}
+        initialBgColor={headerPhotoBgColor}
+        saving={savingCroppedPhoto}
+        onCropComplete={handleCroppedStoryPhotoComplete}
+        onCancel={() => !savingCroppedPhoto && setShowPhotoCropModal(false)}
       />
 
       {/* Story Header Photo Selector Modal */}

@@ -8,14 +8,17 @@ import AboutModelPanel from './aboutModelPanel';
 import TermsModelPanel from './termsModelPanel';
 import PrivacyModelPanel from './privacyModelPanel';
 import { AdminComponentTag } from './AdminComponentTag';
+import { useCompanyName } from '@/src/hooks/useCompanyName';
 
 export interface LinksPanelProps {
   className?: string;
+  showHelp?: boolean;
 }
 
 export type SbFooterLinksCardProps = LinksPanelProps;
 
-export default function LinksPanel({ className = '' }: LinksPanelProps) {
+export default function LinksPanel({ className = '', showHelp = true }: LinksPanelProps) {
+  const companyName = useCompanyName();
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
@@ -23,10 +26,11 @@ export default function LinksPanel({ className = '' }: LinksPanelProps) {
   const footerLinks = [
     { text: 'Privacy', action: 'Privacy Policy', isPrivacy: true },
     { text: 'Terms', action: 'Terms of Service', isTerms: true },
-    { text: 'About', action: 'About BackStory', isAbout: true }
+    { text: 'About', action: 'About BackStory', isAbout: true },
+    ...(showHelp ? [{ text: 'Help', action: 'Help Center', isHelp: true }] : [])
   ];
 
-  const handleAction = (link: typeof footerLinks[0]) => {
+  const handleAction = (link: { text: string; isAbout?: boolean; isTerms?: boolean; isPrivacy?: boolean; isHelp?: boolean }) => {
     if (link.isAbout || link.text.toLowerCase() === 'about') {
       setIsAboutOpen(true);
       return;
@@ -37,6 +41,10 @@ export default function LinksPanel({ className = '' }: LinksPanelProps) {
     }
     if (link.isPrivacy || link.text.toLowerCase() === 'privacy') {
       setIsPrivacyOpen(true);
+      return;
+    }
+    if (link.isHelp || link.text.toLowerCase() === 'help') {
+      window.dispatchEvent(new CustomEvent('navigate-tab', { detail: { tab: 'mbrHelpPage' } }));
       return;
     }
   };
@@ -55,7 +63,7 @@ export default function LinksPanel({ className = '' }: LinksPanelProps) {
         ))}
       </div>
       <div className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider">
-        © 2026 BackStory, Inc.
+        © {new Date().getFullYear()} {companyName}
       </div>
 
       {/* About Modal Dialog */}
