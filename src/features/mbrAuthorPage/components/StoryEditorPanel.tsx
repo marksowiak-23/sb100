@@ -3,25 +3,27 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin } from 'lucide-react';
 import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi, parseHeaderPhotoStyle, formatHeaderPhotoStyle, HEADER_PHOTO_DEFAULTS, DEFAULT_HEADER_PHOTO_BG } from '@/src/services/api';
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
-import MbrPhotoGalleryPanel from '@/src/components/mbrPhotoGalleryPanel';
-import AiVoiceModal from '@/src/components/AiVoiceModal';
-import NoVoiceCreditsModal from '@/src/components/NoVoiceCreditsModal';
-import NoImageCreditsModal from '@/src/components/NoImageCreditsModal';
-import StoryPdfPrintModal from './StoryPdfPrintModal';
-import StoryPhotoCropModal from './StoryPhotoCropModal';
-import AiPhotoGeneratorModal from '@/src/components/AiPhotoGeneratorModal';
 import { playUiSound } from '@/src/services/soundService';
-import MbrStoryPrivacyModal from '@/src/components/mbrStoryPrivacyModal';
-import SparkQuestionModal from './SparkQuestionModal';
-import ExhaustedCreditsModal from '@/src/components/ExhaustedCreditsModal';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
+
+// Lazy-load heavy editor modals so jsPDF, html2canvas, AI Photo/Voice Studios, Crop, and Privacy chunks load only on demand
+const MbrPhotoGalleryPanel = lazy(() => import('@/src/components/mbrPhotoGalleryPanel'));
+const AiVoiceModal = lazy(() => import('@/src/components/AiVoiceModal'));
+const NoVoiceCreditsModal = lazy(() => import('@/src/components/NoVoiceCreditsModal'));
+const NoImageCreditsModal = lazy(() => import('@/src/components/NoImageCreditsModal'));
+const StoryPdfPrintModal = lazy(() => import('./StoryPdfPrintModal'));
+const StoryPhotoCropModal = lazy(() => import('./StoryPhotoCropModal'));
+const AiPhotoGeneratorModal = lazy(() => import('@/src/components/AiPhotoGeneratorModal'));
+const MbrStoryPrivacyModal = lazy(() => import('@/src/components/mbrStoryPrivacyModal'));
+const SparkQuestionModal = lazy(() => import('./SparkQuestionModal'));
+const ExhaustedCreditsModal = lazy(() => import('@/src/components/ExhaustedCreditsModal'));
 
 interface StoryEditorPanelProps {
   topicTitle?: string;
@@ -1013,8 +1015,8 @@ export default function StoryEditorPanel({
       if (target.closest('[data-story-edit-form="true"]')) return;
       // Allow interacting with StoryMate AI panel
       if (target.closest('#story-mate-panel')) return;
-      // Allow interacting with any open modal / dialog
-      if (target.closest('[data-story-editor-modal="true"], [role="dialog"], .fixed.inset-0')) return;
+      // Allow interacting with any open modal / dialog or floating scroll-to-story hint buttons
+      if (target.closest('[data-story-editor-modal="true"], [data-story-scroll-hint="true"], [role="dialog"], .fixed.inset-0')) return;
 
       // Intercept navigation / external clicks before they unmount or switch stories/topics
       e.preventDefault();
@@ -1482,6 +1484,16 @@ export default function StoryEditorPanel({
         if (!readOnly) {
           setHasUnsavedStoryEdits(true);
         }
+        // If the story content window is scrolled above the viewport, show the floating scroll-up arrow hint
+        setTimeout(() => {
+          const targetEl = storyTextareaRef.current || storyContentRef.current;
+          if (!targetEl) return;
+          const rect = targetEl.getBoundingClientRect();
+          if (rect.top < 72) {
+            setShowScrollToStoryHint(false);
+            setShowScrollUpToStoryHint(true);
+          }
+        }, 120);
       }
     };
     window.addEventListener('update-story-editor-content', handleContentUpdate);
@@ -2122,9 +2134,81 @@ Output Rules:
   };
 
   const recordedViewsRef = React.useRef<Set<string>>(new Set());
+  const storyContentRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollToStoryHint, setShowScrollToStoryHint] = useState(false);
+  const [showScrollUpToStoryHint, setShowScrollUpToStoryHint] = useState(false);
+
+  useEffect(() => {
+    if (!showScrollToStoryHint) return;
+    const handleViewportChange = () => {
+      const contentEl = storyContentRef.current;
+      if (!contentEl) {
+        setShowScrollToStoryHint(false);
+        return;
+      }
+      const rect = contentEl.getBoundingClientRect();
+      // Hide once the top of the story content is comfortably visible above the fold
+      if (rect.top <= window.innerHeight - 160) {
+        setShowScrollToStoryHint(false);
+      }
+    };
+    window.addEventListener('scroll', handleViewportChange, { passive: true });
+    window.addEventListener('resize', handleViewportChange, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleViewportChange);
+      window.removeEventListener('resize', handleViewportChange);
+    };
+  }, [showScrollToStoryHint]);
+
+  const handleScrollToStory = () => {
+    setShowScrollToStoryHint(false);
+    storyContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    if (!showScrollUpToStoryHint) return;
+    const handleViewportChange = () => {
+      const targetEl = storyTextareaRef.current || storyContentRef.current;
+      if (!targetEl) {
+        setShowScrollUpToStoryHint(false);
+        return;
+      }
+      const rect = targetEl.getBoundingClientRect();
+      // Hide once the story content window is scrolled back into view
+      if (rect.top >= 40 && rect.top <= window.innerHeight - 100) {
+        setShowScrollUpToStoryHint(false);
+      }
+    };
+    window.addEventListener('scroll', handleViewportChange, { passive: true });
+    window.addEventListener('resize', handleViewportChange, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleViewportChange);
+      window.removeEventListener('resize', handleViewportChange);
+    };
+  }, [showScrollUpToStoryHint]);
+
+  const handleScrollUpToStory = () => {
+    setShowScrollUpToStoryHint(false);
+    const targetEl = storyTextareaRef.current || storyContentRef.current;
+    targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   const selectStory = (story: Partial<MbrStory>, isUserClick = false) => {
     setActiveStoryId(story.mbrStoryId || null);
+    if (isUserClick) {
+      requestAnimationFrame(() => {
+        const contentEl = storyContentRef.current;
+        if (!contentEl) return;
+        const rect = contentEl.getBoundingClientRect();
+        if (rect.top >= window.innerHeight - 120) {
+          setShowScrollToStoryHint(true);
+        } else {
+          setShowScrollToStoryHint(false);
+        }
+      });
+    } else {
+      setShowScrollToStoryHint(false);
+    }
     setGeneratedStoryAudio(undefined);
     setTitle(story.mbrStoryTitle || '');
     setTitleSub(story.mbrStoryTitleSub || '');
@@ -4429,6 +4513,49 @@ Output Rules:
       )}
 
       {/* --- MAIN EDITOR / VIEW CONTENT --- */}
+      <div ref={storyContentRef} className="scroll-mt-20" />
+      <AnimatePresence>
+        {showScrollToStoryHint && (
+          <div className="fixed bottom-20 lg:bottom-6 inset-x-0 z-40 flex justify-center pointer-events-none px-4">
+            <motion.button
+              type="button"
+              data-story-scroll-hint="true"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+              onClick={handleScrollToStory}
+              aria-label="Scroll down to view selected story"
+              title="Scroll down to story"
+              className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0F1B35]/95 hover:bg-blue-700 text-white text-xs font-semibold shadow-xl hover:shadow-2xl border border-white/20 backdrop-blur-xs cursor-pointer transition-colors"
+            >
+              <span>Scroll to Story</span>
+              <ArrowDown className="w-4 h-4 text-amber-300 animate-bounce" />
+            </motion.button>
+          </div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {showScrollUpToStoryHint && (
+          <div className="fixed top-20 inset-x-0 z-40 flex justify-center pointer-events-none px-4">
+            <motion.button
+              type="button"
+              data-story-scroll-hint="true"
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2 }}
+              onClick={handleScrollUpToStory}
+              aria-label="Scroll up to view generated story content"
+              title="Scroll up to story content"
+              className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0F1B35]/95 hover:bg-blue-700 text-white text-xs font-semibold shadow-xl hover:shadow-2xl border border-white/20 backdrop-blur-xs cursor-pointer transition-colors"
+            >
+              <ArrowUp className="w-4 h-4 text-amber-300 animate-bounce" />
+              <span>Story Ready — Scroll Up</span>
+            </motion.button>
+          </div>
+        )}
+      </AnimatePresence>
       {loading ? (
         <div className="flex flex-col items-center justify-center py-10 text-slate-400 gap-2">
           <Loader2 className="w-7 h-7 animate-spin text-slate-500" />
@@ -4892,7 +5019,7 @@ Output Rules:
               onBlur={() => {
                 isStoryBoxFocusedRef.current = false;
               }}
-              placeholder="Write your story details here. Share memories, feelings, and reflection..."
+              placeholder="Write your story details here. Share memories, feelings, and reflection...    OR... write effortlessly with your StoryMate AI assistant (click the button below)."
               className="w-full bg-white border border-[#EFECE7] rounded-2xl text-base sm:text-[16.5px] font-serif text-slate-700 dark:text-slate-200 p-3.5 sm:p-4 leading-[1.8] outline-none focus:border-slate-800 transition-colors resize-y font-normal placeholder:font-sans placeholder:text-sm placeholder:text-slate-400"
             />
           </div>
@@ -6205,6 +6332,8 @@ Output Rules:
       </AnimatePresence>
 
       {/* Reusable Photo Gallery Modal Dialog for Story */}
+      <Suspense fallback={null}>
+      {showPhotoGalleryModal && (
       <MbrPhotoGalleryPanel
         isOpen={showPhotoGalleryModal}
         onClose={() => {
@@ -6220,8 +6349,10 @@ Output Rules:
         maxPhotos={15}
         readOnly={readOnly}
       />
+      )}
 
       {/* AI Voice Narration Modal Dialog for Published Stories */}
+      {showAiVoiceModal && (
       <AiVoiceModal
         isOpen={showAiVoiceModal}
         onClose={() => {
@@ -6264,6 +6395,7 @@ Output Rules:
           });
         }}
       />
+      )}
 
       {/* Change Story Topic Modal Dialog */}
       <AnimatePresence>
@@ -6375,18 +6507,22 @@ Output Rules:
       </AnimatePresence>
 
       {/* No Voice Credits Modal Dialog */}
+      {showNoVoiceCreditsModal && (
       <NoVoiceCreditsModal
         isOpen={showNoVoiceCreditsModal}
         onClose={() => setShowNoVoiceCreditsModal(false)}
         storyTitle={title}
       />
+      )}
 
       {/* No AI Image Credits Modal Dialog */}
+      {showNoImageCreditsModal && (
       <NoImageCreditsModal
         isOpen={showNoImageCreditsModal}
         onClose={() => setShowNoImageCreditsModal(false)}
         storyTitle={title}
       />
+      )}
 
       {/* AI Photo Generation Unavailable Dialog */}
       <AnimatePresence>
@@ -6451,6 +6587,7 @@ Output Rules:
       </AnimatePresence>
 
       {/* AI Photo Generation Studio Modal Dialog */}
+      {showAiPhotoModal && (
       <AiPhotoGeneratorModal
         isOpen={showAiPhotoModal}
         onClose={() => setShowAiPhotoModal(false)}
@@ -6496,8 +6633,10 @@ Output Rules:
           setSuccessMsg(`Saved ${savedMedia.length} AI-generated photo${savedMedia.length === 1 ? '' : 's'} to your story!`);
         }}
       />
+      )}
 
       {/* Story Print to PDF Customization & Page Size Modal */}
+      {showPdfModal && (
       <StoryPdfPrintModal
         isOpen={showPdfModal}
         onClose={() => setShowPdfModal(false)}
@@ -6551,15 +6690,19 @@ Output Rules:
         onSuccess={(msg) => setSuccessMsg(msg)}
         onError={(err) => setError(err)}
       />
+      )}
 
       {/* Credits Exhausted Dialog Message Box */}
+      {showExhaustedCreditsModal && (
       <ExhaustedCreditsModal
         isOpen={showExhaustedCreditsModal}
         onClose={() => setShowExhaustedCreditsModal(false)}
         actionAttempted={exhaustedActionAttempted}
       />
+      )}
 
       {/* Story Group Privacy Settings Modal Dialog */}
+      {showStoryPrivacyModal && (
       <MbrStoryPrivacyModal
         isOpen={showStoryPrivacyModal}
         onClose={() => setShowStoryPrivacyModal(false)}
@@ -6571,23 +6714,18 @@ Output Rules:
           setSuccessMsg('Story group privacy settings updated successfully.');
         }}
       />
+      )}
 
       {/* Spark Question Selection Modal Dialog */}
+      {showSparkModal && (
       <SparkQuestionModal
         isOpen={showSparkModal}
         onClose={() => setShowSparkModal(false)}
         onSelectQuestion={handleSelectSparkQuestion}
       />
+      )}
 
-      {/* Hidden file input for story header photo upload */}
-      <input
-        type="file"
-        ref={headerPhotoInputRef}
-        onChange={handleHeaderPhotoFileSelected}
-        accept="image/*"
-        className="hidden"
-      />
-
+      {showPhotoCropModal && (
       <StoryPhotoCropModal
         isOpen={showPhotoCropModal}
         imageSrc={cropSourceUrl}
@@ -6596,6 +6734,17 @@ Output Rules:
         saving={savingCroppedPhoto}
         onCropComplete={handleCroppedStoryPhotoComplete}
         onCancel={() => !savingCroppedPhoto && setShowPhotoCropModal(false)}
+      />
+      )}
+      </Suspense>
+
+      {/* Hidden file input for story header photo upload */}
+      <input
+        type="file"
+        ref={headerPhotoInputRef}
+        onChange={handleHeaderPhotoFileSelected}
+        accept="image/*"
+        className="hidden"
       />
 
       {/* Story Header Photo Selector Modal */}

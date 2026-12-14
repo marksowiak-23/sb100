@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { userManager } from '@/src/services/userManager';
-import { taskApi } from '@/src/services/api';
+import { taskApi, mbrStatApi } from '@/src/services/api';
 
 interface SbGettingStartedCardProps {
   onNavigate?: (tab: string) => void;
@@ -280,12 +280,22 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           setActiveMbrId(mbrId);
         }
 
-        // Check member preferences first - if user chose to hide getting started card, do not process or display
-        let preferences: any = null;
-        try {
-          preferences = await taskApi.getMemberPreferences(mbrId);
-        } catch {}
+        // 2. Query preferences, profile, stats, residences, and connections in parallel (avoids serial waterfall & avoids downloading all story bodies when stats already show published stories)
+        const [
+          prefRes,
+          profileRes,
+          statRes,
+          residencesRes,
+          connectionsRes
+        ] = await Promise.allSettled([
+          taskApi.getMemberPreferences(mbrId),
+          taskApi.getMemberById(mbrId),
+          mbrStatApi.getMemberStatByMbrId(mbrId),
+          taskApi.getResidences(mbrId),
+          taskApi.getMemberConnections({ mbrId })
+        ]);
 
+        const preferences = prefRes.status === 'fulfilled' ? prefRes.value : null;
         let parsedPrefJson: any = {};
         if (preferences?.mbrPrefJson) {
           try {
@@ -300,30 +310,27 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           if (isMounted) {
             setIsHiddenByPref(true);
           }
-          return; // Do not query other endpoints or process onboarding steps
+          return;
         }
 
         if (isMounted) {
           setIsHiddenByPref(false);
         }
 
-        // 2. Query member profile, residences, stories, and connections in parallel
-        const [
-          profileRes,
-          residencesRes,
-          storiesRes,
-          connectionsRes
-        ] = await Promise.allSettled([
-          taskApi.getMemberById(mbrId),
-          taskApi.getResidences(mbrId),
-          taskApi.getStories(mbrId),
-          taskApi.getMemberConnections({ mbrId })
-        ]);
-
         const fullMbr = profileRes.status === 'fulfilled' && profileRes.value ? profileRes.value : mbr;
+        const memberStat = statRes.status === 'fulfilled' ? statRes.value : null;
         const residences = residencesRes.status === 'fulfilled' && Array.isArray(residencesRes.value) ? residencesRes.value : [];
-        const stories = storiesRes.status === 'fulfilled' && Array.isArray(storiesRes.value) ? storiesRes.value : [];
         const connections = connectionsRes.status === 'fulfilled' && Array.isArray(connectionsRes.value) ? connectionsRes.value : [];
+
+        // Only fetch full stories list if stat says 0 published stories (to check for draft-only stories)
+        let stories: any[] = [];
+        const publishedCountFromStat = Number(memberStat?.statStoriesPublishedCnt || 0);
+        if (publishedCountFromStat === 0) {
+          try {
+            const s = await taskApi.getStories(mbrId);
+            if (Array.isArray(s)) stories = s;
+          } catch {}
+        }
 
         const autoDone: number[] = [];
 
@@ -367,17 +374,22 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
         }
 
         // Step 3: Draft Your First Story
-        // Look to see if they have any stories in draft or published mode
-        const hasAnyStories = Boolean(stories && stories.length > 0);
+        const hasAnyStories = publishedCountFromStat > 0 || Boolean(stories && stories.length > 0);
         if (hasAnyStories) {
           autoDone.push(3);
         }
 
         // Step 4: Publish Your Story
-        const hasPublishedStories = Boolean(stories && stories.some((s: any) =>
-          s.mbrStoryPublishStatusCd?.toLowerCase() === 'published' ||
-          s.mbrStoryPublishStatusCd?.toLowerCase() === 'publish'
-        ));
+        const hasPublishedStories =
+          publishedCountFromStat > 0 ||
+          Boolean(
+            stories &&
+              stories.some(
+                (s: any) =>
+                  s.mbrStoryPublishStatusCd?.toLowerCase() === 'published' ||
+                  s.mbrStoryPublishStatusCd?.toLowerCase() === 'publish'
+              )
+          );
         if (hasPublishedStories) {
           autoDone.push(4);
         }

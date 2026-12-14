@@ -1,6 +1,6 @@
 import { Mbr, MbrContact } from '@/src/services/api';
 
-export type ConnectionSection = 'my-connections' | 'connections' | 'groups' | 'invitations' | 'requests';
+export type ConnectionSection = '' | 'my-connections' | 'connections' | 'groups' | 'invitations' | 'requests';
 
 export interface MbrConnectionFeatureProps {
   isSandbox: boolean;

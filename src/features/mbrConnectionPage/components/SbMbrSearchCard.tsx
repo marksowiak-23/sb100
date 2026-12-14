@@ -11,9 +11,6 @@ import { UserLocation } from '@/src/utils/userLocation';
 interface SbMbrSearchCardProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
-  connectionsOnly?: boolean;
-  setConnectionsOnly?: (val: boolean) => void;
-  connectedCount?: number;
   userLocation?: UserLocation | null;
   onRefreshLocation?: () => void;
 }
@@ -21,9 +18,6 @@ interface SbMbrSearchCardProps {
 export default function SbMbrSearchCard({
   searchQuery,
   setSearchQuery,
-  connectionsOnly = true,
-  setConnectionsOnly,
-  connectedCount,
   userLocation,
   onRefreshLocation
 }: SbMbrSearchCardProps) {
@@ -91,38 +85,8 @@ export default function SbMbrSearchCard({
         </div>
       )}
 
-      {/* Connection Filter Option & Location Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-        <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
-          <input
-            type="checkbox"
-            checked={connectionsOnly}
-            onChange={(e) => setConnectionsOnly?.(e.target.checked)}
-            className="w-4 h-4 rounded-md border-[#D8D4CE] dark:border-slate-700 text-blue-600 focus:ring-blue-500/20 focus:ring-2 cursor-pointer transition-all accent-blue-600"
-          />
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors shrink-0" />
-            <span className="text-xs font-serif font-medium text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-              My Connections Only
-            </span>
-            {typeof connectedCount === 'number' && connectedCount > 0 && (
-              <span className="px-1.5 py-0.2 text-[10px] font-mono font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 rounded-full">
-                {connectedCount}
-              </span>
-            )}
-          </div>
-        </label>
-
-        {connectionsOnly && (
-          <span className="text-[11px] font-sans font-semibold text-blue-600 dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 px-2.5 py-0.5 rounded-full flex items-center gap-1 self-start sm:self-auto">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse shrink-0" />
-            <span>Showing connected members only</span>
-          </span>
-        )}
-      </div>
-
-      {userLocation && !connectionsOnly && (
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-serif">
+      {userLocation && (
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-serif pt-1 border-t border-slate-100 dark:border-slate-800/80">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
           <span>Proximity active: Prioritizing members near <strong>{userLocation.label}</strong>.</span>
         </div>

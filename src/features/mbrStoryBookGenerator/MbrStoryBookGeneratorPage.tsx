@@ -35,6 +35,7 @@ import {
   Camera,
   X,
   ChevronRight,
+  Package,
 } from 'lucide-react';
 import {
   taskApi,
@@ -61,6 +62,7 @@ import {
   toRoman,
 } from './utils/generateStoryBookPdf';
 import { MbrStoryBookPublishOrderSection } from './components/MbrStoryBookPublishOrderSection';
+import { MbrStoryBookOrdersTrackingSection } from './components/MbrStoryBookOrdersTrackingSection';
 
 export interface MbrStoryBookGeneratorPageProps {
   isSandbox: boolean;
@@ -229,7 +231,7 @@ export default function MbrStoryBookGeneratorPage({
   isSandbox,
   onClickBack,
 }: MbrStoryBookGeneratorPageProps) {
-  const [mainMode, setMainMode] = useState<'studio' | 'publishOrder'>('studio');
+  const [mainMode, setMainMode] = useState<'studio' | 'publishOrder' | 'orderTracking'>('studio');
   const [activeTab, setActiveTab] = useState<ConfigTab>('curator');
   const [previewTab, setPreviewTab] = useState<PreviewTab>('cover');
   const [loading, setLoading] = useState<boolean>(true);
@@ -246,6 +248,53 @@ export default function MbrStoryBookGeneratorPage({
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [mainMode]);
+
+  // Verify Stripe StoryBook Checkout return URL if browser was redirected (e.g., 3DS / bank redirect)
+  useEffect(() => {
+    if (isSandbox) return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentState = params.get('book_order_payment');
+    const sessionId = params.get('session_id');
+    if (paymentState === 'success' && sessionId) {
+      setMainMode('orderTracking');
+      taskApi
+        .verifyStripeSession(sessionId)
+        .then((res: any) => {
+          if (res?.luluPrintJobId) {
+            setStatusBanner({
+              type: 'success',
+              message: `Payment confirmed! Your book was submitted to Lulu Direct under Job #${res.luluPrintJobId}.`,
+            });
+          } else if (res?.status === 'paid_fulfillment_error') {
+            setStatusBanner({
+              type: 'info',
+              message: 'Your payment succeeded, and our support team has been alerted to finalize print submission.',
+            });
+          } else {
+            setStatusBanner({
+              type: 'success',
+              message: 'Payment confirmed! Your StoryBook print order is now queued for production.',
+            });
+          }
+        })
+        .catch((err: any) => {
+          console.error('Error verifying returned StoryBook Stripe session:', err);
+          setStatusBanner({
+            type: 'error',
+            message: err?.message || 'Could not verify print order payment status. Please refresh Order Status and Tracking.',
+          });
+        })
+        .finally(() => {
+          // Clean query params so refresh doesn't re-verify unnecessarily
+          params.delete('book_order_payment');
+          params.delete('session_id');
+          params.delete('order_id');
+          const newQuery = params.toString();
+          const cleanUrl = `${window.location.pathname}${newQuery ? `?${newQuery}` : ''}${window.location.hash}`;
+          window.history.replaceState({}, '', cleanUrl);
+        });
+    }
+  }, [isSandbox]);
 
   const isLoadedRef = useRef<boolean>(false);
   const lastSavedPayloadRef = useRef<string>('');
@@ -1279,40 +1328,99 @@ export default function MbrStoryBookGeneratorPage({
       </div>
 
       {/* Major Mode Switcher Tabs */}
-      <div className="flex flex-wrap border-b border-[#EFECE7] gap-2 pt-2">
+      <div
+        role="tablist"
+        aria-label="StoryBook Generator Sections"
+        className="flex flex-wrap items-end gap-2 border-b-2 border-amber-800/25 pt-2"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={mainMode === 'studio'}
           onClick={() => {
             setMainMode('studio');
             window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
           }}
-          className={`flex items-center gap-2 px-5 py-3 border-b-2 font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+          className={`flex items-center gap-2.5 px-5 py-3 rounded-t-2xl font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer -mb-[2px] ${
             mainMode === 'studio'
-              ? 'border-amber-700 text-amber-900 bg-amber-50/60 rounded-t-2xl shadow-2xs'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'bg-amber-800 text-white border-2 border-amber-800 border-b-amber-800 shadow-sm'
+              : 'bg-[#F3ECE2] hover:bg-[#EAE0D2] text-slate-800 border border-[#D4C7B5] border-b-2 border-b-amber-800/25 hover:border-amber-700/40'
           }`}
         >
-          <BookOpen className="w-4 h-4 text-amber-800" />
-          <span>1. Generate Book for PDF (Studio & Export)</span>
+          <span
+            className={`w-5 h-5 rounded-full text-[11px] font-sans font-black flex items-center justify-center ${
+              mainMode === 'studio'
+                ? 'bg-white text-amber-900'
+                : 'bg-amber-800/15 text-amber-900'
+            }`}
+          >
+            1
+          </span>
+          <BookOpen className={`w-4 h-4 ${mainMode === 'studio' ? 'text-amber-100' : 'text-amber-800'}`} />
+          <span>Configure Book</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={mainMode === 'publishOrder'}
           onClick={() => {
             setMainMode('publishOrder');
             window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
           }}
-          className={`flex items-center gap-2 px-5 py-3 border-b-2 font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+          className={`flex items-center gap-2.5 px-5 py-3 rounded-t-2xl font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer -mb-[2px] ${
             mainMode === 'publishOrder'
-              ? 'border-amber-700 text-amber-900 bg-amber-50/60 rounded-t-2xl shadow-2xs'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'bg-amber-800 text-white border-2 border-amber-800 border-b-amber-800 shadow-sm'
+              : 'bg-[#F3ECE2] hover:bg-[#EAE0D2] text-slate-800 border border-[#D4C7B5] border-b-2 border-b-amber-800/25 hover:border-amber-700/40'
           }`}
         >
-          <Printer className="w-4 h-4 text-amber-800" />
-          <span>2. Generate for Publish, Print & Ship</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800 font-sans uppercase tracking-wider font-semibold">
+          <span
+            className={`w-5 h-5 rounded-full text-[11px] font-sans font-black flex items-center justify-center ${
+              mainMode === 'publishOrder'
+                ? 'bg-white text-amber-900'
+                : 'bg-amber-800/15 text-amber-900'
+            }`}
+          >
+            2
+          </span>
+          <Printer className={`w-4 h-4 ${mainMode === 'publishOrder' ? 'text-amber-100' : 'text-amber-800'}`} />
+          <span>Order and Ship Book</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-sans uppercase tracking-wider font-bold ${
+              mainMode === 'publishOrder'
+                ? 'bg-amber-950/60 text-amber-100 border border-amber-500/40'
+                : 'bg-amber-800/15 text-amber-950'
+            }`}
+          >
             Lulu Direct
           </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainMode === 'orderTracking'}
+          onClick={() => {
+            setMainMode('orderTracking');
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+          }}
+          className={`flex items-center gap-2.5 px-5 py-3 rounded-t-2xl font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer -mb-[2px] ${
+            mainMode === 'orderTracking'
+              ? 'bg-amber-800 text-white border-2 border-amber-800 border-b-amber-800 shadow-sm'
+              : 'bg-[#F3ECE2] hover:bg-[#EAE0D2] text-slate-800 border border-[#D4C7B5] border-b-2 border-b-amber-800/25 hover:border-amber-700/40'
+          }`}
+        >
+          <span
+            className={`w-5 h-5 rounded-full text-[11px] font-sans font-black flex items-center justify-center ${
+              mainMode === 'orderTracking'
+                ? 'bg-white text-amber-900'
+                : 'bg-amber-800/15 text-amber-900'
+            }`}
+          >
+            3
+          </span>
+          <Package className={`w-4 h-4 ${mainMode === 'orderTracking' ? 'text-amber-100' : 'text-amber-800'}`} />
+          <span>Order Status and Tracking</span>
         </button>
       </div>
 
@@ -2775,7 +2883,7 @@ export default function MbrStoryBookGeneratorPage({
           </div>
         </div>
       </div>
-      ) : (
+      ) : mainMode === 'publishOrder' ? (
         <MbrStoryBookPublishOrderSection
           bookConfig={bookConfig}
           includedChapters={includedChapters}
@@ -2783,7 +2891,16 @@ export default function MbrStoryBookGeneratorPage({
           isSandbox={isSandbox}
           mbrId={memberProfile?.mbrId}
           onSwitchToStudioTab={() => setMainMode('studio')}
+          onSwitchToOrdersTab={() => setMainMode('orderTracking')}
           onSaveBook={() => handleSaveBookConfig(true)}
+        />
+      ) : (
+        <MbrStoryBookOrdersTrackingSection
+          bookConfig={bookConfig}
+          pageCount={bookMetrics.estimatedPages}
+          isSandbox={isSandbox}
+          mbrId={memberProfile?.mbrId}
+          onSwitchToOrderTab={() => setMainMode('publishOrder')}
         />
       )}
 

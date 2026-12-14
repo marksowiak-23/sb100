@@ -57,17 +57,51 @@ export default function ConnectionMobileMenuBar({
     };
   }, [isOpen]);
 
+  // Allow other panels (e.g. ConnectionsWelcomePanel) to open the mobile Connections menu and scroll to top
+  useEffect(() => {
+    let scrollTimer1: ReturnType<typeof setTimeout> | null = null;
+    let scrollTimer2: ReturnType<typeof setTimeout> | null = null;
+
+    const forceScrollTop = () => {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const appEl = document.getElementById('app-container');
+      if (appEl) appEl.scrollTop = 0;
+    };
+
+    const handleOpenMenu = () => {
+      setIsOpen(true);
+      if (scrollTimer1) clearTimeout(scrollTimer1);
+      if (scrollTimer2) clearTimeout(scrollTimer2);
+      scrollTimer1 = setTimeout(forceScrollTop, 50);
+      scrollTimer2 = setTimeout(forceScrollTop, 280);
+    };
+
+    window.addEventListener('open-connections-mobile-menu', handleOpenMenu);
+    return () => {
+      window.removeEventListener('open-connections-mobile-menu', handleOpenMenu);
+      if (scrollTimer1) clearTimeout(scrollTimer1);
+      if (scrollTimer2) clearTimeout(scrollTimer2);
+    };
+  }, []);
+
   const menuItems: ConnectionMenuItem[] = [
     {
       id: 'my-connections',
-      label: 'My Connections',
+      label: 'Make Connections',
       icon: Users,
       count: connectionsCount,
       colorClass: 'text-blue-600 dark:text-blue-400'
     },
     {
       id: 'groups',
-      label: 'My Groups',
+      label: 'My Connections',
       icon: Users,
       count: connectionsCount,
       colorClass: 'text-blue-600 dark:text-blue-400'
@@ -90,8 +124,10 @@ export default function ConnectionMobileMenuBar({
     }
   ];
 
-  const currentItem = menuItems.find((m) => m.id === activeSection || (activeSection === 'connections' && m.id === 'groups')) || menuItems[0];
-  const CurrentIcon = currentItem.icon;
+  const currentItem = activeSection
+    ? menuItems.find((m) => m.id === activeSection || (activeSection === 'connections' && m.id === 'groups')) || null
+    : null;
+  const CurrentIcon = currentItem?.icon || Users;
 
   const handleSelect = (sectionId: ConnectionSection) => {
     onSelectSection(sectionId);
@@ -127,16 +163,20 @@ export default function ConnectionMobileMenuBar({
             )}
           </button>
 
-          {/* Active Section Indicator Badge */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 rounded-xl min-w-0">
-            <CurrentIcon className={`w-3.5 h-3.5 shrink-0 ${currentItem.colorClass}`} />
-            <span className="text-xs font-sans font-medium text-slate-700 dark:text-slate-300 truncate max-w-[140px] sm:max-w-none">
-              {currentItem.label}
-            </span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-sans font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 ml-0.5">
-              {currentItem.count}
-            </span>
-          </div>
+          {/* Active Section Indicator (shown only once a section is selected) */}
+          {currentItem && (
+            <div className="flex items-center gap-1.5 px-1.5 py-1 min-w-0">
+              <CurrentIcon className={`w-3.5 h-3.5 shrink-0 ${currentItem.colorClass}`} />
+              <span className="text-xs font-sans font-medium text-slate-700 dark:text-slate-300 truncate max-w-[140px] sm:max-w-none">
+                {currentItem.label}
+              </span>
+              {currentItem.id !== 'my-connections' && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-sans font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 ml-0.5">
+                  {currentItem.count}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Dropdown Menu Items */}
@@ -176,20 +216,9 @@ export default function ConnectionMobileMenuBar({
                         <span className="truncate">{myConnItem.label}</span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-sans font-semibold ${
-                            isMyConnActive
-                              ? 'bg-white/20 dark:bg-slate-900/20 text-white dark:text-slate-900'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                          }`}
-                        >
-                          {myConnItem.count}
-                        </span>
-                        {isMyConnActive && (
-                          <Check className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600 shrink-0" />
-                        )}
-                      </div>
+                      {isMyConnActive && (
+                        <Check className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600 shrink-0" />
+                      )}
                     </button>
                   </div>
                 );

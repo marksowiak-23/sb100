@@ -179,7 +179,7 @@ export default function NotificationsDropdown({
   onUnreadCountChange,
   variant = 'popover',
 }: NotificationsDropdownProps) {
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread'>('unread');
   const [items, setItems] = useState<MbrNotificationFeedItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -195,6 +195,9 @@ export default function NotificationsDropdown({
     (list: MbrNotificationFeedItem[], currentFilter: 'all' | 'unread') => {
       if (!onUnreadCountChange) return;
       if (currentFilter === 'all') {
+        const unread = list.filter((n) => !n.mbrNotifReadInd && !n.mbrNotifDismissedInd).length;
+        onUnreadCountChange(unread);
+      } else if (currentFilter === 'unread' && list.length < PAGE_SIZE) {
         const unread = list.filter((n) => !n.mbrNotifReadInd && !n.mbrNotifDismissedInd).length;
         onUnreadCountChange(unread);
       }
@@ -239,6 +242,7 @@ export default function NotificationsDropdown({
     if (!isOpen) {
       setShowHeaderMenu(false);
       setOpenRowMenuId(null);
+      setFilter('unread');
       return;
     }
     void fetchNotifications(filter, false);

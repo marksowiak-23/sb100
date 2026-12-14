@@ -419,24 +419,65 @@ export default function AuthorMobileMenuBar({
     };
   }, [isOpen]);
 
-  const activeSecStr = (activeSection || 'Profile').toLowerCase();
+  // Allow other panels (e.g. AuthorSelectTopicPanel) to open the mobile Story Index menu, then scroll to top
+  useEffect(() => {
+    let scrollTimer1: ReturnType<typeof setTimeout> | null = null;
+    let scrollTimer2: ReturnType<typeof setTimeout> | null = null;
+
+    const forceScrollTop = () => {
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const appEl = document.getElementById('app-container');
+      if (appEl) appEl.scrollTop = 0;
+    };
+
+    const handleOpenIndex = () => {
+      setIsOpen(true);
+      if (scrollTimer1) clearTimeout(scrollTimer1);
+      if (scrollTimer2) clearTimeout(scrollTimer2);
+      // Scroll immediately after render and again after the 200ms dropdown expand animation completes
+      scrollTimer1 = setTimeout(forceScrollTop, 50);
+      scrollTimer2 = setTimeout(forceScrollTop, 280);
+    };
+
+    window.addEventListener('open-author-mobile-index', handleOpenIndex);
+    return () => {
+      window.removeEventListener('open-author-mobile-index', handleOpenIndex);
+      if (scrollTimer1) clearTimeout(scrollTimer1);
+      if (scrollTimer2) clearTimeout(scrollTimer2);
+    };
+  }, []);
+
+  const activeSecStr = (activeSection || '').trim().toLowerCase();
 
   // Find active topic details
-  const matchedActiveTopic = dbTopics.find(t => 
-    (t.topicName && t.topicName.toLowerCase() === activeSecStr) ||
-    (t.topicFullName && t.topicFullName.toLowerCase() === activeSecStr) ||
-    (t.topicId && t.topicId.toLowerCase() === activeSecStr) ||
-    (activeSecStr === 'family' && t.topicName?.toLowerCase() === 'family') ||
-    (activeSecStr === 'profile' && t.topicName?.toLowerCase() === 'profile') ||
-    (activeSecStr === 'residencies' && t.topicName?.toLowerCase() === 'residencies') ||
-    ((activeSecStr === 'hobbies' || activeSecStr === 'activities') && t.topicName?.toLowerCase() === 'activities')
-  );
+  const matchedActiveTopic = activeSecStr
+    ? dbTopics.find(t => 
+        (t.topicName && t.topicName.toLowerCase() === activeSecStr) ||
+        (t.topicFullName && t.topicFullName.toLowerCase() === activeSecStr) ||
+        (t.topicId && t.topicId.toLowerCase() === activeSecStr) ||
+        (activeSecStr === 'family' && t.topicName?.toLowerCase() === 'family') ||
+        (activeSecStr === 'profile' && t.topicName?.toLowerCase() === 'profile') ||
+        (activeSecStr === 'residencies' && t.topicName?.toLowerCase() === 'residencies') ||
+        ((activeSecStr === 'hobbies' || activeSecStr === 'activities') && t.topicName?.toLowerCase() === 'activities')
+      )
+    : undefined;
 
-  const activeLabel = matchedActiveTopic?.topicFullName || matchedActiveTopic?.topicName || activeSection || 'Profile';
-  const { icon: ActiveIcon, colorClass: activeColorClass } = getTopicIconDetails(
-    matchedActiveTopic?.topicName || activeSection,
-    matchedActiveTopic?.topicFullName
-  );
+  const activeLabel = activeSecStr
+    ? (matchedActiveTopic?.topicFullName || matchedActiveTopic?.topicName || activeSection)
+    : '';
+  const { icon: ActiveIcon, colorClass: activeColorClass } = activeSecStr
+    ? getTopicIconDetails(
+        matchedActiveTopic?.topicName || activeSection,
+        matchedActiveTopic?.topicFullName
+      )
+    : { icon: BookOpen, colorClass: 'text-blue-600 dark:text-blue-400' };
 
   // Sort categories by cdSortOrder
   const sortedCategories = [...categories].sort((a, b) => {
@@ -510,13 +551,15 @@ export default function AuthorMobileMenuBar({
             )}
           </button>
 
-          {/* Active Section Indicator */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 rounded-xl min-w-0">
-            <ActiveIcon className={`w-3.5 h-3.5 ${activeColorClass} shrink-0`} />
-            <span className="text-xs font-serif font-medium text-slate-700 dark:text-slate-300 truncate max-w-[160px] sm:max-w-none">
-              {activeLabel}
-            </span>
-          </div>
+          {/* Active Section Indicator (shown only once a topic is selected) */}
+          {activeLabel && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 rounded-xl min-w-0">
+              <ActiveIcon className={`w-3.5 h-3.5 ${activeColorClass} shrink-0`} />
+              <span className="text-xs font-serif font-medium text-slate-700 dark:text-slate-300 truncate max-w-[160px] sm:max-w-none">
+                {activeLabel}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Dropdown Menu Items */}

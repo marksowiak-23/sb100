@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Home, Compass, Briefcase, GraduationCap, Calendar, Heart, Loader2, ChevronDown, ChevronUp, BookOpen, Images, ChevronLeft, ChevronRight, X, Edit3, Save, Users, UserCheck, UserPlus, Clock, User, ShieldAlert } from 'lucide-react';
+import { Home, Compass, Briefcase, GraduationCap, Calendar, Heart, Loader2, ChevronDown, ChevronUp, BookOpen, Images, ChevronLeft, ChevronRight, X, Edit3, Save, Users, UserCheck, UserPlus, Clock, User } from 'lucide-react';
 import { taskApi, mbrStatApi, mbrSettingsApi, resolveMediaUrl, MbrMedia, MbrStat, MbrSettings, isAudioMedia } from '@/src/services/api';
 import { MEMBER_STORIES } from '@/src/features/publicPage/constants/memberData';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import MbrPhotoGalleryPanel from '@/src/components/mbrPhotoGalleryPanel';
-import MbrConnectPanel from '@/src/components/mbrConnectPanel';
-import MbrProfilePrivacyModal from '@/src/components/mbrProfilePrivacyModal';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
-import ExhaustedCreditsModal from '@/src/components/ExhaustedCreditsModal';
+
+const MbrPhotoGalleryPanel = lazy(() => import('@/src/components/mbrPhotoGalleryPanel'));
+const MbrConnectPanel = lazy(() => import('@/src/components/mbrConnectPanel'));
+const ExhaustedCreditsModal = lazy(() => import('@/src/components/ExhaustedCreditsModal'));
 
 export interface MbrProfilePanelProps {
   key?: React.Key;
@@ -30,6 +30,10 @@ export interface MbrProfilePanelProps {
   defaultCollapseDetails?: boolean;
   clampIntroduction?: boolean;
   maxIntroLines?: number;
+  /** Short-circuits per-card viewer/connection/privacy lookups on the public feed */
+  publicFeedMode?: boolean;
+  /** Optional pre-fetched credit exhaustion flag from parent list (avoids N per-card /mbr-accts calls) */
+  hasExhaustedCredits?: boolean;
 }
 
 export type SbMbrProfilePanelProps = MbrProfilePanelProps;
@@ -46,7 +50,7 @@ function getCachedGroupsGlobal(): Promise<any[]> {
   return cachedGlobalGroupsPromise;
 }
 
-export default function MbrProfilePanel({
+function MbrProfilePanelBase({
   isSandbox = false,
   profile: propProfile,
   memberId,
@@ -64,7 +68,9 @@ export default function MbrProfilePanel({
   defaultCollapseIntro = false,
   defaultCollapseDetails = false,
   clampIntroduction = false,
-  maxIntroLines = 8
+  maxIntroLines = 8,
+  publicFeedMode = false,
+  hasExhaustedCredits: propHasExhaustedCredits,
 }: MbrProfilePanelProps) {
 
   const [loading, setLoading] = useState(true);
@@ -78,16 +84,19 @@ export default function MbrProfilePanel({
   const [mbrStat, setMbrStat] = useState<MbrStat | null>(null);
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
-  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [requestSent, setRequestSent] = useState<boolean>(propIsRequestSent ?? false);
   const [currentGalleryIndex, setCurrentGalleryIndex] = useState(0);
 
   // Resolved viewer member ID
   const [resolvedViewerId, setResolvedViewerId] = useState<string | null>(propViewerMbrId || null);
-  const { isExhausted: hasExhaustedCredits } = useMemberCredits(resolvedViewerId || undefined);
+  const { isExhausted: hookExhaustedCredits } = useMemberCredits(
+    propHasExhaustedCredits !== undefined ? undefined : (resolvedViewerId || undefined)
+  );
+  const hasExhaustedCredits = propHasExhaustedCredits !== undefined ? propHasExhaustedCredits : hookExhaustedCredits;
   const [showExhaustedCreditsModal, setShowExhaustedCreditsModal] = useState(false);
 
   useEffect(() => {
+    if (publicFeedMode) return;
     if (propViewerMbrId) {
       setResolvedViewerId(propViewerMbrId);
       return;
@@ -134,6 +143,7 @@ export default function MbrProfilePanel({
 
   // Direct connection lookup fallback between viewer and profile member
   useEffect(() => {
+    if (publicFeedMode) return;
     const fetchDirectConnection = async () => {
       if (!showConnectButton && propConnectionGrpName === undefined && propProfile?.isPubliclyAccessible) return;
       const targetMbrId = profile?.mbrId || memberId;
@@ -184,6 +194,7 @@ export default function MbrProfilePanel({
 
   // Sync isRequestSent prop or detect direct pending connection request to target member
   useEffect(() => {
+    if (publicFeedMode) return;
     if (propIsRequestSent !== undefined) {
       setRequestSent(propIsRequestSent);
       return;
@@ -263,8 +274,18 @@ export default function MbrProfilePanel({
 
   // Evaluate mbrProfileGroupPrivs for viewer
   useEffect(() => {
+    if (publicFeedMode) {
+      setProfileGroupPrivsAllowed(true);
+      return;
+    }
     const targetMbrId = profile?.mbrId || memberId;
-    if (!targetMbrId || isSelf || (propProfile?.isPubliclyAccessible === true && (!resolvedViewerId || !showConnectButton))) {
+    if (
+      !targetMbrId ||
+      isSelf ||
+      propProfile?.isPubliclyAccessible === true ||
+      profile?.mbrSettings?.mbrSettingsAllowPublicFlag === true ||
+      settings?.mbrSettingsAllowPublicFlag === true
+    ) {
       setProfileGroupPrivsAllowed(true);
       return;
     }
@@ -943,20 +964,6 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
             </h2>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Privacy Shield Icon Button (Only visible for profile author) */}
-              {isSelf && (
-                <button
-                  type="button"
-                  onClick={() => setIsPrivacyModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-xl text-xs font-semibold cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-xs shrink-0"
-                  title="Profile Privacy Settings"
-                  aria-label="Profile Privacy Settings"
-                >
-                  <ShieldAlert className="w-3.5 h-3.5 text-indigo-600" />
-                  <span className="hidden sm:inline font-sans text-xs">Privacy</span>
-                </button>
-              )}
-
               {/* Photo Gallery Icon Button */}
               {showPhotoGallery && (
                 <button
@@ -1153,45 +1160,36 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
       )}
 
       {/* Photo Gallery Reusable Modal Dialog */}
-      {profile?.mbrId && (
-        <MbrPhotoGalleryPanel
-          isOpen={isGalleryModalOpen}
-          onClose={() => setIsGalleryModalOpen(false)}
-          mbrId={profile.mbrId}
-          categoryCd="Profile"
-          categoryTitle="Profile"
-          isSandbox={isSandbox}
-          maxPhotos={20}
-          readOnly={readOnly}
-        />
-      )}
+      <Suspense fallback={null}>
+        {profile?.mbrId && isGalleryModalOpen && (
+          <MbrPhotoGalleryPanel
+            isOpen={isGalleryModalOpen}
+            onClose={() => setIsGalleryModalOpen(false)}
+            mbrId={profile.mbrId}
+            categoryCd="Profile"
+            categoryTitle="Profile"
+            isSandbox={isSandbox}
+            maxPhotos={20}
+            readOnly={readOnly}
+          />
+        )}
 
-      {/* Connect Modal Dialog */}
-      {profile?.mbrId && (
-        <MbrConnectPanel
-          isOpen={isConnectModalOpen}
-          onClose={() => setIsConnectModalOpen(false)}
-          targetMember={profile}
-          viewerMbrId={resolvedViewerId}
-          onSuccess={() => {
-            setRequestSent(true);
-            if (onConnectSuccess) {
-              onConnectSuccess();
-            }
-          }}
-        />
-      )}
-
-      {/* Profile Group Privacy Settings Modal Dialog */}
-      {profile?.mbrId && (
-        <MbrProfilePrivacyModal
-          isOpen={isPrivacyModalOpen}
-          onClose={() => setIsPrivacyModalOpen(false)}
-          mbrId={profile.mbrId}
-          memberName={fullName}
-          isSandbox={isSandbox}
-        />
-      )}
+        {/* Connect Modal Dialog */}
+        {profile?.mbrId && isConnectModalOpen && (
+          <MbrConnectPanel
+            isOpen={isConnectModalOpen}
+            onClose={() => setIsConnectModalOpen(false)}
+            targetMember={profile}
+            viewerMbrId={resolvedViewerId}
+            onSuccess={() => {
+              setRequestSent(true);
+              if (onConnectSuccess) {
+                onConnectSuccess();
+              }
+            }}
+          />
+        )}
+      </Suspense>
 
       {/* --- LOWER ACTION BAR (Connection Status/Actions) --- */}
       <div className="pt-3 border-t border-[#EFECE7] flex items-center justify-between gap-3">
@@ -1284,11 +1282,15 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
         </div>
       </div>
 
-      <ExhaustedCreditsModal
-        isOpen={showExhaustedCreditsModal}
-        onClose={() => setShowExhaustedCreditsModal(false)}
-        actionAttempted="Reading member stories"
-      />
+      {showExhaustedCreditsModal && (
+        <Suspense fallback={null}>
+          <ExhaustedCreditsModal
+            isOpen={showExhaustedCreditsModal}
+            onClose={() => setShowExhaustedCreditsModal(false)}
+            actionAttempted="Reading member stories"
+          />
+        </Suspense>
+      )}
 
       <AdminComponentTag name="mbrProfilePanel" />
     </div>
@@ -1296,5 +1298,8 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
 }
 
 
+const MbrProfilePanel = React.memo(MbrProfilePanelBase);
+
+export default MbrProfilePanel;
 export { MbrProfilePanel, MbrProfilePanel as mbrProfilePanel, MbrProfilePanel as SbMbrProfilePanel };
 

@@ -66,7 +66,7 @@ export const STORYBOOK_ADS: StorybookAdConfig[] = [
     title: 'Live It. Write It. Share It.',
     tagline: 'Your life is an epic tapestry. Preserve every chapter before memories fade.',
     description: 'BackStory is the creative space designed for real life moments, personal adventures, family heritage, and quiet milestones. Connect with a welcoming community that values authentic human stories over noisy social feeds.',
-    imageUrl: '/storybook_splash_collage.jpg',
+    imageUrl: '/storybook_splash_collage.webp',
     imageAlt: 'BackStory - Live it. Write it. Share it. Life adventures and storytelling collage',
     highlights: [
       {
@@ -104,7 +104,7 @@ export const STORYBOOK_ADS: StorybookAdConfig[] = [
     title: 'Turn Your Stories Into a Bound Hardcover Book',
     tagline: 'Hold your family history in your hands with a lavish, archival-quality printed keepsake.',
     description: 'Nothing compares to holding a beautifully bound book of your own life stories. Transform your written chapters, reflections, and photographs into a stunning coffee-table book crafted to withstand the test of time.',
-    imageUrl: '/storybook_book_output.jpg',
+    imageUrl: '/storybook_book_output.webp',
     imageAlt: 'Whispers of a Legacy - Hardcover Memoir Book with printed family photos and elegant binding',
     highlights: [
       {
@@ -142,7 +142,7 @@ export const STORYBOOK_ADS: StorybookAdConfig[] = [
     title: 'Share Stories Across Generations',
     tagline: 'Give your children and grandchildren the greatest gift: the living legacy of where they came from.',
     description: 'Old photo albums often leave behind questions: who was in that picture? Where was it taken? BackStory bridges the gap by pairing photographs with your firsthand stories, personal voice, and ancestral wisdom.',
-    imageUrl: '/storybook_family_sharing.jpg',
+    imageUrl: '/storybook_family_sharing.webp',
     imageAlt: 'Three generations gathered together on a living room sofa reading and sharing family stories',
     highlights: [
       {
@@ -180,7 +180,7 @@ export const STORYBOOK_ADS: StorybookAdConfig[] = [
     title: 'No Writing Experience Needed — Just Share Quick Thoughts',
     tagline: 'Speak freely or type short bullet points. StoryMate weaves them into heartfelt, polished chapters.',
     description: 'You do not need to be a professional author to create a breathtaking memoir. StoryMate acts as your supportive companion—asking gentle questions, offering creative sparks, and polishing your drafts while honoring your authentic voice.',
-    imageUrl: '/storybook_ai_companion.jpg',
+    imageUrl: '/storybook_ai_companion.webp',
     imageAlt: 'Author with coffee writing stories with StoryMate AI co-pilot on laptop',
     highlights: [
       {
@@ -218,7 +218,7 @@ export const STORYBOOK_ADS: StorybookAdConfig[] = [
     title: '“What’s Your Story?” — Turn Acquaintances Into Real Friends',
     tagline: 'Go beyond small talk. Discover the unforgettable moments that shaped the people around you.',
     description: 'Whenever people meet, the most meaningful question is always, "What’s your story?" BackStory is where friends explore each other’s journeys—uncovering shared hometown roots, hilarious adventures, passions, and life lessons that spark lasting connections.',
-    imageUrl: '/storybook_friends_connection.jpg',
+    imageUrl: '/storybook_friends_connection.webp',
     imageAlt: 'Diverse close friends laughing and connecting warmly over coffee sharing stories',
     highlights: [
       {
@@ -290,6 +290,7 @@ export default function SbStorybookAdPanel({
           alt={ad.imageAlt}
           className="w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-700 ease-out brightness-[0.92]"
           loading="lazy"
+          decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
 

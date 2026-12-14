@@ -45,7 +45,7 @@ export default function ConnectionsHeader({
               </div>
               <div>
                 <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                  My Connections
+                  Make Connections
                 </h1>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Explore your personal network and search members across the BackStory community.

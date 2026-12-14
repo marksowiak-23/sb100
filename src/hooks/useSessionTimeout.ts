@@ -22,11 +22,41 @@ interface UseSessionTimeoutReturn {
 const WARNING_DURATION_SECONDS = 60;
 
 /**
+ * Decode a JWT payload's `exp` claim (in seconds) without external dependencies.
+ * Returns true if the token is present and already expired.
+ */
+function isStoredJwtExpired(): boolean {
+  try {
+    if (typeof window === 'undefined') return false;
+    const userRaw = sessionStorage.getItem('user');
+    if (!userRaw) return false;
+    // Sandbox sessions don't use a live JWT
+    if (sessionStorage.getItem('sandbox_mbr') && !sessionStorage.getItem('sb_token')) {
+      return false;
+    }
+    const token = sessionStorage.getItem('sb_token');
+    if (!token) return true;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded));
+    if (typeof payload?.exp === 'number') {
+      return Math.floor(Date.now() / 1000) >= payload.exp;
+    }
+  } catch {
+    // Ignore malformed/non-JWT tokens
+  }
+  return false;
+}
+
+/**
  * useSessionTimeout Hook
  *
  * Monitors user inactivity while authenticated, retrieves the dynamic
- * `SESSION_TIMEOUT_MINUTES` property from the backend sysConfig, and manages
- * the 60-second warning popup dialog countdown before executing session termination.
+ * `SESSION_TIMEOUT_MINUTES` property from the backend sysConfig, checks
+ * stored JWT expiration, and handles tab sleep / focus wakeups reliably
+ * before allowing user interaction to reset the inactivity timer.
  */
 export function useSessionTimeout({
   isLoggedIn,
@@ -39,7 +69,13 @@ export function useSessionTimeout({
 
   const lastActivityRef = useRef<number>(Date.now());
   const isWarningOpenRef = useRef<boolean>(false);
+  const timeoutMinutesRef = useRef<number>(timeoutMinutes);
+  const hasTimedOutRef = useRef<boolean>(false);
+  const onTimeoutRef = useRef<() => void>(onTimeout);
+
   isWarningOpenRef.current = isWarningOpen;
+  timeoutMinutesRef.current = timeoutMinutes;
+  onTimeoutRef.current = onTimeout;
 
   // 1. Fetch configured SESSION_TIMEOUT_MINUTES from sysConfig
   useEffect(() => {
@@ -59,6 +95,7 @@ export function useSessionTimeout({
     };
 
     if (isLoggedIn) {
+      hasTimedOutRef.current = false;
       fetchTimeoutConfig();
     }
     return () => {
@@ -66,21 +103,51 @@ export function useSessionTimeout({
     };
   }, [isLoggedIn]);
 
-  // 2. Activity registration (reset activity timestamp on user interaction)
+  // Shared expiration evaluator (returns true if already expired)
+  const evaluateSessionState = useCallback((): boolean => {
+    if (!isLoggedIn || hasTimedOutRef.current) return hasTimedOutRef.current;
+
+    const now = Date.now();
+    const elapsedSeconds = Math.floor((now - lastActivityRef.current) / 1000);
+    const totalTimeoutSeconds = timeoutMinutesRef.current * 60;
+    const warningThresholdSeconds = Math.max(0, totalTimeoutSeconds - WARNING_DURATION_SECONDS);
+
+    if (elapsedSeconds >= totalTimeoutSeconds || isStoredJwtExpired()) {
+      hasTimedOutRef.current = true;
+      setIsWarningOpen(false);
+      onTimeoutRef.current();
+      return true;
+    }
+
+    if (elapsedSeconds >= warningThresholdSeconds) {
+      const remaining = Math.max(0, totalTimeoutSeconds - elapsedSeconds);
+      setRemainingSeconds(remaining);
+      setIsWarningOpen(true);
+    } else if (isWarningOpenRef.current) {
+      setIsWarningOpen(false);
+    }
+    return false;
+  }, [isLoggedIn]);
+
+  // 2. Activity registration (ALWAYS check expiration BEFORE resetting lastActivityRef)
   const registerActivity = useCallback(() => {
+    if (evaluateSessionState()) {
+      return;
+    }
     // Only reset automatically if the warning modal is not currently showing.
     // When the warning modal is active, the user must explicitly click "Stay Signed In".
     if (!isWarningOpenRef.current) {
       lastActivityRef.current = Date.now();
     }
-  }, []);
+  }, [evaluateSessionState]);
 
-  // 3. User interaction event listeners
+  // 3. User interaction + tab wakeup (visibilitychange / focus) listeners
   useEffect(() => {
     if (!isLoggedIn) return;
 
     // Reset last activity to current time upon login/mount
     lastActivityRef.current = Date.now();
+    hasTimedOutRef.current = false;
 
     const events: Array<keyof WindowEventMap> = [
       'mousemove',
@@ -100,53 +167,51 @@ export function useSessionTimeout({
       }
     };
 
+    const handleWakeCheck = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        evaluateSessionState();
+      }
+    };
+
     events.forEach((event) => {
       window.addEventListener(event, handleUserInteraction, { passive: true });
     });
+    window.addEventListener('focus', handleWakeCheck);
+    document.addEventListener('visibilitychange', handleWakeCheck);
 
     return () => {
       events.forEach((event) => {
         window.removeEventListener(event, handleUserInteraction);
       });
+      window.removeEventListener('focus', handleWakeCheck);
+      document.removeEventListener('visibilitychange', handleWakeCheck);
     };
-  }, [isLoggedIn, registerActivity]);
+  }, [isLoggedIn, registerActivity, evaluateSessionState]);
 
   // 4. Timer interval tick (checks inactivity every second)
   useEffect(() => {
     if (!isLoggedIn) {
       setIsWarningOpen(false);
       setRemainingSeconds(WARNING_DURATION_SECONDS);
+      hasTimedOutRef.current = false;
       return;
     }
 
     const interval = setInterval(() => {
-      const now = Date.now();
-      const elapsedSeconds = Math.floor((now - lastActivityRef.current) / 1000);
-      const totalTimeoutSeconds = timeoutMinutes * 60;
-      const warningThresholdSeconds = Math.max(0, totalTimeoutSeconds - WARNING_DURATION_SECONDS);
-
-      if (elapsedSeconds >= totalTimeoutSeconds) {
-        // Expiration reached
-        setIsWarningOpen(false);
-        onTimeout();
-      } else if (elapsedSeconds >= warningThresholdSeconds) {
-        // Warning threshold reached (inside the last 60 seconds)
-        const remaining = Math.max(0, totalTimeoutSeconds - elapsedSeconds);
-        setRemainingSeconds(remaining);
-        setIsWarningOpen(true);
-      } else {
-        // User is active before warning threshold
-        if (isWarningOpenRef.current) {
-          setIsWarningOpen(false);
-        }
-      }
+      evaluateSessionState();
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isLoggedIn, timeoutMinutes, onTimeout]);
+  }, [isLoggedIn, timeoutMinutes, evaluateSessionState]);
 
   // 5. Explicit session renewal action
   const renewSession = useCallback(() => {
+    if (isStoredJwtExpired()) {
+      hasTimedOutRef.current = true;
+      setIsWarningOpen(false);
+      onTimeoutRef.current();
+      return;
+    }
     lastActivityRef.current = Date.now();
     setIsWarningOpen(false);
     setRemainingSeconds(WARNING_DURATION_SECONDS);

@@ -3,25 +3,59 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, Users } from 'lucide-react';
 import { UnifiedGroupOption, MemberConnectionItem } from '../types';
 import MemberConnectionCard from './MemberConnectionCard';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+
+const INITIAL_BATCH_SIZE = 24;
+const BATCH_INCREMENT = 24;
 
 interface GroupConnectionsListProps {
   loading: boolean;
   memberList: MemberConnectionItem[];
   groups: UnifiedGroupOption[];
   onGroupSelect: (targetMbrId: string, grpId: string) => void;
+  onClickReadStory?: (memberId: string) => void;
 }
 
 export default function GroupConnectionsList({
   loading,
   memberList,
   groups,
-  onGroupSelect
+  onGroupSelect,
+  onClickReadStory
 }: GroupConnectionsListProps) {
+  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset batch window when the filtered list shrinks below the initial batch
+  useEffect(() => {
+    setVisibleCount(INITIAL_BATCH_SIZE);
+  }, [memberList.length]);
+
+  const hasMore = visibleCount < memberList.length;
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + BATCH_INCREMENT, memberList.length));
+        }
+      },
+      { rootMargin: '300px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, memberList.length]);
+
+  const visibleMembers = hasMore ? memberList.slice(0, visibleCount) : memberList;
+
   return (
     <div className="relative">
       <AdminComponentTag name="GroupConnectionsList.tsx" />
@@ -44,16 +78,30 @@ export default function GroupConnectionsList({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {memberList.map(item => (
-            <MemberConnectionCard
-              key={item.member.mbrId}
-              item={item}
-              groups={groups}
-              onGroupSelect={onGroupSelect}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {visibleMembers.map(item => (
+              <MemberConnectionCard
+                key={item.member.mbrId}
+                item={item}
+                groups={groups}
+                onGroupSelect={onGroupSelect}
+                onClickReadStory={onClickReadStory}
+              />
+            ))}
+          </div>
+          {hasMore && (
+            <div ref={sentinelRef} className="w-full py-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => Math.min(prev + BATCH_INCREMENT, memberList.length))}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Showing {visibleMembers.length} of {memberList.length} connections — Load more
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

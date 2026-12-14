@@ -505,7 +505,7 @@ export default function SbMbrLogonFeature({ logonType, setActiveTab, targetStory
             </div>
 
             {/* Link to Registration */}
-            <div className="text-center pt-3 border-t border-slate-100">
+            <div className="text-center pt-3">
               <span className="text-xs text-slate-400">
                 Don't have an account?{' '}
                 <button

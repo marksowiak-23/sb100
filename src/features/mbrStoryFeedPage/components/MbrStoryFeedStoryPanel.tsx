@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   BookOpen, Calendar, MapPin, Sparkles, ChevronLeft, ChevronRight, ChevronDown, User, Users, UserCheck,
@@ -13,8 +13,9 @@ import {
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { playUiSound } from '@/src/services/soundService';
 import { resolveMediaUrl, taskApi, MbrStoryLikes, MbrStoryComments, MbrMedia, parseHeaderPhotoStyle } from '@/src/services/api';
-import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
 import { storyCache } from '@/src/utils/storyCache';
+
+const StoryAudioPlayer = lazy(() => import('@/src/components/StoryAudioPlayer'));
 
 export interface FeedStoryItem {
   mbrStoryId: string;
@@ -95,6 +96,7 @@ export function parseFeedStoryLayout(content?: string, storyObj?: Partial<FeedSt
 export interface MbrStoryFeedStoryPanelProps {
   key?: string;
   story: FeedStoryItem;
+  isFirstCard?: boolean;
   isRead?: boolean;
   onClickReadStory?: (storyId: string, memberId: string) => void;
   onClickViewAuthor?: (memberId: string) => void;
@@ -602,6 +604,7 @@ function CommentThreadItem({
 
 const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
   story,
+  isFirstCard = false,
   isRead = false,
   onClickReadStory,
   onClickViewAuthor
@@ -1123,6 +1126,8 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
               <img
                 src={story.authorAvatarUrl}
                 alt={story.authorName}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = 'none';
@@ -1207,6 +1212,8 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
               <img
                 src={resolveMediaUrl(activePhoto.url || layoutInfo.photoUrl)}
                 alt={activePhoto.caption || layoutInfo.caption || story.mbrStoryTitle}
+                loading={isFirstCard ? 'eager' : 'lazy'}
+                decoding="async"
                 className="w-full h-[180px] sm:h-[220px] md:h-[260px] object-cover transition-transform duration-500 group-hover/photo:scale-[1.02]"
               />
 
@@ -1328,6 +1335,8 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
                 <img
                   src={resolveMediaUrl(activePhoto.url || layoutInfo.photoUrl)}
                   alt={activePhoto.caption || layoutInfo.caption || story.mbrStoryTitle}
+                  loading={isFirstCard ? 'eager' : 'lazy'}
+                  decoding="async"
                   className="w-full h-full max-h-[185px] object-cover transition-transform duration-500 group-hover/split:scale-[1.02]"
                 />
 
@@ -1526,14 +1535,16 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
         {/* Right Side: Audio Narration + Read Full Story Button */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {story.mbrStoryAiVoiceFlag === true && layoutInfo.cleanContent && (
-            <StoryAudioPlayer
-              text={`${story.mbrStoryTitle}. ${layoutInfo.cleanContent}`}
-              storyId={story.mbrStoryId}
-              title={story.mbrStoryTitle}
-              variant="inline-button"
-              initialAudioMedia={storyAudioMedia}
-              authorMbrId={story.authorMbrId}
-            />
+            <Suspense fallback={null}>
+              <StoryAudioPlayer
+                text={`${story.mbrStoryTitle}. ${layoutInfo.cleanContent}`}
+                storyId={story.mbrStoryId}
+                title={story.mbrStoryTitle}
+                variant="inline-button"
+                initialAudioMedia={storyAudioMedia}
+                authorMbrId={story.authorMbrId}
+              />
+            </Suspense>
           )}
 
           <button
@@ -1580,7 +1591,7 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0 ring-2 ring-white dark:ring-slate-800 shadow-sm">
                     {story.authorAvatarUrl ? (
-                      <img src={story.authorAvatarUrl} alt={story.authorName} className="w-full h-full object-cover" />
+                      <img src={story.authorAvatarUrl} alt={story.authorName} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                     ) : (
                       <span className="font-bold text-white text-sm">
                         {story.authorInitials || story.authorName.charAt(0) || 'M'}

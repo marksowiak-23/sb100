@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   BookOpen, 
   ChevronDown, 
+  ChevronsUpDown,
   User, 
   Users, 
   HeartHandshake, 
@@ -32,6 +33,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { taskApi, Topic, Cd, MbrStory } from '@/src/services/api';
+import { userManager } from '@/src/services/userManager';
 
 export interface StoryTopic {
   id: string;
@@ -61,6 +63,7 @@ export interface MbrStoryIndexPanelProps {
   onEditBiography?: () => void;
   showEditControls?: boolean;
   isStoryPage?: boolean;
+  persistCollapseState?: boolean;
 }
 
 export type SbStoryIndexPanelProps = MbrStoryIndexPanelProps;
@@ -385,14 +388,39 @@ export default function MbrStoryIndexPanel({
   onSelectTopic,
   lockedTopicIds = [],
   showEditControls = true,
-  isStoryPage = false
+  isStoryPage = false,
+  persistCollapseState = false
 }: MbrStoryIndexPanelProps) {
   const [dbTopics, setDbTopics] = useState<Topic[]>(() => cachedTopics || DEFAULT_TOPICS_LIST);
   const [categories, setCategories] = useState<Partial<Cd>[]>(() => cachedCategories || DEFAULT_CATEGORIES);
-  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>(() =>
-    buildInitialOpenCategories(cachedCategories || DEFAULT_CATEGORIES)
-  );
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>(() => {
+    const base = buildInitialOpenCategories(cachedCategories || DEFAULT_CATEGORIES);
+    if (persistCollapseState) {
+      try {
+        const storedMbr =
+          sessionStorage.getItem('sb_current_mbr') ||
+          sessionStorage.getItem('mbr') ||
+          sessionStorage.getItem('sandbox_mbr');
+        const parsedMbr = storedMbr ? JSON.parse(storedMbr) : null;
+        const quickMbrId = memberId || parsedMbr?.mbrId;
+        if (quickMbrId) {
+          const cachedOpen = sessionStorage.getItem(`sb_author_story_index_open_${quickMbrId}`);
+          if (cachedOpen) {
+            const parsedOpen = JSON.parse(cachedOpen);
+            if (parsedOpen && typeof parsedOpen === 'object') {
+              return { ...base, ...parsedOpen };
+            }
+          }
+        }
+      } catch {}
+    }
+    return base;
+  });
   const [stories, setStories] = useState<MbrStory[]>([]);
+  const resolvedPrefMbrIdRef = useRef<string | null>(null);
+  const saveDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingOpenCategoriesRef = useRef<Record<string, boolean> | null>(null);
+  const prevActiveRef = useRef<string | null>(null);
 
   const fetchStories = useCallback(async () => {
     try {
@@ -699,9 +727,214 @@ export default function MbrStoryIndexPanel({
     return map;
   }, [dbTopics, sortedCategories]);
 
-  // Auto-expand category containing current active section if closed
+  // Load & persist Story Index category collapse/expand state for Author Page
+  const resolvePrefMemberId = useCallback(async (): Promise<string | null> => {
+    if (memberId && memberId !== 'm1' && isUuid(memberId)) return memberId;
+    for (const key of ['sb_current_mbr', 'mbr', 'sandbox_mbr']) {
+      try {
+        const raw = sessionStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.mbrId) return parsed.mbrId;
+        }
+      } catch {}
+    }
+    try {
+      const userStr = sessionStorage.getItem('user');
+      if (userStr) {
+        const u = JSON.parse(userStr);
+        if (u?.mbrId) return u.mbrId;
+        if (u?.user_id || u?.id) {
+          const profile = await taskApi.getMemberByUserId(u.user_id || u.id).catch(() => null);
+          if (profile?.mbrId) return profile.mbrId;
+        }
+      }
+    } catch {}
+    return null;
+  }, [memberId]);
+
+  const flushPersistOpenCategories = useCallback(async (mapToSave: Record<string, boolean>) => {
+    if (!persistCollapseState) return;
+    const mbrId = resolvedPrefMbrIdRef.current || (await resolvePrefMemberId());
+    if (!mbrId) return;
+    resolvedPrefMbrIdRef.current = mbrId;
+
+    try {
+      sessionStorage.setItem(`sb_author_story_index_open_${mbrId}`, JSON.stringify(mapToSave));
+    } catch {}
+
+    const isLive = Boolean(userManager.getToken()) && isUuid(mbrId);
+    try {
+      let currentPref: any = null;
+      if (isLive) {
+        currentPref = await taskApi.getMemberPreferences(mbrId).catch(() => null);
+      } else {
+        const rawSandbox = sessionStorage.getItem('sandbox_mbr_preferences');
+        if (rawSandbox) {
+          try {
+            currentPref = JSON.parse(rawSandbox);
+          } catch {}
+        }
+      }
+
+      let currentJsonObj: Record<string, any> = {};
+      if (currentPref?.mbrPrefJson) {
+        try {
+          currentJsonObj =
+            typeof currentPref.mbrPrefJson === 'string'
+              ? JSON.parse(currentPref.mbrPrefJson)
+              : { ...currentPref.mbrPrefJson };
+        } catch {}
+      } else {
+        try {
+          const cachedJson = sessionStorage.getItem(`sb_pref_json_${mbrId}`);
+          if (cachedJson) currentJsonObj = JSON.parse(cachedJson);
+        } catch {}
+      }
+
+      currentJsonObj.authorStoryIndexOpenCategories = mapToSave;
+
+      const payload = {
+        mbrId,
+        chWriterId: currentPref?.chWriterId || null,
+        mbrPrefTheme: currentPref?.mbrPrefTheme || 'System',
+        mbrPrefNotificationsInd: currentPref?.mbrPrefNotificationsInd ?? true,
+        mbrPrefAutoSaveInd: currentPref?.mbrPrefAutoSaveInd ?? true,
+        mbrPrefConnReqNotifyInd: currentPref?.mbrPrefConnReqNotifyInd ?? true,
+        mbrPrefStoryPubNotifyInd: currentPref?.mbrPrefStoryPubNotifyInd ?? true,
+        mbrPrefJson: JSON.stringify(currentJsonObj),
+      };
+
+      try {
+        sessionStorage.setItem(`sb_pref_json_${mbrId}`, JSON.stringify(currentJsonObj));
+      } catch {}
+
+      if (!isLive) {
+        try {
+          sessionStorage.setItem(
+            'sandbox_mbr_preferences',
+            JSON.stringify({ ...payload, mbrPrefId: currentPref?.mbrPrefId || 'sandbox-pref-id' })
+          );
+        } catch {}
+        return;
+      }
+
+      await taskApi.saveMemberPreferences(currentPref?.mbrPrefId || null, payload);
+    } catch (err) {
+      console.warn('[MbrStoryIndexPanel] Could not persist category collapse state:', err);
+    }
+  }, [persistCollapseState, resolvePrefMemberId]);
+
+  const schedulePersistOpenCategories = useCallback(
+    (nextMap: Record<string, boolean>) => {
+      if (!persistCollapseState) return;
+      pendingOpenCategoriesRef.current = nextMap;
+      if (resolvedPrefMbrIdRef.current) {
+        try {
+          sessionStorage.setItem(
+            `sb_author_story_index_open_${resolvedPrefMbrIdRef.current}`,
+            JSON.stringify(nextMap)
+          );
+        } catch {}
+      }
+      if (saveDebounceTimerRef.current) {
+        clearTimeout(saveDebounceTimerRef.current);
+      }
+      saveDebounceTimerRef.current = setTimeout(() => {
+        saveDebounceTimerRef.current = null;
+        const latest = pendingOpenCategoriesRef.current;
+        pendingOpenCategoriesRef.current = null;
+        if (latest) {
+          void flushPersistOpenCategories(latest);
+        }
+      }, 500);
+    },
+    [persistCollapseState, flushPersistOpenCategories]
+  );
+
+  // Restore saved collapse/expand state from mbrPreferences on mount & login/user switch
+  useEffect(() => {
+    if (!persistCollapseState) return;
+    let isMounted = true;
+
+    const loadSavedCollapseState = async () => {
+      const mbrId = await resolvePrefMemberId();
+      if (!isMounted || !mbrId) return;
+      resolvedPrefMbrIdRef.current = mbrId;
+
+      const isLive = Boolean(userManager.getToken()) && isUuid(mbrId);
+      let savedMap: Record<string, boolean> | null = null;
+
+      try {
+        if (isLive) {
+          const pref = await taskApi.getMemberPreferences(mbrId).catch(() => null);
+          if (pref?.mbrPrefJson) {
+            const parsed =
+              typeof pref.mbrPrefJson === 'string' ? JSON.parse(pref.mbrPrefJson) : pref.mbrPrefJson;
+            if (parsed?.authorStoryIndexOpenCategories && typeof parsed.authorStoryIndexOpenCategories === 'object') {
+              savedMap = parsed.authorStoryIndexOpenCategories;
+            }
+          }
+        } else {
+          const cached = sessionStorage.getItem(`sb_author_story_index_open_${mbrId}`);
+          if (cached) {
+            savedMap = JSON.parse(cached);
+          } else {
+            const rawSandbox = sessionStorage.getItem('sandbox_mbr_preferences');
+            if (rawSandbox) {
+              const pref = JSON.parse(rawSandbox);
+              if (pref?.mbrPrefJson) {
+                const parsed =
+                  typeof pref.mbrPrefJson === 'string' ? JSON.parse(pref.mbrPrefJson) : pref.mbrPrefJson;
+                if (parsed?.authorStoryIndexOpenCategories && typeof parsed.authorStoryIndexOpenCategories === 'object') {
+                  savedMap = parsed.authorStoryIndexOpenCategories;
+                }
+              }
+            }
+          }
+        }
+      } catch {}
+
+      if (isMounted && savedMap) {
+        try {
+          sessionStorage.setItem(`sb_author_story_index_open_${mbrId}`, JSON.stringify(savedMap));
+        } catch {}
+        setOpenCategories((prev) => ({ ...prev, ...savedMap }));
+      }
+    };
+
+    void loadSavedCollapseState();
+    const handleUserSwitch = () => {
+      void loadSavedCollapseState();
+    };
+    window.addEventListener('user-switched', handleUserSwitch);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('user-switched', handleUserSwitch);
+      if (saveDebounceTimerRef.current) {
+        clearTimeout(saveDebounceTimerRef.current);
+        saveDebounceTimerRef.current = null;
+        if (pendingOpenCategoriesRef.current) {
+          const toFlush = pendingOpenCategoriesRef.current;
+          pendingOpenCategoriesRef.current = null;
+          void flushPersistOpenCategories(toFlush);
+        }
+      }
+    };
+  }, [persistCollapseState, resolvePrefMemberId, flushPersistOpenCategories]);
+
+  // Auto-expand category containing current active section when the user switches topics
   useEffect(() => {
     if (!currentActive) return;
+    const isInitialMount = prevActiveRef.current === null;
+    const activeChanged = prevActiveRef.current !== currentActive;
+    prevActiveRef.current = currentActive;
+
+    // On Author Page with persisted collapse state, preserve user's restored collapsed categories on initial mount
+    if (persistCollapseState && isInitialMount) return;
+    if (!activeChanged && persistCollapseState) return;
+
     for (const [catCode, topicList] of topicsByCategory.entries()) {
       const match = topicList.some(t => 
         (t.topicName && t.topicName.toLowerCase() === currentActive) ||
@@ -712,13 +945,46 @@ export default function MbrStoryIndexPanel({
         setOpenCategories(prev => ({ ...prev, [catCode]: true }));
       }
     }
-  }, [currentActive, topicsByCategory]);
+  }, [currentActive, topicsByCategory, persistCollapseState]);
 
   const toggleCategory = (catCode: string) => {
-    setOpenCategories(prev => ({
-      ...prev,
-      [catCode]: !prev[catCode]
-    }));
+    setOpenCategories(prev => {
+      const next = {
+        ...prev,
+        [catCode]: !(prev[catCode] ?? true)
+      };
+      if (persistCollapseState) {
+        schedulePersistOpenCategories(next);
+      }
+      return next;
+    });
+  };
+
+  const visibleCatCodes = useMemo(
+    () =>
+      sortedCategories
+        .map((c) => (c.cdValue || '').toUpperCase())
+        .filter((code) => (topicsByCategory.get(code)?.length || 0) > 0),
+    [sortedCategories, topicsByCategory]
+  );
+
+  const allCategoriesExpanded = useMemo(
+    () => visibleCatCodes.length > 0 && visibleCatCodes.every((code) => openCategories[code] ?? true),
+    [visibleCatCodes, openCategories]
+  );
+
+  const handleToggleAllCategories = () => {
+    const targetOpen = !allCategoriesExpanded;
+    setOpenCategories((prev) => {
+      const next = { ...prev };
+      for (const code of visibleCatCodes) {
+        next[code] = targetOpen;
+      }
+      if (persistCollapseState) {
+        schedulePersistOpenCategories(next);
+      }
+      return next;
+    });
   };
 
   const handleSelectTopic = (rawTopic: Topic) => {
@@ -797,11 +1063,24 @@ export default function MbrStoryIndexPanel({
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-60 group-hover/panel:opacity-100 transition-opacity" />
 
       {/* --- PANEL HEADER --- */}
-      <div className="flex items-center gap-2 pb-2.5 border-b border-[#EFECE7]">
-        <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-        <h3 className="font-serif text-sm font-bold text-slate-800 tracking-tight">
-          Story Index
-        </h3>
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#EFECE7]">
+        <div className="flex items-center gap-2 min-w-0">
+          <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+          <h3 className="font-serif text-sm font-bold text-slate-800 tracking-tight truncate">
+            Story Index
+          </h3>
+        </div>
+        {visibleCatCodes.length > 1 && (
+          <button
+            type="button"
+            onClick={handleToggleAllCategories}
+            title={allCategoriesExpanded ? 'Collapse all topic groups' : 'Expand all topic groups'}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+          >
+            <ChevronsUpDown className="w-3 h-3" />
+            <span>{allCategoriesExpanded ? 'Collapse All' : 'Expand All'}</span>
+          </button>
+        )}
       </div>
 
       {/* --- CATEGORY ACCORDIONS --- */}

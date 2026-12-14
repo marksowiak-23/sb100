@@ -463,7 +463,7 @@ export default function HelpChatbotDrawer({
             transition={{ duration: 0.18 }}
             onClick={() => onOpenChange(true)}
             aria-label="Open BackStory Help Assistant"
-            className="fixed bottom-6 right-5 sm:right-6 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#13547A] to-blue-600 hover:from-[#0E4362] hover:to-blue-700 text-white shadow-xl hover:shadow-2xl border border-white/20 cursor-pointer transition-all active:scale-95 group"
+            className="fixed bottom-20 right-4 sm:right-6 lg:bottom-6 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#13547A] to-blue-600 hover:from-[#0E4362] hover:to-blue-700 text-white shadow-xl hover:shadow-2xl border border-white/20 cursor-pointer transition-all active:scale-95 group"
           >
             <span className="relative flex items-center justify-center">
               <MessageCircle className="w-5 h-5" />
@@ -485,7 +485,7 @@ export default function HelpChatbotDrawer({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(620px,calc(100vh-5rem))] bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+            className="fixed bottom-20 right-3 sm:right-6 lg:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(620px,calc(100vh-10rem))] lg:h-[min(620px,calc(100vh-5rem))] bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="bg-gradient-to-r from-[#0F1B35] via-[#13547A] to-blue-700 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">

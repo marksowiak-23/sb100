@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { UserCheck, X, Users, Check, Shield, MapPin, Briefcase } from 'lucide-react';
+import { UserCheck, X, Users, Check, Shield, MapPin, Briefcase, Loader2 } from 'lucide-react';
 import { MemberInvitationItem, UnifiedGroupOption } from '../types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { resolveMediaUrl } from '@/src/services/api';
@@ -16,7 +16,7 @@ interface AcceptInvitationModalProps {
   onClose: () => void;
   invitation: MemberInvitationItem | null;
   groups: UnifiedGroupOption[];
-  onConfirmAccept: (contactId: string, selectedGrpId: string) => void;
+  onConfirmAccept: (contactId: string, selectedGrpId: string) => Promise<void> | void;
 }
 
 export default function AcceptInvitationModal({
@@ -27,7 +27,8 @@ export default function AcceptInvitationModal({
   onConfirmAccept
 }: AcceptInvitationModalProps) {
   const [chosenGrpId, setChosenGrpId] = useState<string>('');
-  const { dialogProps } = useModalA11y({ isOpen: Boolean(isOpen && invitation), onClose });
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const { dialogProps } = useModalA11y({ isOpen: Boolean(isOpen && invitation), onClose: () => { if (!submitting) onClose(); }, closeOnEscape: !submitting });
 
   // Filter out 'Public' group so it is not shown as a connection group option
   const assignableGroups = groups.filter(
@@ -52,10 +53,16 @@ export default function AcceptInvitationModal({
     ? `${sender.mbrFirstName?.[0] || 'M'}${sender.mbrLastName?.[0] || ''}`.toUpperCase()
     : 'SB';
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (submitting) return;
     const finalGrpId = chosenGrpId || assignableGroups[0]?.grpId || '';
-    onConfirmAccept(invitation.contact.mbrContactId, finalGrpId);
-    onClose();
+    setSubmitting(true);
+    try {
+      await onConfirmAccept(invitation.contact.mbrContactId, finalGrpId);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -88,8 +95,9 @@ export default function AcceptInvitationModal({
 
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
             >
               <X className="w-4 h-4" />
             </button>
@@ -183,18 +191,29 @@ export default function AcceptInvitationModal({
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-serif font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-serif font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="button"
-              onClick={handleConfirm}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-serif font-bold shadow-sm hover:shadow transition-all flex items-center gap-1.5 cursor-pointer"
+              disabled={submitting}
+              onClick={() => void handleConfirm()}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-serif font-bold shadow-sm hover:shadow transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-70"
             >
-              <Check className="w-3.5 h-3.5" />
-              <span>Confirm & Accept</span>
+              {submitting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Accepting...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Confirm & Accept</span>
+                </>
+              )}
             </button>
           </div>
         </motion.div>

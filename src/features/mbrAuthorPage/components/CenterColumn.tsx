@@ -15,6 +15,7 @@ import MbrStoryTripsPanel from '@/src/components/mbrStoryTripsPanel';
 import MbrStoryHealthPanel from '@/src/components/mbrStoryHealthPanel';
 import MbrStorySpecialEventsPanel from '@/src/components/mbrStorySpecialEventsPanel';
 import AuthorTopicHeaderPanel from './AuthorTopicHeaderPanel';
+import AuthorSelectTopicPanel from './AuthorSelectTopicPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { taskApi, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP } from '@/src/services/api';
 
@@ -160,8 +161,8 @@ export default function CenterColumn({
     setSubordinateName(undefined);
   }, [activeSection]);
 
-  const sec = (activeSection || 'Profile').toLowerCase();
-  const matchedTopic = matchTopicByName(activeSection, dbTopics);
+  const sec = (activeSection || '').trim().toLowerCase();
+  const matchedTopic = sec ? matchTopicByName(activeSection, dbTopics) : undefined;
 
   const fallbackInfo = TOPIC_DETAILS[sec] || {
     topicId: sec,
@@ -301,6 +302,9 @@ export default function CenterColumn({
         currentTopicId={currentTopicId}
         className={hideDesktopHeader ? 'lg:hidden' : '!mb-0'}
       />
+
+      {/* --- DEFAULT AUTHOR WELCOME / TOPIC SELECTION PROMPT (when no topic is chosen yet) --- */}
+      {!sec && <AuthorSelectTopicPanel />}
 
       {/* --- TOPIC SUBORDINATE PANELS --- */}
       {sec === 'profile' && (

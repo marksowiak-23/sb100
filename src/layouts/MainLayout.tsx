@@ -7,6 +7,7 @@ import React from 'react';
 import { User, ChevronDown, ChevronUp, BookOpen, BookMarked, Shield, Home, Users, MessageSquare, Bell, CheckCircle2, MessageCircle, Menu, X, LogOut } from 'lucide-react';
 import { taskApi, resolveMediaUrl, mbrMessageApi, MbrMessageView, mbrNotificationApi } from '@/src/services/api';
 import { userManager } from '@/src/services/userManager';
+import { getAdminImpersonationInfo, AdminImpersonationInfo } from '@/src/services/adminSsoAuth';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import NotificationsDropdown, { loadSandboxNotifications } from '@/src/components/NotificationsDropdown';
 import SessionTimeoutPanel from '@/src/components/sessionTimeoutPanel';
@@ -49,6 +50,9 @@ type TabType =
   | 'mbrConnectionPage'
   | 'mbrConnections'
   | 'mbrMailPage'
+  | 'mbrPhotoBook'
+  | 'sbMbrPhotoBook'
+  | 'photoBook'
   | 'mbrLogonPage'
   | 'sbMbrLogon'
   | 'mbrRegistrationPage'
@@ -124,6 +128,13 @@ export default function MainLayout({
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [isMobileNotificationsOpen, setIsMobileNotificationsOpen] = React.useState(false);
+  const [impersonationInfo, setImpersonationInfo] = React.useState<AdminImpersonationInfo | null>(() => getAdminImpersonationInfo());
+
+  React.useEffect(() => {
+    const syncImpersonation = () => setImpersonationInfo(getAdminImpersonationInfo());
+    window.addEventListener('admin-impersonation-changed', syncImpersonation);
+    return () => window.removeEventListener('admin-impersonation-changed', syncImpersonation);
+  }, []);
   const [isMobileAccountOpen, setIsMobileAccountOpen] = React.useState(false);
   const [isMobileAdminOpen, setIsMobileAdminOpen] = React.useState(false);
   const easterEggTapRef = React.useRef<{ count: number; lastTap: number }>({ count: 0, lastTap: 0 });
@@ -298,6 +309,18 @@ export default function MainLayout({
     defaultTimeoutMinutes: 30
   });
 
+  // Trigger clean logout immediately if any authenticated API call returns an unrecoverable 401
+  React.useEffect(() => {
+    if (!isMemberLoggedIn || isSandbox) return;
+    const onSessionExpired = () => {
+      handleSessionTimeout();
+    };
+    window.addEventListener('session-expired', onSessionExpired);
+    return () => {
+      window.removeEventListener('session-expired', onSessionExpired);
+    };
+  }, [isMemberLoggedIn, isSandbox, handleSessionTimeout]);
+
   React.useEffect(() => {
     const loadProfilePic = async () => {
       const userStr = sessionStorage.getItem('user');
@@ -454,6 +477,14 @@ export default function MainLayout({
           title: 'Messaging',
           gradient: 'from-blue-600 to-sky-500'
         };
+      case 'mbrPhotoBook':
+      case 'sbMbrPhotoBook':
+      case 'photoBook':
+        return {
+          icon: <BookOpen className="w-4 h-4 text-white" />,
+          title: 'My Photo Book',
+          gradient: 'from-amber-600 to-rose-500'
+        };
       case 'mbrSecurityPage':
         return {
           icon: <Shield className="w-4 h-4 text-white" />,
@@ -489,6 +520,44 @@ export default function MainLayout({
       >
         Skip to main content
       </a>
+
+      {/* Persistent Operations Member Simulation Banner */}
+      {impersonationInfo && (
+        <div
+          role="status"
+          className="sticky top-0 z-[60] w-full bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white px-3 sm:px-6 py-2 shadow-md border-b border-amber-400/40 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Shield className="w-4 h-4 shrink-0 text-amber-100" />
+            <span className="font-sans font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded-full bg-black/20 shrink-0">
+              Operations Simulation
+            </span>
+            <span className="truncate font-serif">
+              Viewing as <strong>{impersonationInfo.targetName || userName}</strong>
+              {impersonationInfo.targetEmail ? ` (${impersonationInfo.targetEmail})` : ''}
+              {impersonationInfo.admName || impersonationInfo.admEmail
+                ? ` · Started by ${impersonationInfo.admName || impersonationInfo.admEmail}`
+                : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              userManager.exitAdminSimulation();
+              setProfilePic(null);
+              setUserName('BackStory Member');
+              setActiveTab('publicPage');
+              try {
+                window.close();
+              } catch {}
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/30 text-white font-sans font-bold text-[11px] transition-colors cursor-pointer shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Exit Simulation</span>
+          </button>
+        </div>
+      )}
 
       {/* --- HEADER SECTION --- */}
       <header
@@ -707,7 +776,7 @@ export default function MainLayout({
                   setIsNotificationsOpen(false);
                 }}
                 className={`h-full flex flex-col items-center justify-center min-w-[52px] sm:min-w-[58px] px-2 relative transition-all cursor-pointer group ${
-                  isDropdownOpen || ['mbrProfilePage', 'mbrProfile', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrHelpPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrConnectionPage', 'mbrConnections'].includes(activeTab)
+                  isDropdownOpen || ['mbrProfilePage', 'mbrProfile', 'mbrPhotoBook', 'sbMbrPhotoBook', 'photoBook', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrHelpPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrConnectionPage', 'mbrConnections'].includes(activeTab)
                     ? 'text-white border-b-2 border-white font-bold'
                     : 'text-slate-200 hover:text-white border-b-2 border-transparent font-medium'
                 }`}
@@ -772,6 +841,19 @@ export default function MainLayout({
                       }`}
                     >
                       My Profile
+                    </div>
+                    <div
+                      onClick={() => {
+                        setActiveTab('mbrPhotoBook');
+                        setDropdownOpen(false);
+                      }}
+                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                        activeTab === 'mbrPhotoBook' || activeTab === 'sbMbrPhotoBook' || activeTab === 'photoBook'
+                          ? 'bg-white/10 text-white font-bold'
+                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      My Photo Book
                     </div>
                     <div
                       onClick={() => {
@@ -1023,6 +1105,27 @@ export default function MainLayout({
               <button
                 type="button"
                 onClick={() => {
+                  setActiveTab('mbrMailPage');
+                  setIsMobileMenuOpen(false);
+                  setIsMobileNotificationsOpen(false);
+                }}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
+                  activeTab === 'mbrMailPage'
+                    ? 'bg-white/10 text-white font-bold'
+                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <span>My Messaging</span>
+                {mailUnreadCount > 0 && (
+                  <span className="px-1.5 py-0.5 text-[9.5px] font-mono font-bold bg-amber-400 text-slate-950 rounded-full">
+                    {mailUnreadCount > 99 ? '99+' : mailUnreadCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   setActiveTab('mbrProfilePage');
                   setIsMobileMenuOpen(false);
                 }}
@@ -1033,6 +1136,21 @@ export default function MainLayout({
                 }`}
               >
                 <span>My Profile</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('mbrPhotoBook');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
+                  activeTab === 'mbrPhotoBook' || activeTab === 'sbMbrPhotoBook' || activeTab === 'photoBook'
+                    ? 'bg-white/10 text-white font-bold'
+                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <span>My Photo Book</span>
               </button>
 
               <button
@@ -1450,14 +1568,14 @@ export default function MainLayout({
                 setIsMobileMenuOpen(false);
               }}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative ${
-                isMobileAccountOpen || ['mbrProfilePage', 'mbrProfile', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy'].includes(activeTab)
+                isMobileAccountOpen || ['mbrMailPage', 'mbrProfilePage', 'mbrProfile', 'mbrPhotoBook', 'sbMbrPhotoBook', 'photoBook', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrHelpPage'].includes(activeTab)
                   ? 'text-white font-bold'
                   : 'text-slate-400 hover:text-slate-200 font-medium'
               }`}
               title="Account"
             >
               <div className={`p-1 rounded-lg transition-transform relative ${
-                isMobileAccountOpen || ['mbrProfilePage', 'mbrProfile', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy'].includes(activeTab)
+                isMobileAccountOpen || ['mbrMailPage', 'mbrProfilePage', 'mbrProfile', 'mbrPhotoBook', 'sbMbrPhotoBook', 'photoBook', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrHelpPage'].includes(activeTab)
                   ? 'bg-blue-600/30 text-blue-400 scale-105'
                   : ''
               }`}>
@@ -1529,6 +1647,24 @@ export default function MainLayout({
               <div className="space-y-1">
                 <div
                   onClick={() => {
+                    setActiveTab('mbrMailPage');
+                    setIsMobileAccountOpen(false);
+                  }}
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors flex items-center justify-between ${
+                    activeTab === 'mbrMailPage'
+                      ? 'bg-white/10 text-white font-bold'
+                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <span>My Messaging</span>
+                  {mailUnreadCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[9.5px] font-mono font-bold bg-amber-400 text-slate-950 rounded-full">
+                      {mailUnreadCount > 99 ? '99+' : mailUnreadCount}
+                    </span>
+                  )}
+                </div>
+                <div
+                  onClick={() => {
                     setActiveTab('mbrProfilePage');
                     setIsMobileAccountOpen(false);
                   }}
@@ -1539,6 +1675,19 @@ export default function MainLayout({
                   }`}
                 >
                   My Profile
+                </div>
+                <div
+                  onClick={() => {
+                    setActiveTab('mbrPhotoBook');
+                    setIsMobileAccountOpen(false);
+                  }}
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                    activeTab === 'mbrPhotoBook' || activeTab === 'sbMbrPhotoBook' || activeTab === 'photoBook'
+                      ? 'bg-white/10 text-white font-bold'
+                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  My Photo Book
                 </div>
                 <div
                   onClick={() => {

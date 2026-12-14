@@ -13,7 +13,7 @@ import AuthorPageHeaderPanel from './AuthorPageHeaderPanel';
 import AuthorTopicHeaderPanel from './AuthorTopicHeaderPanel';
 import { userManager } from '@/src/services/userManager';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import { useCoachMarks, CoachTourTriggerButton } from '@/src/features/coachMarks';
+import { useCoachMarks } from '@/src/features/coachMarks';
 
 interface AuthorPageFeatureProps {
   isSandbox: boolean;
@@ -39,13 +39,20 @@ const STORY_CONTENTS: Record<string, string[]> = {
 };
 
 export default function AuthorPageFeature({ isSandbox, onClickBack, onClickAuthorProfile, onOpenStoryBookGenerator, onOpenPhotoBook }: AuthorPageFeatureProps) {
-  const [activeSection, setActiveSection] = useState<string>(() => {
-    try {
-      return sessionStorage.getItem('sb_author_active_section') || 'Profile';
-    } catch {
-      return 'Profile';
-    }
-  });
+  // Match Tailwind 'lg' (1024px) so mobile-only and desktop-only chrome never double-mount or duplicate API calls
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const [activeSection, setActiveSection] = useState<string>('');
   const [storyContents, setStoryContents] = useState<Record<string, string[]>>(STORY_CONTENTS);
   const { requestAutoTour } = useCoachMarks();
 
@@ -96,45 +103,47 @@ export default function AuthorPageFeature({ isSandbox, onClickBack, onClickAutho
 
   return (
     <div className="w-full relative space-y-4 lg:space-y-0">
-      {/* Mobile View: Tour button & How-To Card placed above the Mobile Menu Bar */}
-      <div className="block lg:hidden space-y-2.5">
-        <div className="flex justify-end">
-          <CoachTourTriggerButton tourId="author_tour" label="Author Tour" />
-        </div>
-        <AuthorHowToCard />
-      </div>
+      {/* Mobile View: How-To Card & Mobile Menu Bar (mounted ONLY on < lg viewports) */}
+      {!isDesktop && (
+        <>
+          <AuthorHowToCard />
 
-      {/* Mobile Menu Bar: Story Index Navigation */}
-      <AuthorMobileMenuBar
-        activeSection={activeSection}
-        setActiveSection={handleSetActiveSection}
-      />
+          <AuthorMobileMenuBar
+            activeSection={activeSection}
+            setActiveSection={handleSetActiveSection}
+          />
+        </>
+      )}
 
       {/* Desktop Top Row: Author Page Header & (How-To Card OR Topic Header Panel when How-To is hidden) */}
-      <div className={`hidden lg:grid lg:grid-cols-12 gap-8 max-w-7xl w-full mx-auto lg:mb-6 ${isHowToHidden ? 'items-start' : 'items-center'}`}>
-        <div className="lg:col-span-3">
-          <AuthorPageHeaderPanel />
+      {isDesktop && (
+        <div className={`grid grid-cols-12 gap-8 max-w-7xl w-full mx-auto mb-6 ${isHowToHidden ? 'items-start' : 'items-center'}`}>
+          <div className="col-span-3">
+            <AuthorPageHeaderPanel />
+          </div>
+          <div className="col-span-6">
+            <AuthorHowToCard onVisibilityChange={setIsHowToHidden} />
+            {isHowToHidden && (
+              <AuthorTopicHeaderPanel activeSection={activeSection} className="!mb-0" />
+            )}
+          </div>
+          <div className="col-span-3" />
         </div>
-        <div className="lg:col-span-6">
-          <AuthorHowToCard onVisibilityChange={setIsHowToHidden} />
-          {isHowToHidden && (
-            <AuthorTopicHeaderPanel activeSection={activeSection} className="!mb-0" />
-          )}
-        </div>
-        <div className="lg:col-span-3" />
-      </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
         
-        {/* Left Column Sidebar (Desktop only) */}
-        <div className="hidden lg:block lg:col-span-3" data-coach-mark="author-story-index">
-          <LeftColumn
-            activeSection={activeSection}
-            setActiveSection={handleSetActiveSection}
-            onOpenStoryBookGenerator={onOpenStoryBookGenerator}
-            onOpenPhotoBook={onOpenPhotoBook}
-          />
-        </div>
+        {/* Left Column Sidebar (mounted ONLY on Desktop) */}
+        {isDesktop && (
+          <div className="col-span-3" data-coach-mark="author-story-index">
+            <LeftColumn
+              activeSection={activeSection}
+              setActiveSection={handleSetActiveSection}
+              onOpenStoryBookGenerator={onOpenStoryBookGenerator}
+              onOpenPhotoBook={onOpenPhotoBook}
+            />
+          </div>
+        )}
 
         {/* Center Column Content */}
         <div className="lg:col-span-6 p-1 lg:p-0 rounded-3xl">

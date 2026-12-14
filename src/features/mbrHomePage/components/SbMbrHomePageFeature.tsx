@@ -105,21 +105,23 @@ export default function SbMbrHomePageFeature({ onClickReadStory, onClickAuthorPa
 
       </div>
 
-      {/* Founding Early Adopter Dialog */}
-      <MbrEarlyAdopter
-        isOpen={showEarlyAdopterModal}
-        onClose={() => setShowEarlyAdopterModal(false)}
-        mode={earlyAdopterMode}
-        memberFirstName={memberFirstName}
-        onStartWriting={() => onClickAuthorPage?.()}
-        onViewAccount={() => {
-          if (onNavigate) {
-            onNavigate('mbrAccountPage');
-          } else {
-            window.dispatchEvent(new CustomEvent('open-member-account'));
-          }
-        }}
-      />
+      {/* Founding Early Adopter Dialog (only mounted when open) */}
+      {showEarlyAdopterModal && (
+        <MbrEarlyAdopter
+          isOpen={showEarlyAdopterModal}
+          onClose={() => setShowEarlyAdopterModal(false)}
+          mode={earlyAdopterMode}
+          memberFirstName={memberFirstName}
+          onStartWriting={() => onClickAuthorPage?.()}
+          onViewAccount={() => {
+            if (onNavigate) {
+              onNavigate('mbrAccountPage');
+            } else {
+              window.dispatchEvent(new CustomEvent('open-member-account'));
+            }
+          }}
+        />
+      )}
 
       <AdminComponentTag name="SbMbrHomePageFeature" />
     </div>

@@ -1,4 +1,5 @@
 import { User, API_BASE_URL, taskApi } from './api';
+import { setAdminImpersonationInfo, getAdminImpersonationInfo } from './adminSsoAuth';
 
 export interface LogonResult {
   success: boolean;
@@ -301,6 +302,72 @@ export const userManager = {
   },
 
   /**
+   * Redeems a single-use Operations Admin SSO simulation ticket for a short-lived member session.
+   */
+  async loginWithAdminSso(ticket: string): Promise<LogonResult> {
+    try {
+      sessionStorage.clear();
+      const response = await fetch(`${API_BASE_URL}/users/admin-sso/exchange`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ ticket }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const result = await this.completeAuthResponse(data);
+        if (result.success && data?.impersonation) {
+          const targetName = data.member
+            ? `${data.member.mbrFirstName || ''} ${data.member.mbrLastName || ''}`.trim()
+            : data.user?.email || 'Member';
+          setAdminImpersonationInfo({
+            ...data.impersonation,
+            targetName,
+            targetEmail: data.user?.email || data.member?.mbrEmailAddress || '',
+          });
+        }
+        return result;
+      }
+
+      let errorMsg = 'Admin simulation ticket expired or invalid.';
+      try {
+        const errData = await response.json();
+        if (errData?.detail) errorMsg = errData.detail;
+      } catch {}
+      return { success: false, error: errorMsg };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Unable to reach BackStory authentication service.' };
+    }
+  },
+
+  /**
+   * Ends an active Operations Admin simulation session, revoking the JWT and logging ADMIN_IMPERSONATE_END.
+   */
+  exitAdminSimulation(): void {
+    try {
+      const token = this.getToken();
+      if (token) {
+        fetch(`${API_BASE_URL}/users/admin-sso/end`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+          },
+          keepalive: true,
+        }).catch(() => {});
+      }
+      sessionStorage.clear();
+      setAdminImpersonationInfo(null);
+    } catch (e) {
+      console.warn('Error ending admin simulation session:', e);
+    }
+  },
+
+  /**
    * Registers a new user and linked member profile via POST /users/register endpoint.
    */
   async registerMember(payload: RegisterPayload): Promise<LogonResult> {
@@ -475,8 +542,9 @@ export const userManager = {
   userLogout(): void {
     try {
       const token = this.getToken();
+      const isSim = Boolean(getAdminImpersonationInfo());
       if (token) {
-        fetch(`${API_BASE_URL}/users/logout`, {
+        fetch(`${API_BASE_URL}${isSim ? '/users/admin-sso/end' : '/users/logout'}`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,
@@ -486,6 +554,9 @@ export const userManager = {
         }).catch(() => {});
       }
       sessionStorage.clear();
+      if (isSim) {
+        setAdminImpersonationInfo(null);
+      }
     } catch (e) {
       console.warn('Error clearing session data on logout:', e);
     }

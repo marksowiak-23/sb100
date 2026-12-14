@@ -78,120 +78,17 @@ export default function SbMyConnectionsCard({ onClickMember, className = '' }: S
         resolvedMbrId = 'e20986fa-0fb9-4081-ae5d-35bc8f504df0'; // Eleanor Hartwell fallback
       }
 
-      // 2. Fetch connections, connection groups, groups, members, and accessible feed stories in parallel
-      const [rawConnections, connectionGrps, groupsGlobal, groupsCustom, allMembers, feedResponse] = await Promise.all([
-        taskApi.getMemberConnections({ mbrId: resolvedMbrId }).catch(() => []),
-        taskApi.getMemberConnectionGrps().catch(() => []),
-        taskApi.getGroupsGlobal().catch(() => []),
-        taskApi.getGroupsCustom(resolvedMbrId).catch(() => []),
-        taskApi.getMembers({ limit: 100 }).catch(() => []),
-        taskApi.getMemberStoryFeed(resolvedMbrId, 500).catch(() => null)
-      ]);
-
-      // Map Group ID -> Group Name
-      const allGroups = [
-        ...(groupsGlobal || []),
-        ...(groupsCustom || []),
-        { grpId: 'g1', grpName: 'Family' },
-        { grpId: 'g2', grpName: 'Friends' },
-        { grpId: 'g3', grpName: 'Work' },
-        { grpId: 'g4', grpName: 'Public' }
-      ];
-      const groupNameById = new Map<string, string>();
-      for (const g of allGroups) {
-        if (g.grpId && g.grpName) {
-          groupNameById.set(g.grpId, g.grpName);
-        }
-      }
-
-      // Map Connection ID -> Group Name
-      const grpNameByConnId = new Map<string, string>();
-      for (const cg of (connectionGrps || [])) {
-        if (cg.mbrConnectionId && cg.grpId) {
-          const gName = groupNameById.get(cg.grpId);
-          if (gName) grpNameByConnId.set(cg.mbrConnectionId, gName);
-        }
-      }
-
-      // Map Member ID -> Member Profile
-      const memberMap = new Map<string, Mbr>();
-      for (const m of (allMembers || [])) {
-        if (m.mbrId) memberMap.set(m.mbrId, m);
-      }
-
-      // Group accessible stories by authorMbrId (stories associated with the member's connection group / access privileges)
-      const accessibleStoriesByAuthor = new Map<string, any[]>();
-      const accessibleFeedStories = Array.isArray(feedResponse?.stories) ? feedResponse.stories : [];
-      for (const st of accessibleFeedStories) {
-        const authorId = st.authorMbrId || st.mbrMbrId || st.mbrId;
-        if (!authorId) continue;
-        const list = accessibleStoriesByAuthor.get(authorId) || [];
-        list.push(st);
-        accessibleStoriesByAuthor.set(authorId, list);
-      }
-
-      // Build only members in which I have a verified connection
-      const items: ConnectedMemberItem[] = [];
-      const seenMbrIds = new Set<string>();
-
-      for (const conn of (rawConnections || [])) {
-        const targetMbrId = conn.mbrConnectionMbrId;
-        if (!targetMbrId || seenMbrIds.has(targetMbrId)) continue;
-        seenMbrIds.add(targetMbrId);
-
-        let memberProfile = memberMap.get(targetMbrId);
-        if (!memberProfile) {
-          try {
-            memberProfile = await taskApi.getMemberById(targetMbrId);
-          } catch {}
-        }
-
-        if (memberProfile) {
-          const fullName = `${memberProfile.mbrFirstName || ''} ${memberProfile.mbrLastName || ''}`.trim() || 'BackStory Member';
-          const loc = memberProfile.mbrLivesCityState || memberProfile.mbrFromCityState || '';
-          const grpName = grpNameByConnId.get(conn.mbrConnectionId) || 'Connected';
-          const avatar = memberProfile.mbrProfilePic ? resolveMediaUrl(memberProfile.mbrProfilePic) : undefined;
-
-          const accessibleStories = accessibleStoriesByAuthor.get(targetMbrId) || [];
-          const publishedCnt = accessibleStories.length;
-
-          let lastPublishedDt: string | null = null;
-          let maxTs = 0;
-          for (const st of accessibleStories) {
-            const candidateDt = st.mbrStoryPublishedDate || st.mbrStoryCreatedAt || st.mbrStoryUpdatedAt || null;
-            if (candidateDt) {
-              const ts = new Date(candidateDt).getTime();
-              if (!isNaN(ts) && ts > maxTs) {
-                maxTs = ts;
-                lastPublishedDt = candidateDt;
-              }
-            }
-          }
-
-          items.push({
-            mbrId: targetMbrId,
-            name: fullName,
-            location: loc,
-            avatarUrl: avatar,
-            relationship: grpName,
-            storiesPublishedCnt: publishedCnt,
-            lastPublishedDt
-          });
-        }
-      }
-
-      // Order members with the most recent published date on top
-      items.sort((a, b) => {
-        const timeA = a.lastPublishedDt ? new Date(a.lastPublishedDt).getTime() : 0;
-        const timeB = b.lastPublishedDt ? new Date(b.lastPublishedDt).getTime() : 0;
-        if (timeA !== timeB) {
-          return timeB - timeA; // Most recent published date first
-        }
-        if (b.storiesPublishedCnt !== a.storiesPublishedCnt) {
-          return b.storiesPublishedCnt - a.storiesPublishedCnt;
-        }
-        return a.name.localeCompare(b.name);
-      });
+      // 2. Fetch lightweight cached connection summary in 1 single API call
+      const summaryRows = await taskApi.getMemberConnectionsSummary(resolvedMbrId).catch(() => []);
+      const items: ConnectedMemberItem[] = (summaryRows || []).map((row) => ({
+        mbrId: row.mbrId,
+        name: row.name || 'BackStory Member',
+        location: row.location || '',
+        avatarUrl: row.mbrProfilePic ? resolveMediaUrl(row.mbrProfilePic) : undefined,
+        relationship: row.relationship || 'Connected',
+        storiesPublishedCnt: Number(row.storiesPublishedCnt || 0),
+        lastPublishedDt: row.lastPublishedDt || null,
+      }));
 
       setConnections(items);
     } catch (err) {
@@ -275,6 +172,8 @@ export default function SbMyConnectionsCard({ onClickMember, className = '' }: S
                     <img
                       src={conn.avatarUrl}
                       alt={conn.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full rounded-xl object-cover border border-[#EFECE7]"
                     />
                   ) : (

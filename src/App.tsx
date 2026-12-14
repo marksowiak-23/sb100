@@ -8,7 +8,7 @@
 //             component re-renders when updated.
 // - useEffect: Used to run side effects (fetching data, setting timers, etc.) 
 //              outside of rendering.
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 
 // Import animation tools from motion. AnimatePresence is used to animate components when they are unmounted/removed.
 import { motion, AnimatePresence } from 'motion/react';
@@ -27,42 +27,49 @@ import {
   isAppleOAuthCallbackUrl,
   APPLE_OAUTH_ERROR_STORAGE_KEY
 } from '@/src/services/appleAuth';
+import {
+  consumeAdminSsoTicket,
+  isAdminSsoCallbackUrl,
+  getAdminImpersonationInfo,
+} from '@/src/services/adminSsoAuth';
 import { analytics } from '@/src/services/analytics';
 import { sessionReplayService } from '@/src/services/sessionReplayService';
 import { loadSoundConfig } from '@/src/services/soundService';
 
-// Import our layouts and feature components.
+// Eagerly loaded landing layout & public page (keeps initial Public Page bundle lean)
 import MainLayout from '@/src/layouts/MainLayout';
-import { AdminConnectionSettings, ConnectionSettings, AdminConnectionsPage } from '@/src/features/adminConnectionsPage';
-import { AccountLookup, AdminAccountsPage, AdminUserAdminPage } from '@/src/features/adminUserAdminPage';
-import { PublicPageFeature, SbPublicPageFeature } from '@/src/features/publicPage';
-import { MbrHomePageFeature, SbMbrHomePageFeature } from '@/src/features/mbrHomePage';
-import { MbrStoryFeedPageFeature, SbMbrStoryFeedPageFeature } from '@/src/features/mbrStoryFeedPage';
-import { MbrStoryPageFeature, SbMbrStoryPageFeature } from '@/src/features/mbrStoryPage';
-import { StoryPageFeature, SbStoryPageFeature } from '@/src/features/storyPage';
-import { AuthorPageFeature, MbrAuthorPageFeature, SbMbrAuthorPageFeature } from '@/src/features/mbrAuthorPage';
-import { MbrLogonPageFeature, SbMbrLogonFeature } from '@/src/features/mbrLogonPage';
-import { MbrRegistrationPageFeature, SbMbrRegisterFeature } from '@/src/features/mbrRegistrationPage';
-import { MbrProfileFeature } from '@/src/features/mbrProfilePage';
-import type { ProfileSubTab } from '@/src/features/mbrProfilePage/components/ProfileNavigationMenu';
-import { MbrPreferencesFeature } from '@/src/features/mbrPreferencesPage';
-import { MbrPrivacyFeature } from '@/src/features/mbrPrivacySettingsPage';
-import { MbrConnectionFeature } from '@/src/features/mbrConnectionPage';
-import { MbrMailFeature } from '@/src/features/mbrMailPage';
-import { AdminDb, DbAdminFeature, AdminDbPageFeature } from '@/src/features/adminDbPage';
-import { AdminCacheManagement, AdminCachePage } from '@/src/features/adminCachePage';
-import { AdminMediaManagement, AdminMediaPage } from '@/src/features/adminMediaPage';
-import { AdminPropertiesFeature, SystemPropertiesFeature } from '@/src/features/adminProperties';
-import { AdminPanelsFeature } from '@/src/features/adminPanelsPage';
+import { PublicPageFeature } from '@/src/features/publicPage';
 import { DynamicPanelSlot } from '@/src/components/DynamicPanelSlot';
-import { AdminUserAIUsageFeature } from '@/src/features/adminUserAIUsagePage';
-import { AdminTopicSparksFeature, TopicSparksAdmin, AdminTopicSparksPage } from '@/src/features/adminTopicSparksPage';
-import { MbrStoryBookGeneratorFeature } from '@/src/features/mbrStoryBookGenerator';
-import { MbrPhotoBookFeature } from '@/src/features/mbrPhotoBook';
-import { MbrAccountFeature } from '@/src/features/mbrAccountPage';
-import { MbrSecurityFeature } from '@/src/features/mbrSecurityPage';
-import { MbrHelpFeature } from '@/src/features/mbrHelpPage';
+import type { ProfileSubTab } from '@/src/features/mbrProfilePage/components/ProfileNavigationMenu';
 import type { AccountSubTab } from '@/src/features/mbrAccountPage/components/AccountNavigationMenu';
+
+// Code-split all non-landing feature pages so Public Page visitors never download admin/book/editor bundles upfront
+const ConnectionSettings = lazy(() => import('@/src/features/adminConnectionsPage').then((m) => ({ default: m.ConnectionSettings })));
+const AccountLookup = lazy(() => import('@/src/features/adminUserAdminPage').then((m) => ({ default: m.AccountLookup })));
+const MbrHomePageFeature = lazy(() => import('@/src/features/mbrHomePage').then((m) => ({ default: m.MbrHomePageFeature })));
+const MbrStoryFeedPageFeature = lazy(() => import('@/src/features/mbrStoryFeedPage').then((m) => ({ default: m.MbrStoryFeedPageFeature })));
+const MbrStoryPageFeature = lazy(() => import('@/src/features/mbrStoryPage').then((m) => ({ default: m.MbrStoryPageFeature })));
+const StoryPageFeature = lazy(() => import('@/src/features/storyPage').then((m) => ({ default: m.StoryPageFeature })));
+const MbrAuthorPageFeature = lazy(() => import('@/src/features/mbrAuthorPage').then((m) => ({ default: m.MbrAuthorPageFeature })));
+const MbrLogonPageFeature = lazy(() => import('@/src/features/mbrLogonPage').then((m) => ({ default: m.MbrLogonPageFeature })));
+const MbrRegistrationPageFeature = lazy(() => import('@/src/features/mbrRegistrationPage').then((m) => ({ default: m.MbrRegistrationPageFeature })));
+const MbrProfileFeature = lazy(() => import('@/src/features/mbrProfilePage').then((m) => ({ default: m.MbrProfileFeature })));
+const MbrPreferencesFeature = lazy(() => import('@/src/features/mbrPreferencesPage').then((m) => ({ default: m.MbrPreferencesFeature })));
+const MbrPrivacyFeature = lazy(() => import('@/src/features/mbrPrivacySettingsPage').then((m) => ({ default: m.MbrPrivacyFeature })));
+const MbrConnectionFeature = lazy(() => import('@/src/features/mbrConnectionPage').then((m) => ({ default: m.MbrConnectionFeature })));
+const MbrMailFeature = lazy(() => import('@/src/features/mbrMailPage').then((m) => ({ default: m.MbrMailFeature })));
+const DbAdminFeature = lazy(() => import('@/src/features/adminDbPage').then((m) => ({ default: m.DbAdminFeature })));
+const AdminCacheManagement = lazy(() => import('@/src/features/adminCachePage').then((m) => ({ default: m.AdminCacheManagement })));
+const AdminMediaManagement = lazy(() => import('@/src/features/adminMediaPage').then((m) => ({ default: m.AdminMediaManagement })));
+const AdminPropertiesFeature = lazy(() => import('@/src/features/adminProperties').then((m) => ({ default: m.AdminPropertiesFeature })));
+const AdminPanelsFeature = lazy(() => import('@/src/features/adminPanelsPage').then((m) => ({ default: m.AdminPanelsFeature })));
+const AdminUserAIUsageFeature = lazy(() => import('@/src/features/adminUserAIUsagePage').then((m) => ({ default: m.AdminUserAIUsageFeature })));
+const AdminTopicSparksFeature = lazy(() => import('@/src/features/adminTopicSparksPage').then((m) => ({ default: m.AdminTopicSparksFeature })));
+const MbrStoryBookGeneratorFeature = lazy(() => import('@/src/features/mbrStoryBookGenerator').then((m) => ({ default: m.MbrStoryBookGeneratorFeature })));
+const MbrPhotoBookFeature = lazy(() => import('@/src/features/mbrPhotoBook').then((m) => ({ default: m.MbrPhotoBookFeature })));
+const MbrAccountFeature = lazy(() => import('@/src/features/mbrAccountPage').then((m) => ({ default: m.MbrAccountFeature })));
+const MbrSecurityFeature = lazy(() => import('@/src/features/mbrSecurityPage').then((m) => ({ default: m.MbrSecurityFeature })));
+const MbrHelpFeature = lazy(() => import('@/src/features/mbrHelpPage').then((m) => ({ default: m.MbrHelpFeature })));
 
 
 // Define a TypeScript type to restrict activeTab to only these string values.
@@ -268,6 +275,7 @@ const getInitialNavState = (): InitialNavState => {
 // share the exact same OAuth exchange request without dropping the splash screen.
 let _inFlightGoogleLoginPromise: Promise<Awaited<ReturnType<typeof userManager.loginWithGoogle>>> | null = null;
 let _inFlightAppleLoginPromise: Promise<Awaited<ReturnType<typeof userManager.loginWithApple>>> | null = null;
+let _inFlightAdminSsoPromise: Promise<Awaited<ReturnType<typeof userManager.loginWithAdminSso>>> | null = null;
 
 export default function App() {
   // --- STATE DEFINITIONS ---
@@ -308,9 +316,10 @@ export default function App() {
   });
   const [checkingMaintenance, setCheckingMaintenance] = useState(false);
   const [maintenanceChecked, setMaintenanceChecked] = useState(false);
-  const [completingOAuthProvider, setCompletingOAuthProvider] = useState<'Google' | 'Apple' | null>(() => {
+  const [completingOAuthProvider, setCompletingOAuthProvider] = useState<'Google' | 'Apple' | 'AdminSSO' | null>(() => {
     if (isGoogleOAuthCallbackUrl()) return 'Google';
     if (isAppleOAuthCallbackUrl()) return 'Apple';
+    if (isAdminSsoCallbackUrl()) return 'AdminSSO';
     return null;
   });
   const [authVersion, setAuthVersion] = useState(0);
@@ -452,15 +461,18 @@ export default function App() {
     // Initialize Google Tag Manager & Google Analytics 4
     analytics.init();
 
-    // Initialize Customer Support Session Replay if member is authenticated
-    sessionReplayService.init().catch(() => {});
+    // Initialize Customer Support Session Replay if member is authenticated (skip during Ops simulation)
+    if (!getAdminImpersonationInfo() && !isAdminSsoCallbackUrl()) {
+      sessionReplayService.init().catch(() => {});
+    }
 
     loadHealth();
 
-    // Handle same-window Google & Apple OAuth 2.0 redirect callbacks
+    // Handle same-window Google, Apple, and Operations Admin SSO redirect callbacks
     let isEffectActive = true;
     const googleCallback = consumeGoogleOAuthCallbackParams();
     const appleCallback = !googleCallback ? consumeAppleOAuthCallbackParams() : null;
+    const adminSsoTicket = !googleCallback && !appleCallback ? consumeAdminSsoTicket() : null;
 
     if (googleCallback) {
       if (googleCallback.error) {
@@ -578,6 +590,31 @@ export default function App() {
       } else {
         setCompletingOAuthProvider(null);
       }
+    } else if (adminSsoTicket) {
+      setCompletingOAuthProvider('AdminSSO');
+      if (!_inFlightAdminSsoPromise) {
+        _inFlightAdminSsoPromise = userManager.loginWithAdminSso(adminSsoTicket);
+      }
+      _inFlightAdminSsoPromise
+        .then((result) => {
+          if (!isEffectActive) return;
+          if (result.success && result.user) {
+            try {
+              sessionStorage.setItem('user', JSON.stringify(result.user));
+            } catch {}
+            applyNavigation('mbrHomePage', { replace: true });
+          } else {
+            applyNavigation('publicPage', { skipHistory: true });
+          }
+        })
+        .catch(() => {
+          if (!isEffectActive) return;
+          applyNavigation('publicPage', { skipHistory: true });
+        })
+        .finally(() => {
+          if (!isEffectActive) return;
+          setCompletingOAuthProvider(null);
+        });
     } else {
       setCompletingOAuthProvider(null);
     }
@@ -882,7 +919,9 @@ export default function App() {
         <div className="bg-white border border-[#EFECE7] rounded-3xl px-8 py-7 shadow-xl flex flex-col items-center gap-3.5 text-center max-w-xs w-full">
           <div className="w-9 h-9 rounded-full border-3 border-blue-600 border-t-transparent animate-spin" />
           <p className="font-serif text-base font-bold text-slate-900">
-            Signing in with {completingOAuthProvider}...
+            {completingOAuthProvider === 'AdminSSO'
+              ? 'Launching Member Simulation...'
+              : `Signing in with ${completingOAuthProvider}...`}
           </p>
           <p className="text-xs text-slate-500 font-serif">Preparing your BackStory workspace</p>
         </div>
@@ -976,6 +1015,14 @@ export default function App() {
       {/* AnimatePresence coordinates transition effects between our screens. */}
       {/* mode="wait" ensures the old screen completes its fade-out before the new one fades in. */}
       {/* onExitComplete resets scroll to top ONLY after the old screen has faded out and unmounted. */}
+      <Suspense
+        fallback={
+          <div className="w-full py-20 flex flex-col items-center justify-center gap-3 text-slate-500 font-serif text-sm">
+            <div className="w-7 h-7 rounded-full border-2 border-amber-800/30 border-t-amber-800 animate-spin" />
+            <span>Loading page...</span>
+          </div>
+        }
+      >
       <AnimatePresence
         mode="wait"
         onExitComplete={() => {
@@ -1501,6 +1548,7 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      </Suspense>
     </MainLayout>
   );
 

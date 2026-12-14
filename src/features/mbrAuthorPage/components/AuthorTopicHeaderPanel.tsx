@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
+import AuthorHeaderPanel from './AuthorHeaderPanel';
 import ProfileHeaderPanel from './ProfileHeaderPanel';
 import FamilyHeaderPanel from './FamilyHeaderPanel';
 import RelationshipsHeaderPanel from './RelationshipsHeaderPanel';
@@ -43,6 +44,9 @@ const FALLBACK_CAROUSEL_IMAGES = [
 ];
 
 function getTopicCarouselImages(topicKey: string): string[] {
+  if (topicKey === 'author') {
+    return FALLBACK_CAROUSEL_IMAGES;
+  }
   return [
     `/assets/topic-headers/${topicKey}_1.jpg`,
     `/assets/topic-headers/${topicKey}_2.jpg`,
@@ -54,8 +58,12 @@ function resolveTopicDescriptor(activeSection: string, currentTopicId?: string):
   key: string;
   renderHeader: (innerClassName: string) => React.ReactNode;
 } {
-  const sec = (activeSection || 'Profile').toLowerCase();
+  const sec = (activeSection || '').trim().toLowerCase();
   const topicId = currentTopicId || sec;
+
+  if (!sec) {
+    return { key: 'author', renderHeader: (c) => <AuthorHeaderPanel className={c} /> };
+  }
 
   if (sec === 'profile') {
     return { key: 'profile', renderHeader: (c) => <ProfileHeaderPanel className={c} /> };
@@ -244,6 +252,7 @@ export default function AuthorTopicHeaderPanel({
       return;
     }
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setActiveIndex((prev) => (prev + 1) % images.length);
     }, 6000);
     return () => clearInterval(timer);
@@ -263,6 +272,8 @@ export default function AuthorTopicHeaderPanel({
               src={src}
               alt=""
               aria-hidden="true"
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              decoding="async"
               onError={(e) => {
                 const img = e.currentTarget;
                 const fallback = FALLBACK_CAROUSEL_IMAGES[idx % FALLBACK_CAROUSEL_IMAGES.length];

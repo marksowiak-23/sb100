@@ -10,27 +10,27 @@ import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 const SLIDES = [
   {
-    image: '/carousel_your_story.jpg',
+    image: '/carousel_your_story.webp',
     title: 'Your Story. Finally Written.',
     subtitle: 'Author, organize, and share the chapters of your life — on your terms.'
   },
   {
-    image: '/carousel_shared_memories.jpg',
+    image: '/carousel_shared_memories.webp',
     title: 'Connect Through Shared Memories.',
     subtitle: 'Read life stories from friends, family, and a global community of authors.'
   },
   {
-    image: '/carousel_life_book.jpg',
+    image: '/carousel_life_book.webp',
     title: 'Every Life is a Book Worth Reading.',
     subtitle: 'Uncover the wisdom of your ancestors and document your personal journey.'
   },
   {
-    image: '/carousel_friends_family.jpg',
+    image: '/carousel_friends_family.webp',
     title: 'Share the Stories That Bring Us Together.',
     subtitle: 'Swap memories, share laughs, and celebrate every milestone with the friends and family who lived them with you.'
   },
   {
-    image: '/carousel_contemporary_life.jpg',
+    image: '/carousel_contemporary_life.webp',
     title: 'Live the Adventure. Chronicle the Ride.',
     subtitle: 'From road trips and creative leaps to modern milestones — capture your vibe, your voice, and your life today.'
   }
@@ -39,13 +39,17 @@ const SLIDES = [
 export default function HeroCarousel() {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(0); // -1 for left, 1 for right
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
+    if (isPaused) return;
     const interval = setInterval(() => {
-      handleNext();
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setDirection(1);
+      setIndex((prev) => (prev + 1) % SLIDES.length);
     }, 6000); // Autoplay slide interval of 6 seconds
     return () => clearInterval(interval);
-  }, [index]);
+  }, [isPaused]);
 
   const handleNext = () => {
     setDirection(1);
@@ -74,7 +78,11 @@ export default function HeroCarousel() {
   };
 
   return (
-    <div className="relative w-full h-[170px] md:h-[200px] bg-slate-900 rounded-3xl overflow-hidden shadow-md group border border-[#EFECE7]">
+    <div
+      className="relative w-full h-[170px] md:h-[200px] bg-slate-900 rounded-3xl overflow-hidden shadow-md group border border-[#EFECE7]"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
       {/* --- IMAGE BACKGROUND SLIDES --- */}
       <AnimatePresence initial={false} custom={direction}>
         <motion.div
@@ -95,6 +103,8 @@ export default function HeroCarousel() {
           <img
             src={SLIDES[index].image}
             alt={SLIDES[index].title}
+            fetchPriority={index === 0 ? 'high' : 'auto'}
+            decoding="async"
             className="w-full h-full object-cover object-center"
           />
 

@@ -43,7 +43,7 @@ export default function GroupHeader({
               </div>
               <div>
                 <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                  My Groups
+                  My Connections
                 </h1>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Organize other BackStory members into your personal groups to control sharing and story access permissions.

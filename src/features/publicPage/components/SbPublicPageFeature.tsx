@@ -25,6 +25,7 @@ const DEFAULT_MAX_MEMBER_PROFILES = 80;
 export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, onSelectLogonType }: SbPublicPageFeatureProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [userLocation, setUserLocation] = useState<UserLocation | null>(getCachedUserLocation());
+  const [locationReady, setLocationReady] = useState<boolean>(() => Boolean(getCachedUserLocation()));
   const [proximityEnabled, setProximityEnabled] = useState<boolean>(() => {
     try {
       const saved = sessionStorage.getItem('sb_public_proximity_enabled');
@@ -80,14 +81,23 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
     } catch {}
   }, []);
 
-  // Detect user location on initial mount
+  // Detect user location on initial mount (race with 350ms cap so cold loads fire 1 GET /mbrs instead of 2)
   useEffect(() => {
     let isMounted = true;
-    detectUserLocation().then((loc) => {
-      if (isMounted && loc) {
-        setUserLocation(loc);
-      }
-    });
+    const timeoutId = setTimeout(() => {
+      if (isMounted) setLocationReady(true);
+    }, 350);
+
+    detectUserLocation()
+      .then((loc) => {
+        if (isMounted && loc) {
+          setUserLocation(loc);
+        }
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+        if (isMounted) setLocationReady(true);
+      });
 
     const handleLocUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<UserLocation | null>;
@@ -99,6 +109,7 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
     window.addEventListener('user_location:detected', handleLocUpdate);
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
       window.removeEventListener('user_location:detected', handleLocUpdate);
     };
   }, []);
@@ -114,6 +125,9 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
   const prevSearchQueryRef = useRef(searchQuery);
   const maxProfilesRef = useRef(maxProfiles);
   maxProfilesRef.current = maxProfiles;
+  const membersCountRef = useRef(members.length);
+  membersCountRef.current = members.length;
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Clamp currently loaded members if maxProfiles is dynamically lowered below current count
   useEffect(() => {
@@ -128,12 +142,16 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
 
   // Fetch initial batch of members on load or when searchQuery / userLocation / proximityEnabled changes
   useEffect(() => {
+    if (!locationReady) return;
     let isCancelled = false;
     const controller = new AbortController();
     const isQueryChange = searchQuery !== prevSearchQueryRef.current;
     prevSearchQueryRef.current = searchQuery;
 
-    setLoading(true);
+    // Only show full-feed loading spinner on initial empty load or active search query change
+    if (membersCountRef.current === 0 || isQueryChange) {
+      setLoading(true);
+    }
     setHasMore(true);
 
     const runSearch = async () => {
@@ -186,7 +204,7 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [searchQuery, userLocation?.label, userLocation?.latitude, userLocation?.longitude, proximityEnabled]);
+  }, [locationReady, searchQuery, userLocation?.label, userLocation?.latitude, userLocation?.longitude, proximityEnabled]);
 
   // Handler to fetch another batch of members up to maxProfiles
   const handleLoadMore = useCallback(async () => {
@@ -238,23 +256,24 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
     }
   }, [loading, loadingMore, hasMore, searchQuery, userLocation, proximityEnabled, members.length, maxProfiles]);
 
-  // Infinite scroll listener: auto-fetch another 5 members when scrolling to the bottom until AUTO_SCROLL_LIMIT (or maxProfiles) is reached
+  // Infinite scroll via IntersectionObserver (zero scroll-tick layout reflows)
   useEffect(() => {
-    const handleScroll = () => {
-      if (loading || loadingMore || !hasMore) return;
-      const autoLimit = Math.min(AUTO_SCROLL_LIMIT, maxProfiles);
-      if (members.length >= autoLimit) return; // Stop auto-scrolling once autoLimit is loaded
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    if (loading || loadingMore || !hasMore) return;
+    const autoLimit = Math.min(AUTO_SCROLL_LIMIT, maxProfiles);
+    if (members.length >= autoLimit) return;
 
-      const scrollPosition = window.innerHeight + window.scrollY;
-      const threshold = document.documentElement.scrollHeight - 300;
-
-      if (scrollPosition >= threshold) {
-        handleLoadMore();
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          handleLoadMore();
+        }
+      },
+      { rootMargin: '300px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
   }, [handleLoadMore, loading, loadingMore, hasMore, members.length, maxProfiles]);
 
   return (
@@ -272,11 +291,11 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
           "@type": "CollectionPage",
           "name": "BackStory Community Stories & Voices",
           "description": "Explore real stories, creative journeys, and personal adventures from people of all ages.",
-          "url": "https://backstory.ai/explore",
+          "url": "https://www.realbackstory.com",
           "provider": {
             "@type": "Organization",
-            "name": "StoryBook",
-            "url": "https://storybook.ai"
+            "name": "BackStory",
+            "url": "https://www.realbackstory.com"
           }
         }}
       />
@@ -308,6 +327,7 @@ export default function SbPublicPageFeature({ setActiveTab, onClickReadStory, on
             setActiveTab={setActiveTab}
             onSelectLogonType={onSelectLogonType}
           />
+          <div ref={loadMoreSentinelRef} className="h-1 w-full" aria-hidden="true" />
         </div>
 
         {/* Right Column Section: Memoir publishing programs, sponsors, legal details */}

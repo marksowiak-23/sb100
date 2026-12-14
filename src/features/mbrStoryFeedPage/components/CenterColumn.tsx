@@ -16,6 +16,8 @@ interface CenterColumnProps {
   loading: boolean;
   loadingMore: boolean;
   hasMore: boolean;
+  isDesktop?: boolean;
+  loadMoreSentinelRef?: React.RefObject<HTMLDivElement | null>;
   readStoryIds?: Set<string>;
   connectionsOnly?: boolean;
   setConnectionsOnly?: (val: boolean) => void;
@@ -35,6 +37,8 @@ export default function CenterColumn({
   loading,
   loadingMore,
   hasMore,
+  isDesktop = true,
+  loadMoreSentinelRef,
   readStoryIds,
   connectionsOnly = true,
   setConnectionsOnly,
@@ -58,24 +62,27 @@ export default function CenterColumn({
 
       {/* Feed Sub-Headers: Desktop vs Mobile */}
       <div data-coach-mark="feed-filters">
-        <StoryFeedSubHeaderPanel
-          storiesCount={stories.length}
-          connectionsOnly={connectionsOnly}
-          setConnectionsOnly={setConnectionsOnly}
-          readFilterMode={readFilterMode}
-          onReadFilterModeChange={onReadFilterModeChange}
-          hiddenReadCount={hiddenReadCount}
-          totalReadCount={totalReadCount}
-        />
-        <StoryFeedMobileSubHeaderPanel
-          storiesCount={stories.length}
-          connectionsOnly={connectionsOnly}
-          setConnectionsOnly={setConnectionsOnly}
-          readFilterMode={readFilterMode}
-          onReadFilterModeChange={onReadFilterModeChange}
-          hiddenReadCount={hiddenReadCount}
-          totalReadCount={totalReadCount}
-        />
+        {isDesktop ? (
+          <StoryFeedSubHeaderPanel
+            storiesCount={stories.length}
+            connectionsOnly={connectionsOnly}
+            setConnectionsOnly={setConnectionsOnly}
+            readFilterMode={readFilterMode}
+            onReadFilterModeChange={onReadFilterModeChange}
+            hiddenReadCount={hiddenReadCount}
+            totalReadCount={totalReadCount}
+          />
+        ) : (
+          <StoryFeedMobileSubHeaderPanel
+            storiesCount={stories.length}
+            connectionsOnly={connectionsOnly}
+            setConnectionsOnly={setConnectionsOnly}
+            readFilterMode={readFilterMode}
+            onReadFilterModeChange={onReadFilterModeChange}
+            hiddenReadCount={hiddenReadCount}
+            totalReadCount={totalReadCount}
+          />
+        )}
       </div>
 
       {/* Loading Skeleton */}
@@ -130,6 +137,7 @@ export default function CenterColumn({
             <div key={story.mbrStoryId} data-coach-mark={idx === 0 ? 'feed-story-card' : undefined}>
               <MbrStoryFeedStoryPanel
                 story={story}
+                isFirstCard={idx === 0}
                 isRead={readStoryIds ? readStoryIds.has(story.mbrStoryId) : false}
                 onClickReadStory={onClickReadStory}
                 onClickViewAuthor={onClickViewAuthor}
@@ -158,6 +166,11 @@ export default function CenterColumn({
             You have seen all the published stories from your feed.
           </p>
         </div>
+      )}
+
+      {/* IntersectionObserver sentinel for automatic pagination */}
+      {!loading && !loadingMore && hasMore && stories.length > 0 && loadMoreSentinelRef && (
+        <div ref={loadMoreSentinelRef} className="h-1 w-full" aria-hidden="true" />
       )}
 
       {/* Manual Load More Button fallback if not triggered by scroll */}

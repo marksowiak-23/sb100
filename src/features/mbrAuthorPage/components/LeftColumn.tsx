@@ -22,6 +22,7 @@ export default function LeftColumn({ activeSection, setActiveSection }: LeftColu
       <MbrStoryIndexPanel
         activeSection={activeSection}
         setActiveSection={setActiveSection}
+        persistCollapseState={true}
       />
 
       {/* --- MEMBER STATS CARD (Desktop only) --- */}

@@ -11,11 +11,22 @@ class SessionReplayService {
   private totalErrorsRecorded = 0;
   private startTime = 0;
   private flushTimer: any = null;
+  private initialFlushTimer: any = null;
   private isFlushing = false;
+  private isInitializing = false;
   private isEnabled = true;
 
   public async init(explicitMbrId?: string): Promise<void> {
-    if (this.stopRecordingFn) return;
+    if (this.stopRecordingFn || this.isInitializing) return;
+    this.isInitializing = true;
+    try {
+      await this._initInternal(explicitMbrId);
+    } finally {
+      this.isInitializing = false;
+    }
+  }
+
+  private async _initInternal(explicitMbrId?: string): Promise<void> {
 
     // Resolve member ID if not explicitly provided
     let resolvedMbrId = explicitMbrId;
@@ -103,24 +114,29 @@ class SessionReplayService {
     const browserName = this.detectBrowser(userAgent);
     const osName = this.detectOS(userAgent);
 
-    // Register initial session record in sb-api
-    sessionReplayApi.startSession({
-      mbrId: this.mbrId,
-      sessionGuid: this.sessionGuid,
-      deviceTypeCd,
-      browserName,
-      osName,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      initialUrl: window.location.pathname + window.location.search,
-      gcsPrefix: `session_replays/${this.sessionGuid}/`,
-      metadataJson: {
-        referrer: document.referrer,
-        screenRes: `${window.screen.width}x${window.screen.height}`
-      }
-    }).catch(err => {
-      console.warn('[SessionReplay] Failed to register session start:', err);
-    });
+    // Register initial session record in sb-api and wait for confirmation
+    // before starting recording or scheduling PATCH /complete flushes.
+    try {
+      await sessionReplayApi.startSession({
+        mbrId: this.mbrId,
+        sessionGuid: this.sessionGuid,
+        deviceTypeCd,
+        browserName,
+        osName,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        initialUrl: window.location.pathname + window.location.search,
+        gcsPrefix: `session_replays/${this.sessionGuid}/`,
+        metadataJson: {
+          referrer: document.referrer,
+          screenRes: `${window.screen.width}x${window.screen.height}`
+        }
+      });
+    } catch (err) {
+      console.warn('[SessionReplay] Failed to register session start; skipping recording:', err);
+      this.sessionGuid = null;
+      return;
+    }
 
     // Attach global window error listener to track client exceptions
     window.addEventListener('error', this.handleWindowError);
@@ -161,7 +177,8 @@ class SessionReplayService {
       }) || null;
 
       // Immediate initial flush of the full DOM snapshot after 1.5 seconds, then every 5 seconds
-      setTimeout(() => {
+      this.initialFlushTimer = setTimeout(() => {
+        this.initialFlushTimer = null;
         this.flushBuffer(false);
       }, 1500);
 
@@ -245,9 +262,25 @@ class SessionReplayService {
         errorCount: this.totalErrorsRecorded,
         ...(isFinal ? { endTs: new Date().toISOString() } : {})
       });
-    } catch (err) {
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 0;
+      const msg = String(err?.message || '').toLowerCase();
+      const isTerminal4xx =
+        (status >= 400 && status < 500) ||
+        msg.includes('session replay not found') ||
+        msg.includes('status: 404');
+
+      if (isTerminal4xx) {
+        console.warn(
+          `[SessionReplay] Terminal HTTP ${status || 404} for session ${this.sessionGuid}; stopping recorder without retrying.`
+        );
+        this.eventBuffer = [];
+        this.stop(true);
+        return;
+      }
+
       console.warn('[SessionReplay] Failed to flush chunk:', err);
-      // Re-queue events if network upload failed (except on final exit)
+      // Re-queue events only for transient network/5xx errors (except on final exit)
       if (!isFinal) {
         this.eventBuffer.unshift(...eventsToFlush);
       }
@@ -256,7 +289,7 @@ class SessionReplayService {
     }
   }
 
-  public stop(): void {
+  public stop(skipFinalFlush = false): void {
     if (this.stopRecordingFn) {
       try {
         this.stopRecordingFn();
@@ -264,6 +297,11 @@ class SessionReplayService {
         // ignore
       }
       this.stopRecordingFn = null;
+    }
+
+    if (this.initialFlushTimer) {
+      clearTimeout(this.initialFlushTimer);
+      this.initialFlushTimer = null;
     }
 
     if (this.flushTimer) {
@@ -275,6 +313,12 @@ class SessionReplayService {
     window.removeEventListener('unhandledrejection', this.handlePromiseRejection);
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+
+    if (skipFinalFlush) {
+      this.sessionGuid = null;
+      this.eventBuffer = [];
+      return;
+    }
 
     if (this.sessionGuid) {
       this.flushBuffer(true).catch(() => {});

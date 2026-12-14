@@ -34,7 +34,7 @@ export default function ManageConnectionsMenu({
 
       <AdminComponentTag name="ManageConnectionsMenu.tsx" />
 
-      {/* Top Level Item: My Connections (Above Manage Header) */}
+      {/* Top Level Item: Make Connections (Above Manage Header) */}
       <div className="pb-3 mb-2 border-b border-slate-100 dark:border-slate-800">
         <button
           type="button"
@@ -55,18 +55,8 @@ export default function ManageConnectionsMenu({
             >
               <Users className="w-4 h-4" />
             </div>
-            <span>My Connections</span>
+            <span>Make Connections</span>
           </div>
-
-          <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-sans font-semibold transition-colors ${
-              activeSection === 'my-connections'
-                ? 'bg-blue-200/60 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            {connectionsCount}
-          </span>
         </button>
       </div>
 
@@ -80,7 +70,7 @@ export default function ManageConnectionsMenu({
 
       {/* Navigation Items List under Manage my Connections */}
       <nav className="space-y-1.5" aria-label="Manage Connections Navigation">
-        {/* Item 1: My Groups */}
+        {/* Item 1: My Connections */}
         <button
           type="button"
           onClick={() => onSelectSection('groups')}
@@ -100,7 +90,7 @@ export default function ManageConnectionsMenu({
             >
               <Users className="w-4 h-4" />
             </div>
-            <span>My Groups</span>
+            <span>My Connections</span>
           </div>
 
           <span

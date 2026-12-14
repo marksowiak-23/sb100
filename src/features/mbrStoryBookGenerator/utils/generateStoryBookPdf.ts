@@ -24,6 +24,7 @@ export interface GenerateStoryBookPdfOptions {
   book: Partial<MbrStoryBook>;
   chapters: StoryBookChapterInput[];
   mode?: 'full' | 'pod-interior' | 'cover-spread';
+  returnBlob?: boolean;
 }
 
 interface TrimSpec {
@@ -207,6 +208,81 @@ async function loadImageAsDataUrl(url?: string | null): Promise<{ dataUrl: strin
   }
 }
 
+/**
+ * Center-crops an image using CSS `object-cover` math onto an offscreen canvas
+ * matching the exact target aspect ratio so jsPDF `addImage` renders with zero
+ * stretching or distortion (identical to the Live Book Preview).
+ */
+async function cropImageToCoverBox(
+  img: { dataUrl: string; width: number; height: number },
+  targetWidthPt: number,
+  targetHeightPt: number,
+  options?: { oval?: boolean; bgRgb?: [number, number, number] }
+): Promise<string> {
+  try {
+    const imageEl = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = img.dataUrl;
+    });
+
+    const natW = imageEl.naturalWidth || img.width || 600;
+    const natH = imageEl.naturalHeight || img.height || 400;
+    const targetRatio = targetWidthPt / targetHeightPt;
+    const srcRatio = natW / natH;
+
+    let sx = 0;
+    let sy = 0;
+    let sw = natW;
+    let sh = natH;
+    if (srcRatio > targetRatio) {
+      sw = natH * targetRatio;
+      sx = (natW - sw) / 2;
+    } else if (srcRatio < targetRatio) {
+      sh = natW / targetRatio;
+      sy = (natH - sh) / 2;
+    }
+
+    // ~288 DPI print-grade canvas capped at 2400px on the longest edge
+    const maxDim = 2400;
+    let canvasW = Math.max(1, Math.round(targetWidthPt * 4));
+    let canvasH = Math.max(1, Math.round(targetHeightPt * 4));
+    if (Math.max(canvasW, canvasH) > maxDim) {
+      const scale = maxDim / Math.max(canvasW, canvasH);
+      canvasW = Math.max(1, Math.round(canvasW * scale));
+      canvasH = Math.max(1, Math.round(canvasH * scale));
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return img.dataUrl;
+
+    if (options?.bgRgb) {
+      ctx.fillStyle = `rgb(${options.bgRgb[0]}, ${options.bgRgb[1]}, ${options.bgRgb[2]})`;
+      ctx.fillRect(0, 0, canvasW, canvasH);
+    }
+
+    if (options?.oval) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(canvasW / 2, canvasH / 2, canvasW / 2, canvasH / 2, 0, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(imageEl, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(imageEl, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
+    }
+
+    return canvas.toDataURL('image/jpeg', 0.94);
+  } catch {
+    return img.dataUrl;
+  }
+}
+
 function cleanStoryParagraphs(rawContent: string): string[] {
   if (!rawContent) return [];
   const normalized = rawContent
@@ -220,17 +296,89 @@ function cleanStoryParagraphs(rawContent: string): string[] {
     .filter(Boolean);
 }
 
+const embeddedFontBase64Cache = new Map<string, string>();
+
+const EMBEDDED_FONT_FAMILIES: Record<
+  'times' | 'helvetica' | 'courier',
+  { familyName: string; filePrefix: string }
+> = {
+  times: { familyName: 'LiberationSerif', filePrefix: 'LiberationSerif' },
+  helvetica: { familyName: 'LiberationSans', filePrefix: 'LiberationSans' },
+  courier: { familyName: 'LiberationMono', filePrefix: 'LiberationMono' },
+};
+
+const EMBEDDED_FONT_STYLES: Array<{ style: 'normal' | 'bold' | 'italic' | 'bolditalic'; suffix: string }> = [
+  { style: 'normal', suffix: 'Regular' },
+  { style: 'bold', suffix: 'Bold' },
+  { style: 'italic', suffix: 'Italic' },
+  { style: 'bolditalic', suffix: 'BoldItalic' },
+];
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  const chunks: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(chunks.join(''));
+}
+
+async function fetchFontBase64(filename: string): Promise<string> {
+  const cached = embeddedFontBase64Cache.get(filename);
+  if (cached) return cached;
+  const resp = await fetch(`/fonts/${filename}`);
+  if (!resp.ok) {
+    throw new Error(`Failed to load embedded PDF font '/fonts/${filename}' (${resp.status})`);
+  }
+  const buf = await resp.arrayBuffer();
+  const b64 = arrayBufferToBase64(buf);
+  embeddedFontBase64Cache.set(filename, b64);
+  return b64;
+}
+
+/**
+ * Registers and embeds all 4 TrueType styles (normal, bold, italic, bolditalic)
+ * into a jsPDF instance so 100% of fonts in the generated PDF are embedded
+ * (strictly required by Lulu Direct Print-on-Demand preflight).
+ */
+async function registerEmbeddedBookFont(
+  doc: jsPDF,
+  requestedFamily: 'times' | 'helvetica' | 'courier'
+): Promise<string> {
+  const spec = EMBEDDED_FONT_FAMILIES[requestedFamily] || EMBEDDED_FONT_FAMILIES.times;
+  try {
+    const loaded = await Promise.all(
+      EMBEDDED_FONT_STYLES.map(async ({ style, suffix }) => {
+        const filename = `${spec.filePrefix}-${suffix}.ttf`;
+        const b64 = await fetchFontBase64(filename);
+        return { style, filename, b64 };
+      })
+    );
+    for (const { style, filename, b64 } of loaded) {
+      doc.addFileToVFS(filename, b64);
+      doc.addFont(filename, spec.familyName, style);
+    }
+    doc.setFont(spec.familyName, 'normal');
+    return spec.familyName;
+  } catch (err) {
+    console.warn('Could not load embedded TTF fonts; falling back to standard PDF font:', err);
+    return requestedFamily;
+  }
+}
+
 export async function generateStoryBookPdf({
   book,
   chapters,
   mode = 'full',
-}: GenerateStoryBookPdfOptions): Promise<void> {
+  returnBlob = false,
+}: GenerateStoryBookPdfOptions): Promise<Blob | void> {
   const trimCode = book.bookTrimSizeCd || 'TRADE_6X9';
   const trim = TRIM_SPECS[trimCode] || TRIM_SPECS.TRADE_6X9;
   const themeCode = book.bookCoverThemeCd || 'AMBER';
   const palette = COVER_THEME_PALETTES[themeCode] || COVER_THEME_PALETTES.AMBER;
   const coverLayout = book.bookCoverLayoutCd || 'CLASSIC_FRAME';
-  const fontName = (book.bookFontFamilyCd || 'times') as 'times' | 'helvetica' | 'courier';
+  const requestedFont = (book.bookFontFamilyCd || 'times') as 'times' | 'helvetica' | 'courier';
   const baseFontSize = Number(book.bookFontSizePt) || 11;
   const lineHeight = Math.round(baseFontSize * 1.55 * 10) / 10;
 
@@ -255,7 +403,11 @@ export async function generateStoryBookPdf({
     orientation: 'portrait',
     unit: 'pt',
     format: [trim.width, trim.height],
+    putOnlyUsedFonts: true,
   });
+
+  // Embed TrueType font family so Lulu POD preflight passes 100% font-embedding checks
+  const fontName = await registerEmbeddedBookFont(doc, requestedFont);
 
   const pageWidth = trim.width;
   const pageHeight = trim.height;
@@ -338,9 +490,12 @@ export async function generateStoryBookPdf({
     doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
     if (coverLayout === 'HERO_BLEED' && coverImg) {
-      // Draw cover photo filling top 62% of cover
+      // Draw cover photo filling top 58% of cover with object-cover center crop (no distortion)
       const heroH = pageHeight * 0.58;
-      doc.addImage(coverImg.dataUrl, 'JPEG', 0, 0, pageWidth, heroH, undefined, 'FAST');
+      const croppedHero = await cropImageToCoverBox(coverImg, pageWidth, heroH, {
+        bgRgb: palette.secondaryBgRgb,
+      });
+      doc.addImage(croppedHero, 'JPEG', 0, 0, pageWidth, heroH, undefined, 'FAST');
       // Bottom band
       doc.setFillColor(...palette.bgRgb);
       doc.rect(0, heroH, pageWidth, pageHeight - heroH, 'F');
@@ -406,24 +561,30 @@ export async function generateStoryBookPdf({
         y += subLines.length * 16 + 16;
       }
 
-      // Centered framed portrait
-      const boxW = Math.min(200, pageWidth - 140);
-      const boxH = boxW * 1.15;
+      // Centered oval medallion portrait matching Live Book Preview (w-36 h-44)
+      const boxW = Math.min(180, pageWidth - 140);
+      const boxH = boxW * (44 / 36);
       const boxX = (pageWidth - boxW) / 2;
       const boxY = Math.max(y + 12, pageHeight * 0.40);
+      const centerX = boxX + boxW / 2;
+      const centerY = boxY + boxH / 2;
       doc.setFillColor(...palette.secondaryBgRgb);
-      doc.rect(boxX - 5, boxY - 5, boxW + 10, boxH + 10, 'F');
-      doc.setDrawColor(...palette.accentRgb);
-      doc.setLineWidth(1.5);
-      doc.rect(boxX - 5, boxY - 5, boxW + 10, boxH + 10, 'S');
+      doc.ellipse(centerX, centerY, boxW / 2 + 5, boxH / 2 + 5, 'F');
       if (coverImg) {
-        doc.addImage(coverImg.dataUrl, 'JPEG', boxX, boxY, boxW, boxH, undefined, 'FAST');
+        const croppedOval = await cropImageToCoverBox(coverImg, boxW, boxH, {
+          oval: true,
+          bgRgb: palette.secondaryBgRgb,
+        });
+        doc.addImage(croppedOval, 'JPEG', boxX, boxY, boxW, boxH, undefined, 'FAST');
       } else {
         doc.setFont(fontName, 'italic');
         doc.setFontSize(10);
         doc.setTextColor(...palette.mutedTextRgb);
-        doc.text('Family Heirloom Edition', pageWidth / 2, boxY + boxH / 2, { align: 'center' });
+        doc.text('Family Heirloom Edition', pageWidth / 2, centerY, { align: 'center' });
       }
+      doc.setDrawColor(...palette.accentRgb);
+      doc.setLineWidth(1.5);
+      doc.ellipse(centerX, centerY, boxW / 2 + 5, boxH / 2 + 5, 'S');
 
       doc.setFont(fontName, 'bold');
       doc.setFontSize(13);
@@ -460,6 +621,19 @@ export async function generateStoryBookPdf({
         doc.setTextColor(...palette.mutedTextRgb);
         const subLines = doc.splitTextToSize(bookSubtitle, pageWidth - 110);
         doc.text(subLines, 58, y);
+        y += subLines.length * 18 + 24;
+      }
+
+      if (coverImg) {
+        const imgSize = Math.min(140, pageWidth - 140);
+        const imgY = Math.max(y, pageHeight * 0.52);
+        const croppedSq = await cropImageToCoverBox(coverImg, imgSize, imgSize, {
+          bgRgb: palette.secondaryBgRgb,
+        });
+        doc.setDrawColor(...palette.accentRgb);
+        doc.setLineWidth(1);
+        doc.rect(58 - 2, imgY - 2, imgSize + 4, imgSize + 4);
+        doc.addImage(croppedSq, 'JPEG', 58, imgY, imgSize, imgSize, undefined, 'FAST');
       }
 
       doc.setFont(fontName, 'normal');
@@ -506,14 +680,16 @@ export async function generateStoryBookPdf({
       }
 
       if (coverImg) {
-        const imgW = Math.min(180, pageWidth - 140);
-        const imgH = imgW * 0.75;
-        const imgX = (pageWidth - imgW) / 2;
+        const imgSize = Math.min(165, pageWidth - 140);
+        const imgX = (pageWidth - imgSize) / 2;
         const imgY = Math.max(y + 10, pageHeight * 0.48);
+        const croppedSq = await cropImageToCoverBox(coverImg, imgSize, imgSize, {
+          bgRgb: palette.secondaryBgRgb,
+        });
         doc.setDrawColor(...palette.accentRgb);
         doc.setLineWidth(1);
-        doc.rect(imgX - 3, imgY - 3, imgW + 6, imgH + 6);
-        doc.addImage(coverImg.dataUrl, 'JPEG', imgX, imgY, imgW, imgH, undefined, 'FAST');
+        doc.rect(imgX - 3, imgY - 3, imgSize + 6, imgSize + 6);
+        doc.addImage(croppedSq, 'JPEG', imgX, imgY, imgSize, imgSize, undefined, 'FAST');
       }
 
       doc.setFont(fontName, 'bold');
@@ -1175,6 +1351,9 @@ export async function generateStoryBookPdf({
     .replace(/^_+|_+$/g, '')
     .toLowerCase();
   const suffix = mode === 'pod-interior' ? 'pod_interior' : 'complete_book';
+  if (returnBlob) {
+    return doc.output('blob');
+  }
   doc.save(`${safeSlug || 'storybook'}_${suffix}.pdf`);
 }
 
@@ -1182,18 +1361,20 @@ export interface GenerateStoryBookCoverSpreadOptions {
   book: Partial<MbrStoryBook>;
   pageCount: number;
   bindingType?: 'HARDCOVER' | 'PAPERBACK';
+  returnBlob?: boolean;
 }
 
 export async function generateStoryBookCoverSpread({
   book,
   pageCount,
   bindingType = 'HARDCOVER',
-}: GenerateStoryBookCoverSpreadOptions): Promise<void> {
+  returnBlob = false,
+}: GenerateStoryBookCoverSpreadOptions): Promise<Blob | void> {
   const trimCode = book.bookTrimSizeCd || 'TRADE_6X9';
   const trim = TRIM_SPECS[trimCode] || TRIM_SPECS.TRADE_6X9;
   const themeCode = book.bookCoverThemeCd || 'AMBER';
   const palette = COVER_THEME_PALETTES[themeCode] || COVER_THEME_PALETTES.AMBER;
-  const fontName = (book.bookFontFamilyCd || 'times') as 'times' | 'helvetica' | 'courier';
+  const requestedFont = (book.bookFontFamilyCd || 'times') as 'times' | 'helvetica' | 'courier';
   const coverLayout = book.bookCoverLayoutCd || 'CLASSIC_FRAME';
 
   const bookTitle = (book.bookTitle || 'My Life Stories').trim();
@@ -1224,7 +1405,11 @@ export async function generateStoryBookCoverSpread({
     orientation: 'landscape',
     unit: 'pt',
     format: [spreadWidth, spreadHeight],
+    putOnlyUsedFonts: true,
   });
+
+  // Embed TrueType font family so Lulu POD preflight passes 100% font-embedding checks
+  const fontName = await registerEmbeddedBookFont(doc, requestedFont);
 
   // Background across whole spread
   doc.setFillColor(...palette.bgRgb);
@@ -1312,10 +1497,13 @@ export async function generateStoryBookCoverSpread({
   const frontPageHeight = trim.height;
 
   if (coverLayout === 'HERO_BLEED' && coverImg) {
-    // Cover photo filling top 58% of front cover panel
+    // Cover photo filling top 58% of front cover panel with object-cover center crop (no distortion)
     const heroH = frontPageHeight * 0.58;
+    const croppedHero = await cropImageToCoverBox(coverImg, frontPageWidth, heroH, {
+      bgRgb: palette.secondaryBgRgb,
+    });
     doc.addImage(
-      coverImg.dataUrl,
+      croppedHero,
       'JPEG',
       frontCoverLeft,
       bleed,
@@ -1387,24 +1575,30 @@ export async function generateStoryBookCoverSpread({
       y += subLines.length * 15 + 14;
     }
 
-    // Centered framed portrait photograph
-    const boxW = Math.min(180, frontPageWidth - 120);
-    const boxH = boxW * 1.15;
+    // Centered oval medallion portrait matching Live Book Preview (w-36 h-44)
+    const boxW = Math.min(170, frontPageWidth - 120);
+    const boxH = boxW * (44 / 36);
     const boxX = frontCoverLeft + (frontPageWidth - boxW) / 2;
     const boxY = Math.max(y + 8, bleed + frontPageHeight * 0.4);
+    const medCenterX = boxX + boxW / 2;
+    const medCenterY = boxY + boxH / 2;
     doc.setFillColor(...palette.secondaryBgRgb);
-    doc.rect(boxX - 5, boxY - 5, boxW + 10, boxH + 10, 'F');
-    doc.setDrawColor(...palette.accentRgb);
-    doc.setLineWidth(1.5);
-    doc.rect(boxX - 5, boxY - 5, boxW + 10, boxH + 10, 'S');
+    doc.ellipse(medCenterX, medCenterY, boxW / 2 + 5, boxH / 2 + 5, 'F');
     if (coverImg) {
-      doc.addImage(coverImg.dataUrl, 'JPEG', boxX, boxY, boxW, boxH, undefined, 'FAST');
+      const croppedOval = await cropImageToCoverBox(coverImg, boxW, boxH, {
+        oval: true,
+        bgRgb: palette.secondaryBgRgb,
+      });
+      doc.addImage(croppedOval, 'JPEG', boxX, boxY, boxW, boxH, undefined, 'FAST');
     } else {
       doc.setFont(fontName, 'italic');
       doc.setFontSize(9.5);
       doc.setTextColor(...palette.mutedTextRgb);
-      doc.text('Family Heirloom Edition', frontCenterX, boxY + boxH / 2, { align: 'center' });
+      doc.text('Family Heirloom Edition', frontCenterX, medCenterY, { align: 'center' });
     }
+    doc.setDrawColor(...palette.accentRgb);
+    doc.setLineWidth(1.5);
+    doc.ellipse(medCenterX, medCenterY, boxW / 2 + 5, boxH / 2 + 5, 'S');
 
     doc.setFont(fontName, 'bold');
     doc.setFontSize(12);
@@ -1441,6 +1635,19 @@ export async function generateStoryBookCoverSpread({
       doc.setTextColor(...palette.mutedTextRgb);
       const subLines = doc.splitTextToSize(bookSubtitle, frontPageWidth - 90);
       doc.text(subLines, frontCoverLeft + 48, y);
+      y += subLines.length * 16 + 22;
+    }
+
+    if (coverImg) {
+      const imgSize = Math.min(130, frontPageWidth - 120);
+      const imgY = Math.max(y, bleed + frontPageHeight * 0.52);
+      const croppedSq = await cropImageToCoverBox(coverImg, imgSize, imgSize, {
+        bgRgb: palette.secondaryBgRgb,
+      });
+      doc.setDrawColor(...palette.accentRgb);
+      doc.setLineWidth(1);
+      doc.rect(frontCoverLeft + 48 - 2, imgY - 2, imgSize + 4, imgSize + 4);
+      doc.addImage(croppedSq, 'JPEG', frontCoverLeft + 48, imgY, imgSize, imgSize, undefined, 'FAST');
     }
 
     doc.setFont(fontName, 'normal');
@@ -1487,16 +1694,18 @@ export async function generateStoryBookCoverSpread({
       y += subLines.length * 16 + 18;
     }
 
-    // Centered framed photo if uploaded
+    // Centered square framed photo matching Live Book Preview (w-36 h-36, object-cover)
     if (coverImg) {
-      const imgW = Math.min(160, frontPageWidth - 120);
-      const imgH = imgW * 0.75;
-      const imgX = frontCoverLeft + (frontPageWidth - imgW) / 2;
+      const imgSize = Math.min(155, frontPageWidth - 120);
+      const imgX = frontCoverLeft + (frontPageWidth - imgSize) / 2;
       const imgY = Math.max(y + 8, bleed + frontPageHeight * 0.46);
+      const croppedSq = await cropImageToCoverBox(coverImg, imgSize, imgSize, {
+        bgRgb: palette.secondaryBgRgb,
+      });
       doc.setDrawColor(...palette.accentRgb);
       doc.setLineWidth(1);
-      doc.rect(imgX - 3, imgY - 3, imgW + 6, imgH + 6);
-      doc.addImage(coverImg.dataUrl, 'JPEG', imgX, imgY, imgW, imgH, undefined, 'FAST');
+      doc.rect(imgX - 3, imgY - 3, imgSize + 6, imgSize + 6);
+      doc.addImage(croppedSq, 'JPEG', imgX, imgY, imgSize, imgSize, undefined, 'FAST');
     }
 
     doc.setFont(fontName, 'bold');
@@ -1509,6 +1718,9 @@ export async function generateStoryBookCoverSpread({
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .toLowerCase();
+  if (returnBlob) {
+    return doc.output('blob');
+  }
   doc.save(`${safeSlug || 'storybook'}_lulu_cover_spread.pdf`);
 }
 

@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import LeftColumn from './LeftColumn';
 import CenterColumn from './CenterColumn';
 import RightColumn from './RightColumn';
 import { FeedStoryItem } from './MbrStoryFeedStoryPanel';
 import { ReadFilterMode } from './StoryFeedSubHeaderPanel';
-import { MEMBER_STORIES } from '@/src/features/publicPage/constants/memberData';
-import { taskApi, resolveMediaUrl, MbrStory } from '@/src/services/api';
+import { taskApi, resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import PageSeo from '@/src/components/PageSeo';
 import { useCoachMarks } from '@/src/features/coachMarks';
@@ -23,6 +22,13 @@ interface SbMbrStoryFeedPageFeatureProps {
 }
 
 const PAGE_SIZE = 5;
+const FEED_CACHE_MAX_ITEMS = 25;
+
+function saveFeedCache(cacheKey: string, stories: FeedStoryItem[]) {
+  try {
+    sessionStorage.setItem(cacheKey, JSON.stringify(stories.slice(0, FEED_CACHE_MAX_ITEMS)));
+  } catch {}
+}
 
 // Mock published stories for Sandbox and fallback demonstrations
 const SANDBOX_FEED_STORIES: FeedStoryItem[] = [
@@ -238,16 +244,20 @@ export default function SbMbrStoryFeedPageFeature({
   onClickViewAuthor,
   onClickAuthorPage
 }: SbMbrStoryFeedPageFeatureProps) {
-  const [allStories, setAllStories] = useState<FeedStoryItem[]>(() => {
+  const initialCachedStoriesRef = useRef<FeedStoryItem[] | null>(null);
+  if (initialCachedStoriesRef.current === null) {
+    let parsedStories: FeedStoryItem[] = [];
     try {
       const cached = sessionStorage.getItem(getFeedCacheKey(isSandbox));
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) parsedStories = parsed;
       }
     } catch {}
-    return [];
-  });
+    initialCachedStoriesRef.current = parsedStories;
+  }
+
+  const [allStories, setAllStories] = useState<FeedStoryItem[]>(() => initialCachedStoriesRef.current || []);
   const [visibleCount, setVisibleCount] = useState<number>(() => {
     try {
       const savedCount = sessionStorage.getItem('sb_feed_visible_count');
@@ -258,6 +268,21 @@ export default function SbMbrStoryFeedPageFeature({
     } catch {}
     return PAGE_SIZE;
   });
+  const visibleCountRef = useRef(visibleCount);
+  visibleCountRef.current = visibleCount;
+
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
   const [readStoryIds, setReadStoryIds] = useState<Set<string>>(() => {
     try {
       const raw = sessionStorage.getItem('sb_read_stories');
@@ -285,17 +310,8 @@ export default function SbMbrStoryFeedPageFeature({
       sessionStorage.setItem('sb_feed_read_mode', mode);
     } catch {}
   }, []);
-  const [loading, setLoading] = useState<boolean>(() => {
-    try {
-      const cached = sessionStorage.getItem(getFeedCacheKey(isSandbox));
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return false;
-      }
-    } catch {}
-    return true;
-  });
-  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(() => (initialCachedStoriesRef.current?.length || 0) === 0);
+  const [loadingMore] = useState<boolean>(false);
   const [connectedCirclesCount, setConnectedCirclesCount] = useState<number>(0);
   const [viewerMbrId, setViewerMbrId] = useState<string | null>(null);
   const { requestAutoTour } = useCoachMarks();
@@ -409,9 +425,7 @@ export default function SbMbrStoryFeedPageFeature({
             setAllStories(sorted);
             setConnectedCirclesCount(uniqueCircles || 3);
             setVisibleCount(PAGE_SIZE);
-            try {
-              sessionStorage.setItem(getFeedCacheKey(true, resolvedViewerId), JSON.stringify(sorted));
-            } catch {}
+            saveFeedCache(getFeedCacheKey(true, resolvedViewerId), sorted);
           }
           return;
         }
@@ -447,9 +461,7 @@ export default function SbMbrStoryFeedPageFeature({
             setAllStories(hydratedStories);
             setConnectedCirclesCount(feedResp.connectedCirclesCount || 0);
             setVisibleCount(PAGE_SIZE);
-            try {
-              sessionStorage.setItem(getFeedCacheKey(false, resolvedViewerId), JSON.stringify(hydratedStories));
-            } catch {}
+            saveFeedCache(getFeedCacheKey(false, resolvedViewerId), hydratedStories);
             return;
           }
         } catch (fastFeedErr) {
@@ -788,9 +800,7 @@ export default function SbMbrStoryFeedPageFeature({
         setAllStories(sortedFeed);
         setConnectedCirclesCount(uniqueCircles || 0);
         setVisibleCount(PAGE_SIZE);
-        try {
-          sessionStorage.setItem(getFeedCacheKey(false, resolvedViewerId), JSON.stringify(sortedFeed));
-        } catch {}
+        saveFeedCache(getFeedCacheKey(false, resolvedViewerId), sortedFeed);
 
       } catch (err) {
         console.error("Failed to load stories feed:", err);
@@ -812,19 +822,6 @@ export default function SbMbrStoryFeedPageFeature({
       isCancelled = true;
     };
   }, [isSandbox]);
-
-  // Refresh read stories from session storage on mount / return
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem('sb_read_stories');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setReadStoryIds(new Set(parsed));
-        }
-      }
-    } catch {}
-  }, []);
 
   // Restore scroll position when returning to feed
   useEffect(() => {
@@ -913,44 +910,43 @@ export default function SbMbrStoryFeedPageFeature({
 
   const hasMore = visibleCount < filteredStories.length;
 
-  // Handle loading next 5 stories
+  // Handle loading next 5 stories (instant in-memory slice, no artificial 300ms delay)
   const handleLoadMore = useCallback(() => {
-    if (loading || loadingMore || !hasMore) return;
-    setLoadingMore(true);
-    setTimeout(() => {
-      setVisibleCount(prev => {
-        const next = Math.min(prev + PAGE_SIZE, filteredStories.length);
-        try {
-          sessionStorage.setItem('sb_feed_visible_count', next.toString());
-        } catch {}
-        return next;
-      });
-      setLoadingMore(false);
-    }, 300);
-  }, [loading, loadingMore, hasMore, filteredStories.length]);
+    if (loading || !hasMore) return;
+    setVisibleCount(prev => {
+      const next = Math.min(prev + PAGE_SIZE, filteredStories.length);
+      try {
+        sessionStorage.setItem('sb_feed_visible_count', next.toString());
+      } catch {}
+      return next;
+    });
+  }, [loading, hasMore, filteredStories.length]);
 
-  // Infinite scroll listener: triggers when scrolling near the bottom of the page
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Infinite scroll via IntersectionObserver (avoids layout-thrashing scrollHeight reads)
   useEffect(() => {
-    const handleScroll = () => {
-      if (loading || loadingMore || !hasMore) return;
+    if (loading || !hasMore) return;
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
 
-      const scrollPosition = window.innerHeight + window.scrollY;
-      const threshold = document.documentElement.scrollHeight - 300;
-
-      if (scrollPosition >= threshold) {
-        handleLoadMore();
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [handleLoadMore, loading, loadingMore, hasMore]);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          handleLoadMore();
+        }
+      },
+      { rootMargin: '300px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [handleLoadMore, loading, hasMore]);
 
   // Handle clicking to read story with scroll position saving and persistent read marking
   const handleReadStory = useCallback((storyId: string, memberId: string) => {
     try {
       sessionStorage.setItem('sb_feed_scroll_pos', window.scrollY.toString());
-      sessionStorage.setItem('sb_feed_visible_count', visibleCount.toString());
+      sessionStorage.setItem('sb_feed_visible_count', visibleCountRef.current.toString());
       const raw = sessionStorage.getItem('sb_read_stories');
       const list: string[] = raw ? JSON.parse(raw) : [];
       if (!list.includes(storyId)) {
@@ -968,7 +964,7 @@ export default function SbMbrStoryFeedPageFeature({
     }
 
     onClickReadStory?.(storyId, memberId);
-  }, [visibleCount, isSandbox, viewerMbrId, onClickReadStory]);
+  }, [isSandbox, viewerMbrId, onClickReadStory]);
 
   return (
     <div className="w-full relative">
@@ -980,14 +976,16 @@ export default function SbMbrStoryFeedPageFeature({
       {/* 3-Column Responsive Grid Structure */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
         
-        {/* Left Column Section: Header & Feed Info */}
-        <div className="hidden lg:block lg:col-span-3">
-          <LeftColumn
-            totalStoriesCount={filteredStories.length}
-            connectionsCount={connectedCirclesCount}
-            onClickAuthorPage={onClickAuthorPage}
-          />
-        </div>
+        {/* Left Column Section: Header & Feed Info (Desktop only) */}
+        {isDesktop && (
+          <div className="lg:col-span-3">
+            <LeftColumn
+              totalStoriesCount={filteredStories.length}
+              connectionsCount={connectedCirclesCount}
+              onClickAuthorPage={onClickAuthorPage}
+            />
+          </div>
+        )}
 
         {/* Center Column Section: Stories Feed */}
         <div className="lg:col-span-6 p-1 lg:p-0 rounded-3xl">
@@ -996,6 +994,8 @@ export default function SbMbrStoryFeedPageFeature({
             loading={loading}
             loadingMore={loadingMore}
             hasMore={hasMore}
+            isDesktop={isDesktop}
+            loadMoreSentinelRef={loadMoreSentinelRef}
             readStoryIds={readStoryIds}
             connectionsOnly={connectionsOnly}
             setConnectionsOnly={handleToggleConnectionsOnly}

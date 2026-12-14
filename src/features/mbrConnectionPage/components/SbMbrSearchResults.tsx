@@ -8,6 +8,7 @@ import { Info, Loader2, ChevronDown } from 'lucide-react';
 import MbrProfilePanel from '@/src/components/mbrProfilePanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { UserLocation } from '@/src/utils/userLocation';
+import { useMemberCredits } from '@/src/services/creditBalanceService';
 
 interface SbMbrSearchResultsProps {
   searchQuery: string;
@@ -22,6 +23,7 @@ interface SbMbrSearchResultsProps {
   onLoadMore?: () => void;
   onClickReadStory?: (memberId: string) => void;
   userLocation?: UserLocation | null;
+  loadMoreSentinelRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export default function SbMbrSearchResults({
@@ -36,8 +38,11 @@ export default function SbMbrSearchResults({
   viewerMbrId,
   onLoadMore,
   onClickReadStory,
-  userLocation
+  userLocation,
+  loadMoreSentinelRef
 }: SbMbrSearchResultsProps) {
+  const { isExhausted: hasExhaustedCredits } = useMemberCredits(viewerMbrId || undefined);
+
   const uniqueMembers = useMemo(() => {
     return Array.from(new Map(members.map(m => [m.mbrId || m.id, m])).values())
       .filter(m => {
@@ -104,19 +109,20 @@ export default function SbMbrSearchResults({
       ) : (
         /* Render member profile cards using mbrProfilePanel */
         <div className="flex flex-col gap-6">
-          {uniqueMembers.map((member, idx) => {
+          {uniqueMembers.map((member) => {
             const targetId = member.mbrId || member.id;
             const connInfo = connectionsMap?.get(targetId);
             const isRequestSent = pendingRequestsSet ? pendingRequestsSet.has(targetId) : undefined;
             return (
               <MbrProfilePanel
-                key={`${targetId}-${idx}`}
+                key={targetId}
                 profile={member}
                 isSandbox={false}
                 isConnected={connectionsMap ? Boolean(connInfo?.isConnected) : undefined}
                 connectionGrpName={connInfo?.grpName || ''}
                 isRequestSent={isRequestSent}
                 viewerMbrId={viewerMbrId}
+                hasExhaustedCredits={hasExhaustedCredits}
                 onClickReadStory={onClickReadStory}
                 enableHeaderStoryLink={true}
                 clampIntroduction={true}
@@ -133,8 +139,13 @@ export default function SbMbrSearchResults({
             </div>
           )}
 
-          {/* Load More Prompt once 20 or more members are loaded */}
-          {!loadingMore && hasMore && uniqueMembers.length >= 20 && (
+          {/* IntersectionObserver sentinel for auto-loading the next 5 members on bottom scroll */}
+          {!loadingMore && hasMore && loadMoreSentinelRef && (
+            <div ref={loadMoreSentinelRef} className="h-4 w-full" aria-hidden="true" />
+          )}
+
+          {/* Manual Load More fallback button */}
+          {!loadingMore && hasMore && uniqueMembers.length > 0 && (
             <div className="pt-2 pb-2 text-center">
               <button
                 type="button"

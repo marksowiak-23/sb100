@@ -1031,23 +1031,25 @@ export default function SbRememberWhenCard({ onClickAuthorPage }: SbRememberWhen
         if (parsedYear) resolvedYear = parsedYear;
       }
 
-      // 2. Check current authenticated user / member profile
-      try {
-        const u = await userManager.getCurrentUser();
-        if (u.success && u.member) {
-          if (u.member.mbrId) resolvedMbrId = u.member.mbrId;
-          const parsedYear = parseBirthYear(u.member.mbrBirthDate);
-          if (parsedYear) resolvedYear = parsedYear;
-        } else if (u.user?.user_id) {
-          const mbrProfile = await taskApi.getMemberByUserId(u.user.user_id);
-          if (mbrProfile) {
-            if (mbrProfile.mbrId) resolvedMbrId = mbrProfile.mbrId;
-            const parsedYear = parseBirthYear(mbrProfile.mbrBirthDate);
+      // 2. Only call /auth/me if sessionStorage didn't already provide both mbrId and birthYear
+      if (!resolvedYear || !resolvedMbrId) {
+        try {
+          const u = await userManager.getCurrentUser();
+          if (u.success && u.member) {
+            if (u.member.mbrId) resolvedMbrId = u.member.mbrId;
+            const parsedYear = parseBirthYear(u.member.mbrBirthDate);
             if (parsedYear) resolvedYear = parsedYear;
+          } else if (u.user?.user_id) {
+            const mbrProfile = await taskApi.getMemberByUserId(u.user.user_id);
+            if (mbrProfile) {
+              if (mbrProfile.mbrId) resolvedMbrId = mbrProfile.mbrId;
+              const parsedYear = parseBirthYear(mbrProfile.mbrBirthDate);
+              if (parsedYear) resolvedYear = parsedYear;
+            }
           }
+        } catch {
+          // continue to fallbacks
         }
-      } catch {
-        // continue to fallbacks
       }
 
       // 3. If we have a member ID but still no birth year, fetch full member record by ID

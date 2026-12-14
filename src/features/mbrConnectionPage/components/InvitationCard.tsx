@@ -77,6 +77,8 @@ export default function InvitationCard({
               <img
                 src={resolveMediaUrl(senderMember.mbrProfilePic)}
                 alt={senderName}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             ) : (

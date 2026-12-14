@@ -25,13 +25,16 @@ import {
 import {
   taskApi,
   eventApi,
+  mediaApi,
   MbrStoryBook,
   MbrStoryBookOrder,
   LuluCostQuoteResponse,
+  AddressValidationResponse,
 } from '@/src/services/api';
 import { analytics } from '@/src/services/analytics';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
 import ExhaustedCreditsModal from '@/src/components/ExhaustedCreditsModal';
+import { StoryBookCheckoutModal } from './StoryBookCheckoutModal';
 import {
   generateStoryBookPdf,
   generateStoryBookCoverSpread,
@@ -46,6 +49,7 @@ export interface MbrStoryBookPublishOrderSectionProps {
   isSandbox: boolean;
   mbrId?: string;
   onSwitchToStudioTab: () => void;
+  onSwitchToOrdersTab?: () => void;
   onSaveBook: () => Promise<any>;
 }
 
@@ -56,6 +60,7 @@ export function MbrStoryBookPublishOrderSection({
   isSandbox,
   mbrId,
   onSwitchToStudioTab,
+  onSwitchToOrdersTab,
   onSaveBook,
 }: MbrStoryBookPublishOrderSectionProps) {
   // Format & Binding Options
@@ -77,24 +82,38 @@ export function MbrStoryBookPublishOrderSection({
     phoneNumber: '',
   });
 
+  // Address Validation State
+  const [validatingAddress, setValidatingAddress] = useState<boolean>(false);
+  const [addressValidation, setAddressValidation] = useState<AddressValidationResponse | null>(null);
+  const [addressModalOpen, setAddressModalOpen] = useState<boolean>(false);
+  const [addressOverrideConfirmed, setAddressOverrideConfirmed] = useState<boolean>(false);
+
   // Quote & Calculation State
   const [calculatingQuote, setCalculatingQuote] = useState<boolean>(false);
   const [quote, setQuote] = useState<LuluCostQuoteResponse | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
 
+  const updateAddressField = (patch: Partial<typeof address>) => {
+    setAddress((prev) => ({ ...prev, ...patch }));
+    setAddressValidation(null);
+    setAddressModalOpen(false);
+    setAddressOverrideConfirmed(false);
+    setQuote(null);
+  };
+
   // Digital Proof & Submission State
   const [proofApproved, setProofApproved] = useState<boolean>(false);
   const [placingOrder, setPlacingOrder] = useState<boolean>(false);
+  const [checkoutStatusText, setCheckoutStatusText] = useState<string>('Preparing Checkout...');
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutModalOpen, setCheckoutModalOpen] = useState<boolean>(false);
+  const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
+  const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null);
   const [orderSuccessMessage, setOrderSuccessMessage] = useState<string | null>(null);
   const [downloadingInterior, setDownloadingInterior] = useState<boolean>(false);
   const [downloadingCover, setDownloadingCover] = useState<boolean>(false);
   const { isExhausted: hasExhaustedCredits } = useMemberCredits(mbrId);
   const [showExhaustedCreditsModal, setShowExhaustedCreditsModal] = useState<boolean>(false);
-
-  // Past Orders History
-  const [orders, setOrders] = useState<MbrStoryBookOrder[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState<boolean>(false);
-  const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
 
   const trimCode = bookConfig.bookTrimSizeCd || 'TRADE_6X9';
   const trim = TRIM_SPECS[trimCode] || TRIM_SPECS.TRADE_6X9;
@@ -121,90 +140,84 @@ export function MbrStoryBookPublishOrderSection({
     return `${size}${ink}STD${bind}${paperCode}${finishCode}`;
   }, [trimCode, bindingType, coverFinish, paperType]);
 
-  // Load Past Orders
-  const loadOrders = useCallback(async () => {
-    setLoadingOrders(true);
-    try {
-      if (isSandbox) {
-        const stored = sessionStorage.getItem('sb_mock_storybook_orders');
-        if (stored) {
-          setOrders(JSON.parse(stored));
-        } else {
-          const defaultMock: MbrStoryBookOrder[] = [
-            {
-              orderId: 'ord-mock-sample-01',
-              mbrId: mbrId || 'e20986fa-0fb9-4081-ae5d-35bc8f504df0',
-              bookId: bookConfig.bookId || 'book-mock-01',
-              luluPrintJobId: 'LULU-JOB-782194',
-              orderStatusCd: 'IN_PRODUCTION',
-              podPackageId: '0850X1100BWSTDCW060CW444MXX',
-              bindingTypeCd: 'HARDCOVER',
-              coverFinishCd: 'MATTE',
-              paperTypeCd: 'CREAM_60',
-              quantity: 1,
-              pageCount: pageCount || 48,
-              unitCost: 9.83,
-              shippingCost: 5.69,
-              taxCost: 0.72,
-              totalCost: 16.24,
-              currency: 'USD',
-              shippingLevel: 'MAIL',
-              recipientName: bookConfig.bookAuthorDisplayName || 'Author Recipient',
-              street1: '123 Meadow Lane',
-              city: 'Asheville',
-              stateCode: 'NC',
-              postcode: '28801',
-              countryCode: 'US',
-              carrierName: 'USPS',
-              trackingNumber: '9400111899223194881211',
-              trackingUrl: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223194881211',
-              orderCreatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-              orderUpdatedAt: new Date().toISOString(),
-            },
-          ];
-          setOrders(defaultMock);
-          sessionStorage.setItem('sb_mock_storybook_orders', JSON.stringify(defaultMock));
-        }
-      } else {
-        const liveOrders = await taskApi.getMemberStoryBookOrders(mbrId, bookConfig.bookId);
-        setOrders(liveOrders);
-      }
-    } catch (err) {
-      console.error('Failed to load storybook orders:', err);
-    } finally {
-      setLoadingOrders(false);
-    }
-  }, [isSandbox, mbrId, bookConfig.bookId, pageCount, bookConfig.bookAuthorDisplayName]);
-
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    loadOrders();
-  }, [loadOrders]);
+  }, []);
 
-  // Request Live Cost Quote from Lulu
-  const handleCalculateQuote = async () => {
-    if (!address.street1 || !address.city || !address.stateCode || !address.postcode) {
-      setQuoteError('Please provide a complete shipping address (Street, City, State, and ZIP Code).');
-      return;
+  // Validate Shipping Address via Google Maps Address Validation API (USPS CASS/DPV)
+  const validateAddressForQuote = async (): Promise<AddressValidationResponse | null> => {
+    setValidatingAddress(true);
+    try {
+      let res: AddressValidationResponse;
+      if (isSandbox) {
+        await new Promise((r) => setTimeout(r, 350));
+        const st = address.stateCode.trim().toUpperCase();
+        const zip = address.postcode.trim();
+        const validZip = address.countryCode !== 'US' || /^\d{5}(-\d{4})?$/.test(zip);
+        const stdStreet = address.street1.trim().replace(/\bStreet\b/i, 'St').replace(/\bAvenue\b/i, 'Ave').replace(/\bLane\b/i, 'Ln');
+        const changed = stdStreet !== address.street1.trim() || st !== address.stateCode;
+        res = {
+          status: !validZip ? 'UNVERIFIED' : changed ? 'CORRECTED' : 'VERIFIED',
+          isDeliverable: validZip,
+          standardizedAddress: {
+            street1: stdStreet,
+            street2: address.street2.trim() || null,
+            city: address.city.trim(),
+            stateCode: st,
+            postcode: zip,
+            countryCode: address.countryCode || 'US',
+            formattedAddress: `${stdStreet}, ${address.city.trim()}, ${st} ${zip}`,
+          },
+          changes: changed ? [`Standardized street/state format: '${stdStreet}, ${st}'`] : [],
+          warnings: !validZip ? ['Postal code does not match standard US 5-digit or ZIP+4 format.'] : [],
+          unconfirmedComponents: !validZip ? ['postal_code'] : [],
+          provider: 'sandbox',
+        };
+      } else {
+        res = await taskApi.validateShippingAddress({
+          street1: address.street1.trim(),
+          street2: address.street2.trim() || null,
+          city: address.city.trim(),
+          stateCode: address.stateCode.trim().toUpperCase(),
+          postcode: address.postcode.trim(),
+          countryCode: address.countryCode || 'US',
+        });
+      }
+      setAddressValidation(res);
+      return res;
+    } catch (err: any) {
+      console.error('Error validating shipping address:', err);
+      // Graceful degradation: allow quote calculation if validation service is temporarily unreachable
+      return null;
+    } finally {
+      setValidatingAddress(false);
     }
+  };
+
+  // Core Lulu quote fetcher given a resolved shipping address
+  const fetchLuluQuote = async (targetAddress: typeof address) => {
     setCalculatingQuote(true);
     setQuoteError(null);
-
     try {
       if (isSandbox) {
-        // Realistic sandbox estimation based on binding and full-color process
         await new Promise((r) => setTimeout(r, 600));
         const unit = (bindingType === 'HARDCOVER' ? 8.5 : 3.8) + 4.5;
         const ship = shippingLevel === 'EXPEDITED' ? 14.5 : shippingLevel === 'GROUND' ? 8.25 : 5.69;
         const fulfill = 0.75;
         const tax = Math.round((unit * quantity + ship + fulfill) * 0.0725 * 100) / 100;
-        const total = Math.round((unit * quantity + ship + fulfill + tax) * 100) / 100;
+        const luluTotal = Math.round((unit * quantity + ship + fulfill + tax) * 100) / 100;
+        const upsell = 25.0;
+        const printBindingRetail = Math.round((unit * quantity + upsell) * 100) / 100;
+        const total = Math.round((luluTotal + upsell) * 100) / 100;
 
         setQuote({
           unitCost: unit,
           shippingCost: ship,
           fulfillmentCost: fulfill,
           taxCost: tax,
+          luluTotalCost: luluTotal,
+          upsellAmount: upsell,
+          printBindingRetailCost: printBindingRetail,
           totalCost: total,
           currency: 'USD',
           warnings: [],
@@ -215,14 +228,14 @@ export function MbrStoryBookPublishOrderSection({
           podPackageId: resolvedPodPackageId,
           quantity,
           shippingLevel,
-          recipientName: address.recipientName || 'Valued Member',
-          street1: address.street1,
-          street2: address.street2 || undefined,
-          city: address.city,
-          stateCode: address.stateCode,
-          postcode: address.postcode,
-          countryCode: address.countryCode || 'US',
-          phoneNumber: address.phoneNumber || undefined,
+          recipientName: targetAddress.recipientName || 'Valued Member',
+          street1: targetAddress.street1,
+          street2: targetAddress.street2 || undefined,
+          city: targetAddress.city,
+          stateCode: targetAddress.stateCode,
+          postcode: targetAddress.postcode,
+          countryCode: targetAddress.countryCode || 'US',
+          phoneNumber: targetAddress.phoneNumber || undefined,
         });
         setQuote(res);
       }
@@ -234,7 +247,198 @@ export function MbrStoryBookPublishOrderSection({
     }
   };
 
-  // Place Physical Print Order
+  // Dialog action: accept standardized address & immediately fetch quote
+  const handleConfirmStandardizedAndQuote = async () => {
+    if (!addressValidation?.standardizedAddress) return;
+    const std = addressValidation.standardizedAddress;
+    const updatedAddress = {
+      ...address,
+      street1: std.street1,
+      street2: std.street2 || '',
+      city: std.city,
+      stateCode: std.stateCode,
+      postcode: std.postcode,
+      countryCode: std.countryCode || address.countryCode,
+    };
+    setAddress(updatedAddress);
+    setAddressValidation({
+      ...addressValidation,
+      status: 'VERIFIED',
+      isDeliverable: true,
+      changes: [],
+    });
+    setAddressOverrideConfirmed(false);
+    setAddressModalOpen(false);
+    await fetchLuluQuote(updatedAddress);
+  };
+
+  // Dialog action: keep entered address & immediately fetch quote
+  const handleKeepEnteredAndQuote = async () => {
+    setAddressOverrideConfirmed(true);
+    setAddressModalOpen(false);
+    await fetchLuluQuote(address);
+  };
+
+  // Request Live Cost Quote from Lulu (auto-validates address first!)
+  const handleCalculateQuote = async () => {
+    if (!address.street1.trim() || !address.city.trim() || !address.stateCode.trim() || !address.postcode.trim()) {
+      setQuoteError('Please provide a complete shipping address (Street, City, State, and Postal Code).');
+      return;
+    }
+
+    setQuoteError(null);
+
+    // Automatically validate address if not yet verified/confirmed since last edit
+    if (!addressValidation && !addressOverrideConfirmed) {
+      const validationRes = await validateAddressForQuote();
+      if (validationRes && validationRes.status !== 'VERIFIED') {
+        setAddressModalOpen(true);
+        return;
+      }
+      if (validationRes?.status === 'VERIFIED' && validationRes.standardizedAddress) {
+        const std = validationRes.standardizedAddress;
+        const verifiedAddr = {
+          ...address,
+          street1: std.street1,
+          street2: std.street2 || address.street2,
+          city: std.city,
+          stateCode: std.stateCode,
+          postcode: std.postcode,
+          countryCode: std.countryCode || address.countryCode,
+        };
+        setAddress(verifiedAddr);
+        await fetchLuluQuote(verifiedAddr);
+        return;
+      }
+    } else if (
+      addressValidation &&
+      addressValidation.status !== 'VERIFIED' &&
+      !addressOverrideConfirmed
+    ) {
+      setAddressModalOpen(true);
+      return;
+    }
+
+    await fetchLuluQuote(address);
+  };
+
+  // Sandbox simulated Stripe payment completion
+  const handleSandboxConfirmPayment = async () => {
+    if (!quote) return;
+    await new Promise((r) => setTimeout(r, 500));
+    const luluTotal = quote.luluTotalCost ?? Math.max(0, quote.totalCost - (quote.upsellAmount ?? 25));
+    const upsell = quote.upsellAmount ?? 25.0;
+    const mockJobId = `LULU-${Math.floor(100000 + Math.random() * 900000)}`;
+    const created: MbrStoryBookOrder = {
+      orderId: `ord-mock-${Date.now()}`,
+      mbrId: mbrId || '00000000-0000-0000-0000-000000000001',
+      bookId: bookConfig.bookId || '00000000-0000-0000-0000-000000000002',
+      orderStatusCd: 'IN_PRODUCTION',
+      paymentStatusCd: 'PAID',
+      paidAt: new Date().toISOString(),
+      podPackageId: resolvedPodPackageId,
+      bindingTypeCd: bindingType,
+      coverFinishCd: coverFinish,
+      paperTypeCd: paperType,
+      quantity,
+      pageCount: evenPageCount,
+      unitCost: quote.unitCost,
+      shippingCost: quote.shippingCost,
+      luluFulfillmentCost: quote.fulfillmentCost,
+      taxCost: quote.taxCost,
+      luluTotalCost: luluTotal,
+      upsellAmount: upsell,
+      totalCost: quote.totalCost,
+      currency: quote.currency || 'USD',
+      shippingLevel,
+      recipientName: address.recipientName || 'Valued Member',
+      street1: address.street1,
+      street2: address.street2 || null,
+      city: address.city,
+      stateCode: address.stateCode,
+      postcode: address.postcode,
+      countryCode: address.countryCode || 'US',
+      phoneNumber: address.phoneNumber || null,
+      luluPrintJobId: mockJobId,
+      carrierName: shippingLevel === 'EXPEDITED' ? 'FedEx Priority' : 'USPS Tracked Mail',
+      trackingNumber: `9400${Math.floor(1000000000000000 + Math.random() * 9000000000000000)}`,
+      orderCreatedAt: new Date().toISOString(),
+      orderUpdatedAt: new Date().toISOString(),
+    };
+
+    const existingRaw = sessionStorage.getItem('sb_mock_storybook_orders');
+    const existingList: MbrStoryBookOrder[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const updatedList = [created, ...existingList];
+    sessionStorage.setItem('sb_mock_storybook_orders', JSON.stringify(updatedList));
+
+    eventApi.logEvent({
+      eventSiteCd: 'SB',
+      eventActorId: mbrId || bookConfig.mbrId || undefined,
+      eventActorTypeCd: 'MBR',
+      eventCd: 'STORYBOOK_PRINT_ORDER_PLACE',
+      eventDetail: `Member placed storybook physical print order for '${bookConfig.bookTitle || 'My Life Stories'}' (${quantity} ${quantity === 1 ? 'copy' : 'copies'}, ${bindingType}, Job #${mockJobId})`,
+      eventTagValue: {
+        orderId: created.orderId,
+        bookId: bookConfig.bookId,
+        bookTitle: bookConfig.bookTitle,
+        luluPrintJobId: mockJobId,
+        bindingTypeCd: bindingType,
+        podPackageId: resolvedPodPackageId,
+        quantity,
+        pageCount: evenPageCount,
+        luluTotalCost: luluTotal,
+        upsellAmount: upsell,
+        totalCost: quote.totalCost,
+        currency: quote.currency || 'USD',
+        shippingLevel,
+        isSandbox: true,
+      },
+    }).catch((err) => console.warn('Could not log print order event:', err));
+
+    analytics.purchase({
+      orderId: created.orderId,
+      totalCost: quote.totalCost,
+      currency: quote.currency || 'USD',
+      quantity,
+      bindingType,
+      bookTitle: bookConfig.bookTitle,
+      bookId: bookConfig.bookId,
+      shippingLevel,
+    });
+
+    setOrderSuccessMessage(
+      `Payment confirmed! Your print order has been submitted under Job #${mockJobId}. Production begins immediately.`
+    );
+  };
+
+  // Callback after Live Stripe Embedded Checkout completes & backend verifies payment + submits to Lulu
+  const handleLivePaymentVerified = async (result: any) => {
+    if (quote) {
+      analytics.purchase({
+        orderId: result?.orderId || checkoutSessionId || 'storybook-order',
+        totalCost: result?.totalCost ?? quote.totalCost,
+        currency: result?.currency || quote.currency || 'USD',
+        quantity,
+        bindingType,
+        bookTitle: bookConfig.bookTitle,
+        bookId: bookConfig.bookId,
+        shippingLevel,
+      });
+    }
+    if (result?.luluPrintJobId) {
+      setOrderSuccessMessage(
+        `Payment confirmed! Your book has been submitted for printing under Job #${result.luluPrintJobId}. Production begins immediately.`
+      );
+    } else if (result?.status === 'paid_fulfillment_error') {
+      setOrderSuccessMessage(
+        `Your Stripe payment succeeded, and our support team has been alerted to complete your print submission. Order ID: ${result.orderId}`
+      );
+    } else {
+      setOrderSuccessMessage('Payment confirmed! Your print order has been queued for production.');
+    }
+  };
+
+  // Place Physical Print Order (Prepares PDFs -> Opens Stripe Checkout Modal)
   const handlePlaceOrder = async () => {
     if (!proofApproved) {
       alert('Please check the proof approval box before placing your print order.');
@@ -247,25 +451,75 @@ export function MbrStoryBookPublishOrderSection({
 
     setPlacingOrder(true);
     setOrderSuccessMessage(null);
+    setCheckoutError(null);
 
     try {
-      await onSaveBook();
+      setCheckoutStatusText('Saving book configuration...');
+      const savedBook = await onSaveBook();
+      const targetBookId = savedBook?.bookId || bookConfig.bookId;
+      const targetMbrId = mbrId || bookConfig.mbrId;
 
-      const newOrderPayload: Partial<MbrStoryBookOrder> = {
-        mbrId: mbrId || '00000000-0000-0000-0000-000000000001',
-        bookId: bookConfig.bookId || '00000000-0000-0000-0000-000000000002',
-        orderStatusCd: 'IN_PRODUCTION',
+      if (isSandbox) {
+        setCheckoutClientSecret(null);
+        setCheckoutSessionId(null);
+        setCheckoutModalOpen(true);
+        return;
+      }
+
+      if (!targetMbrId || !targetBookId) {
+        throw new Error('Please save your book before proceeding to payment.');
+      }
+
+      // 1. Generate print-ready Interior & Cover Spread PDFs as Blobs
+      setCheckoutStatusText('Generating print-ready PDFs...');
+      const [interiorBlob, coverBlob] = await Promise.all([
+        generateStoryBookPdf({
+          book: bookConfig,
+          chapters: includedChapters,
+          mode: 'pod-interior',
+          returnBlob: true,
+        }),
+        generateStoryBookCoverSpread({
+          book: bookConfig,
+          pageCount: evenPageCount,
+          bindingType,
+          returnBlob: true,
+        }),
+      ]);
+
+      if (!(interiorBlob instanceof Blob) || !(coverBlob instanceof Blob)) {
+        throw new Error('Failed to generate print-ready PDF files.');
+      }
+
+      // 2. Upload both PDFs to GCS via sb-api-media under member namespace
+      setCheckoutStatusText('Uploading print files securely...');
+      const ts = Date.now();
+      const interiorPath = `members/${targetMbrId}/books/${targetBookId}/interior_${ts}.pdf`;
+      const coverPath = `members/${targetMbrId}/books/${targetBookId}/cover_${ts}.pdf`;
+
+      await Promise.all([
+        mediaApi.uploadMedia(interiorBlob, interiorPath, 'application/pdf'),
+        mediaApi.uploadMedia(coverBlob, coverPath, 'application/pdf'),
+      ]);
+
+      // 3. Request 7-day signed URLs (10080 min) so Lulu Direct can fetch the PDFs reliably
+      const [interiorSigned, coverSigned] = await Promise.all([
+        mediaApi.getSignedUrl(interiorPath, 'GET', 10080),
+        mediaApi.getSignedUrl(coverPath, 'GET', 10080),
+      ]);
+
+      // 4. Create server-verified Stripe Checkout Session
+      setCheckoutStatusText('Opening secure Stripe checkout...');
+      const session = await taskApi.createStoryBookCheckoutSession({
+        mbrId: targetMbrId,
+        bookId: targetBookId,
+        bookTitle: bookConfig.bookTitle || 'StoryBook Keepsake',
         podPackageId: resolvedPodPackageId,
         bindingTypeCd: bindingType,
         coverFinishCd: coverFinish,
         paperTypeCd: paperType,
         quantity,
         pageCount: evenPageCount,
-        unitCost: quote.unitCost,
-        shippingCost: quote.shippingCost,
-        taxCost: quote.taxCost,
-        totalCost: quote.totalCost,
-        currency: quote.currency || 'USD',
         shippingLevel,
         recipientName: address.recipientName || 'Valued Member',
         street1: address.street1,
@@ -275,111 +529,23 @@ export function MbrStoryBookPublishOrderSection({
         postcode: address.postcode,
         countryCode: address.countryCode || 'US',
         phoneNumber: address.phoneNumber || null,
-        luluPrintJobId: `LULU-${Math.floor(100000 + Math.random() * 900000)}`,
-        carrierName: shippingLevel === 'EXPEDITED' ? 'FedEx Priority' : 'USPS Tracked Mail',
-        trackingNumber: `9400${Math.floor(1000000000000000 + Math.random() * 9000000000000000)}`,
-      };
-
-      let createdOrder: MbrStoryBookOrder;
-      if (isSandbox) {
-        const created: MbrStoryBookOrder = {
-          ...newOrderPayload,
-          orderId: `ord-mock-${Date.now()}`,
-          orderCreatedAt: new Date().toISOString(),
-          orderUpdatedAt: new Date().toISOString(),
-        } as MbrStoryBookOrder;
-
-        const updatedList = [created, ...orders];
-        setOrders(updatedList);
-        sessionStorage.setItem('sb_mock_storybook_orders', JSON.stringify(updatedList));
-        createdOrder = created;
-      } else {
-        const created = await taskApi.createMemberStoryBookOrder(newOrderPayload);
-        setOrders([created, ...orders]);
-        createdOrder = created;
-      }
-
-      // Log print order placement event in sandbox mode only (live mode already logs STORYBOOK_ORDER_CREATE on the backend)
-      if (isSandbox) {
-        eventApi.logEvent({
-          eventSiteCd: 'SB',
-          eventActorId: mbrId || bookConfig.mbrId || undefined,
-          eventActorTypeCd: 'MBR',
-          eventCd: 'STORYBOOK_PRINT_ORDER_PLACE',
-          eventDetail: `Member placed storybook physical print order for '${bookConfig.bookTitle || 'My Life Stories'}' (${quantity} ${quantity === 1 ? 'copy' : 'copies'}, ${bindingType}, Job #${newOrderPayload.luluPrintJobId})`,
-          eventTagValue: {
-            orderId: createdOrder.orderId,
-            bookId: bookConfig.bookId,
-            bookTitle: bookConfig.bookTitle,
-            luluPrintJobId: newOrderPayload.luluPrintJobId,
-            bindingTypeCd: bindingType,
-            podPackageId: resolvedPodPackageId,
-            paperTypeCd: paperType,
-            coverFinishCd: coverFinish,
-            quantity,
-            pageCount: evenPageCount,
-            unitCost: quote.unitCost,
-            shippingCost: quote.shippingCost,
-            totalCost: quote.totalCost,
-            currency: quote.currency || 'USD',
-            shippingLevel,
-            recipientName: address.recipientName,
-            shippingCity: address.city,
-            shippingState: address.stateCode,
-            shippingZip: address.postcode,
-            isSandbox,
-          },
-        }).catch((err) => console.warn('Could not log print order event:', err));
-      }
-
-      // Dispatch GA4 / GTM E-Commerce Purchase
-      analytics.purchase({
-        orderId: createdOrder.orderId,
-        totalCost: quote.totalCost,
-        currency: quote.currency || 'USD',
-        quantity,
-        bindingType,
-        bookTitle: bookConfig.bookTitle,
-        bookId: bookConfig.bookId,
-        shippingLevel,
+        interiorPdfUrl: interiorSigned.signed_url,
+        coverPdfUrl: coverSigned.signed_url,
+        uiMode: 'embedded_page',
       });
 
-      setOrderSuccessMessage(
-        `Print order successfully placed! Your order has been registered with Lulu Direct under Job #${newOrderPayload.luluPrintJobId}. Production begins immediately.`
-      );
+      if (!session.clientSecret) {
+        throw new Error('Stripe checkout session did not return a client secret.');
+      }
+
+      setCheckoutClientSecret(session.clientSecret);
+      setCheckoutSessionId(session.sessionId);
+      setCheckoutModalOpen(true);
     } catch (err: any) {
-      console.error('Error placing print order:', err);
-      alert('Failed to submit print order. Please try again or contact support.');
+      console.error('Error initiating StoryBook Stripe checkout:', err);
+      setCheckoutError(err?.message || 'Unable to start checkout. Please try again or contact support.');
     } finally {
       setPlacingOrder(false);
-    }
-  };
-
-  // Sync Live Status with Lulu
-  const handleSyncStatus = async (orderId: string) => {
-    setSyncingOrderId(orderId);
-    try {
-      if (isSandbox) {
-        await new Promise((r) => setTimeout(r, 500));
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.orderId === orderId
-              ? {
-                  ...o,
-                  orderStatusCd: o.orderStatusCd === 'IN_PRODUCTION' ? 'SHIPPED' : o.orderStatusCd,
-                  trackingUrl: 'https://tools.usps.com/go/TrackConfirmAction',
-                }
-              : o
-          )
-        );
-      } else {
-        const updated = await taskApi.syncLuluOrderStatus(orderId);
-        setOrders((prev) => prev.map((o) => (o.orderId === orderId ? updated : o)));
-      }
-    } catch (err) {
-      console.error('Failed to sync order status:', err);
-    } finally {
-      setSyncingOrderId(null);
     }
   };
 
@@ -475,47 +641,24 @@ export function MbrStoryBookPublishOrderSection({
 
   return (
     <div className="space-y-8">
-      {/* Overview Banner */}
-      <div className="bg-gradient-to-r from-amber-900 via-amber-800 to-amber-950 text-white rounded-3xl p-6 sm:p-8 shadow-sm relative overflow-hidden">
-        <div className="max-w-2xl space-y-3 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-700/60 text-amber-200 text-xs font-serif font-semibold">
-            <Printer className="w-3.5 h-3.5" />
-            <span>Lulu Direct Print-on-Demand Fulfillment</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-serif font-black tracking-tight text-amber-50">
-            Publish & Ship Your Heirloom Keepsake
-          </h2>
-          <p className="text-xs sm:text-sm font-serif text-amber-100/90 leading-relaxed">
-            Transform your compiled digital stories into a library-quality physical book. We print with archival
-            acid-free paper, premium foil spine embossing, and casebound hardcover binding through Lulu Direct.
-          </p>
-          <div className="pt-2 flex flex-wrap gap-4 text-xs font-serif text-amber-200">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle className="w-4 h-4 text-emerald-400" />
-              Trim: <strong>{trim.label}</strong>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle className="w-4 h-4 text-emerald-400" />
-              Length: <strong>{evenPageCount} pages</strong>
-              {pageCount % 2 !== 0 && (
-                <span className="text-[10px] text-amber-300 font-sans">(Even-padded)</span>
-              )}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle className="w-4 h-4 text-emerald-400" />
-              Interior: <strong>Full-Color Process (CMYK)</strong>
-            </span>
-          </div>
-        </div>
-      </div>
-
       {orderSuccessMessage && (
-        <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 p-5 rounded-2xl flex items-start gap-3 shadow-xs">
-          <CheckCircle className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <h4 className="text-sm font-serif font-bold text-emerald-900">Order Placed Successfully!</h4>
-            <p className="text-xs font-serif text-emerald-800 leading-relaxed">{orderSuccessMessage}</p>
+        <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <CheckCircle className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h4 className="text-sm font-serif font-bold text-emerald-900">Order Placed Successfully!</h4>
+              <p className="text-xs font-serif text-emerald-800 leading-relaxed">{orderSuccessMessage}</p>
+            </div>
           </div>
+          {onSwitchToOrdersTab && (
+            <button
+              type="button"
+              onClick={onSwitchToOrdersTab}
+              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-serif font-bold shrink-0 cursor-pointer"
+            >
+              View Order Status &amp; Tracking
+            </button>
+          )}
         </div>
       )}
 
@@ -657,11 +800,19 @@ export function MbrStoryBookPublishOrderSection({
 
           {/* STEP 2: Shipping Destination Address */}
           <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-6 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-[#EFECE7] pb-3">
-              <span className="w-6 h-6 rounded-full bg-amber-800 text-white text-xs font-serif font-bold flex items-center justify-center">
-                2
-              </span>
-              <h3 className="text-base font-serif font-bold text-slate-800">Shipping Destination</h3>
+            <div className="flex items-center justify-between gap-2.5 border-b border-[#EFECE7] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-amber-800 text-white text-xs font-serif font-bold flex items-center justify-center">
+                  2
+                </span>
+                <h3 className="text-base font-serif font-bold text-slate-800">Shipping Destination</h3>
+              </div>
+              {addressValidation?.status === 'VERIFIED' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-sans font-bold">
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{addressValidation.dpvConfirmation === 'Y' ? 'USPS Verified' : 'Address Verified'}</span>
+                </span>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -682,7 +833,7 @@ export function MbrStoryBookPublishOrderSection({
                   type="text"
                   placeholder="123 Meadow Lane"
                   value={address.street1}
-                  onChange={(e) => setAddress({ ...address, street1: e.target.value })}
+                  onChange={(e) => updateAddressField({ street1: e.target.value })}
                   className="w-full px-3 py-2 mt-1 rounded-xl border border-slate-300 text-xs font-serif bg-white"
                 />
               </div>
@@ -693,19 +844,19 @@ export function MbrStoryBookPublishOrderSection({
                   type="text"
                   placeholder="Apt 4B (Optional)"
                   value={address.street2}
-                  onChange={(e) => setAddress({ ...address, street2: e.target.value })}
+                  onChange={(e) => updateAddressField({ street2: e.target.value })}
                   className="w-full px-3 py-2 mt-1 rounded-xl border border-slate-300 text-xs font-serif bg-white"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="text-xs font-serif font-semibold text-slate-700">City *</label>
                   <input
                     type="text"
                     placeholder="Asheville"
                     value={address.city}
-                    onChange={(e) => setAddress({ ...address, city: e.target.value })}
+                    onChange={(e) => updateAddressField({ city: e.target.value })}
                     className="w-full px-3 py-2 mt-1 rounded-xl border border-slate-300 text-xs font-serif bg-white"
                   />
                 </div>
@@ -715,7 +866,7 @@ export function MbrStoryBookPublishOrderSection({
                     type="text"
                     placeholder="NC"
                     value={address.stateCode}
-                    onChange={(e) => setAddress({ ...address, stateCode: e.target.value.toUpperCase() })}
+                    onChange={(e) => updateAddressField({ stateCode: e.target.value.toUpperCase() })}
                     className="w-full px-3 py-2 mt-1 rounded-xl border border-slate-300 text-xs font-serif bg-white"
                   />
                 </div>
@@ -725,9 +876,24 @@ export function MbrStoryBookPublishOrderSection({
                     type="text"
                     placeholder="28801"
                     value={address.postcode}
-                    onChange={(e) => setAddress({ ...address, postcode: e.target.value })}
+                    onChange={(e) => updateAddressField({ postcode: e.target.value })}
                     className="w-full px-3 py-2 mt-1 rounded-xl border border-slate-300 text-xs font-serif bg-white"
                   />
+                </div>
+                <div>
+                  <label className="text-xs font-serif font-semibold text-slate-700">Country *</label>
+                  <select
+                    value={address.countryCode}
+                    onChange={(e) => updateAddressField({ countryCode: e.target.value })}
+                    className="w-full px-3 py-2 mt-1 rounded-xl border border-slate-300 text-xs font-serif bg-white"
+                  >
+                    <option value="US">United States (US)</option>
+                    <option value="CA">Canada (CA)</option>
+                    <option value="GB">United Kingdom (GB)</option>
+                    <option value="AU">Australia (AU)</option>
+                    <option value="DE">Germany (DE)</option>
+                    <option value="FR">France (FR)</option>
+                  </select>
                 </div>
               </div>
 
@@ -780,10 +946,15 @@ export function MbrStoryBookPublishOrderSection({
             <button
               type="button"
               onClick={handleCalculateQuote}
-              disabled={calculatingQuote}
+              disabled={calculatingQuote || validatingAddress}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-serif transition-all cursor-pointer disabled:opacity-50"
             >
-              {calculatingQuote ? (
+              {validatingAddress ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying Shipping Address...</span>
+                </>
+              ) : calculatingQuote ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Connecting to Lulu Direct...</span>
@@ -791,7 +962,7 @@ export function MbrStoryBookPublishOrderSection({
               ) : (
                 <>
                   <RefreshCw className="w-4 h-4" />
-                  <span>Calculate Live Print & Shipping Quote</span>
+                  <span>Calculate Live Print &amp; Shipping Quote</span>
                 </>
               )}
             </button>
@@ -800,6 +971,20 @@ export function MbrStoryBookPublishOrderSection({
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-serif flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span>{quoteError}</span>
+              </div>
+            )}
+
+            {quote && ((quote.warnings && quote.warnings.length > 0) || quote.suggestedAddress) && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-serif space-y-1">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <Info className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>Carrier Shipping Notice (Lulu Direct)</span>
+                </div>
+                {quote.warnings?.map((w: any, idx: number) => (
+                  <p key={idx} className="text-[11px] text-amber-900">
+                    &bull; {typeof w === 'string' ? w : w?.message || JSON.stringify(w)}
+                  </p>
+                ))}
               </div>
             )}
           </div>
@@ -822,10 +1007,14 @@ export function MbrStoryBookPublishOrderSection({
                   <div className="space-y-3 font-serif bg-slate-50/70 p-4 rounded-2xl border border-slate-200/70">
                     <div className="flex justify-between text-xs text-slate-600">
                       <span>
-                        Print & Binding ({quantity} × ${quote.unitCost.toFixed(2)})
+                        Print &amp; Binding ({quantity} {quantity === 1 ? 'copy' : 'copies'})
                       </span>
                       <span className="font-semibold text-slate-800">
-                        ${(quote.unitCost * quantity).toFixed(2)}
+                        $
+                        {(
+                          quote.printBindingRetailCost ??
+                          Math.round((quote.unitCost * quantity + (quote.upsellAmount ?? 0)) * 100) / 100
+                        ).toFixed(2)}
                       </span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
@@ -833,7 +1022,7 @@ export function MbrStoryBookPublishOrderSection({
                       <span className="font-semibold text-slate-800">${quote.shippingCost.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
-                      <span>Packaging & Fulfillment</span>
+                      <span>Packaging &amp; Fulfillment</span>
                       <span className="font-semibold text-slate-800">${quote.fulfillmentCost.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
@@ -898,7 +1087,14 @@ export function MbrStoryBookPublishOrderSection({
                   </label>
                 </div>
 
-                {/* Place Print Order Button */}
+                {checkoutError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-serif flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                    <span>{checkoutError}</span>
+                  </div>
+                )}
+
+                {/* Pay & Place Print Order Button */}
                 <button
                   type="button"
                   onClick={handlePlaceOrder}
@@ -908,12 +1104,12 @@ export function MbrStoryBookPublishOrderSection({
                   {placingOrder ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Submitting to Lulu Direct...</span>
+                      <span>{checkoutStatusText}</span>
                     </>
                   ) : (
                     <>
-                      <Package className="w-4 h-4" />
-                      <span>Place Print Order (${quote ? quote.totalCost.toFixed(2) : '0.00'})</span>
+                      <CreditCard className="w-4 h-4" />
+                      <span>Pay &amp; Order Book (${quote ? quote.totalCost.toFixed(2) : '0.00'})</span>
                     </>
                   )}
                 </button>
@@ -927,95 +1123,144 @@ export function MbrStoryBookPublishOrderSection({
           </div>
         </div>
 
-      {/* Past Print Orders History Card */}
-      <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-6 sm:p-8 shadow-xs space-y-5">
-        <div className="flex items-center justify-between border-b border-[#EFECE7] pb-4">
-          <div className="flex items-center gap-3">
-            <Package className="w-5 h-5 text-amber-800" />
-            <h3 className="text-lg font-serif font-black text-slate-800">My Print Orders & Tracking</h3>
-          </div>
-          <button
-            type="button"
-            onClick={loadOrders}
-            disabled={loadingOrders}
-            className="text-xs font-serif text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+      {/* Address Verification Prompt Dialog */}
+      {addressModalOpen && addressValidation && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="address-validation-dialog-title"
+          onClick={() => setAddressModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl shadow-2xl overflow-hidden"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingOrders ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
+            <div className="px-6 py-4 bg-gradient-to-r from-amber-900 to-amber-800 text-white flex items-center gap-3">
+              <div className="w-9 h-9 rounded-2xl bg-amber-700/60 flex items-center justify-center shrink-0">
+                <MapPin className="w-5 h-5 text-amber-100" />
+              </div>
+              <div>
+                <h3 id="address-validation-dialog-title" className="text-base font-serif font-black text-amber-50">
+                  {addressValidation.status === 'CORRECTED'
+                    ? 'Confirm Your Shipping Address'
+                    : addressValidation.status === 'MISSING_SUBPREMISE'
+                    ? 'Apartment or Suite May Be Missing'
+                    : 'Verify Shipping Address'}
+                </h3>
+                <p className="text-[11px] font-serif text-amber-200">
+                  {addressValidation.status === 'CORRECTED'
+                    ? 'We found a standardized postal address to ensure smooth delivery.'
+                    : 'Please review your shipping address before calculating delivery rates.'}
+                </p>
+              </div>
+            </div>
 
-        {orders.length === 0 ? (
-          <div className="text-center py-8 text-xs font-serif text-slate-500">
-            No physical print orders placed yet. Choose your binding and submit your first copy above!
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {orders.map((ord) => (
-              <div
-                key={ord.orderId}
-                className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-serif font-bold text-slate-800">
-                      {ord.bindingTypeCd === 'HARDCOVER' ? 'Library Hardcover' : 'Trade Paperback'} ({ord.quantity}{' '}
-                      {ord.quantity === 1 ? 'copy' : 'copies'})
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-bold uppercase tracking-wider ${
-                        ord.orderStatusCd === 'SHIPPED' || ord.orderStatusCd === 'DELIVERED'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : ord.orderStatusCd === 'IN_PRODUCTION'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {ord.orderStatusCd.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-serif text-slate-500">
-                    Job ID: <strong>{ord.luluPrintJobId || 'Pending'}</strong> &bull; Total: ${Number(ord.totalCost).toFixed(2)} &bull; Ordered{' '}
-                    {new Date(ord.orderCreatedAt).toLocaleDateString()}
+            <div className="p-6 space-y-4 font-serif">
+              {addressValidation.warnings.length > 0 && (
+                <div
+                  className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+                    addressValidation.status === 'UNVERIFIED'
+                      ? 'bg-rose-50 border-rose-200 text-rose-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  {addressValidation.warnings.map((w, idx) => (
+                    <p key={idx} className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{w}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <p className="font-sans text-[10px] uppercase tracking-wider font-bold text-slate-500">
+                    You Entered
                   </p>
-                  <p className="text-[11px] font-serif text-slate-500">
-                    Recipient: {ord.recipientName} &bull; {ord.city}, {ord.stateCode} {ord.postcode}
+                  <p className="font-bold text-slate-800">
+                    {address.street1}
+                    {address.street2 ? `, ${address.street2}` : ''}
                   </p>
+                  <p className="text-slate-600">
+                    {address.city}, {address.stateCode} {address.postcode}
+                  </p>
+                  <p className="text-[11px] text-slate-400">{address.countryCode}</p>
                 </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-center">
+                {addressValidation.status === 'CORRECTED' && (
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/80 border-2 border-emerald-300 space-y-1">
+                    <p className="font-sans text-[10px] uppercase tracking-wider font-bold text-emerald-700 flex items-center gap-1">
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      Recommended Standardized
+                    </p>
+                    <p className="font-bold text-emerald-950">
+                      {addressValidation.standardizedAddress.street1}
+                      {addressValidation.standardizedAddress.street2
+                        ? `, ${addressValidation.standardizedAddress.street2}`
+                        : ''}
+                    </p>
+                    <p className="text-emerald-900">
+                      {addressValidation.standardizedAddress.city}, {addressValidation.standardizedAddress.stateCode}{' '}
+                      {addressValidation.standardizedAddress.postcode}
+                    </p>
+                    <p className="text-[11px] text-emerald-700">{addressValidation.standardizedAddress.countryCode}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-end">
+                {addressValidation.status !== 'CORRECTED' && (
                   <button
                     type="button"
-                    onClick={() => handleSyncStatus(ord.orderId)}
-                    disabled={syncingOrderId === ord.orderId}
-                    className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-serif text-slate-700 flex items-center gap-1 cursor-pointer"
-                    title="Check latest status from Lulu"
+                    onClick={() => setAddressModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold cursor-pointer"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncingOrderId === ord.orderId ? 'animate-spin' : ''}`} />
-                    <span>Sync Status</span>
+                    Edit Address
                   </button>
+                )}
 
-                  {ord.trackingNumber && (
-                    <a
-                      href={
-                        ord.trackingUrl ||
-                        `https://tools.usps.com/go/TrackConfirmAction?tLabels=${ord.trackingNumber}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-2 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-xs font-serif font-bold flex items-center gap-1.5 shadow-2xs"
-                    >
-                      <Truck className="w-3.5 h-3.5" />
-                      <span>Track ({ord.carrierName || 'Carrier'})</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={handleKeepEnteredAndQuote}
+                  className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
+                >
+                  Keep What I Entered
+                </button>
+
+                {addressValidation.status === 'CORRECTED' && (
+                  <button
+                    type="button"
+                    onClick={handleConfirmStandardizedAndQuote}
+                    className="px-5 py-2.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-xs font-black shadow-sm cursor-pointer"
+                  >
+                    Use Standardized Address
+                  </button>
+                )}
               </div>
-            ))}
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      <StoryBookCheckoutModal
+        isOpen={checkoutModalOpen}
+        isSandbox={isSandbox}
+        bookTitle={bookConfig.bookTitle || 'My Life Stories'}
+        bindingType={bindingType}
+        quantity={quantity}
+        pageCount={evenPageCount}
+        totalCost={quote?.totalCost ?? 0}
+        currency={quote?.currency || 'USD'}
+        recipientSummary={`${address.recipientName || 'Recipient'} — ${address.city}, ${address.stateCode} ${address.postcode}`}
+        clientSecret={checkoutClientSecret}
+        sessionId={checkoutSessionId}
+        onClose={() => setCheckoutModalOpen(false)}
+        onPaymentVerified={handleLivePaymentVerified}
+        onSandboxConfirm={handleSandboxConfirmPayment}
+        onViewOrders={onSwitchToOrdersTab}
+      />
 
       <ExhaustedCreditsModal
         isOpen={showExhaustedCreditsModal}

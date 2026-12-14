@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue, lazy, Suspense } from 'react';
 import { taskApi, Mbr, GroupGlobal, GroupCustom, MbrConnection, MbrConnectionGrp, MbrContact } from '@/src/services/api.ts';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { 
@@ -12,24 +12,26 @@ import {
 } from '../types';
 import ManageConnectionsMenu from './ManageConnectionsMenu';
 import ConnectionsHeader from './ConnectionsHeader';
+import ConnectionsHeaderPanel from './ConnectionsHeaderPanel';
+import ConnectionsWelcomePanel from './ConnectionsWelcomePanel';
 import GroupHeader from './GroupHeader';
 import ConnectionSearchToolbar from './ConnectionSearchToolbar';
 import GroupConnectionsList from './GroupConnectionsList';
 import InvitationsHeader from './InvitationsHeader';
-import InvitationsList from './InvitationsList';
 import RequestsHeader from './RequestsHeader';
-import RequestsList from './RequestsList';
 import ConnectionPageHeaderPanel from './ConnectionPageHeaderPanel';
 import ConnectionMobileMenuBar from './ConnectionMobileMenuBar';
-import AcceptInvitationModal from './AcceptInvitationModal';
-import InviteOthersEmailModal from './InviteOthersEmailModal';
 import InviteOthersViaEmailCard from './InviteOthersViaEmailCard';
 import SbMbrSearchCard from './SbMbrSearchCard';
-import SbMbrSearchResults from './SbMbrSearchResults';
 import RightColumn from './RightColumn';
 import { detectUserLocation, getCachedUserLocation, UserLocation } from '@/src/utils/userLocation';
-import { generateConnectionPdf } from '../utils/generateConnectionPdf';
 import { useCoachMarks } from '@/src/features/coachMarks';
+
+const AcceptInvitationModal = lazy(() => import('./AcceptInvitationModal'));
+const InviteOthersEmailModal = lazy(() => import('./InviteOthersEmailModal'));
+const SbMbrSearchResults = lazy(() => import('./SbMbrSearchResults'));
+const InvitationsList = lazy(() => import('./InvitationsList'));
+const RequestsList = lazy(() => import('./RequestsList'));
 
 const SEARCH_PAGE_SIZE = 5;
 const AUTO_SCROLL_LIMIT = 20;
@@ -57,9 +59,21 @@ function resolveInitialMemberIdentity(): { mbrId: string; email: string } {
 }
 
 export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyChange, onNavigate, onClickReadStory }: MbrConnectionFeatureProps) {
-  // Navigation / View state: 'my-connections' (default) | 'groups' | 'invitations' | 'requests'
-  const [activeSection, setActiveSection] = useState<ConnectionSection>('my-connections');
+  // Navigation / View state: '' (default overview) | 'my-connections' (Make Connections) | 'groups' | 'invitations' | 'requests'
+  const [activeSection, setActiveSection] = useState<ConnectionSection>('');
   const [inviteEmailModalOpen, setInviteEmailModalOpen] = useState<boolean>(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,26 +88,11 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
   
   // Search and Filtering State for Groups view
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [groupFilter, setGroupFilter] = useState<ConnectionFilterType>('ALL');
 
-  // Search and Processing State for "My Connections" view
+  // Search and Processing State for "Make Connections" view
   const [mbrSearchQuery, setMbrSearchQuery] = useState<string>('');
-  const [connectionsOnly, setConnectionsOnly] = useState<boolean>(() => {
-    try {
-      const stored = sessionStorage.getItem('sb_search_connections_only');
-      return stored !== null ? stored === 'true' : true;
-    } catch {
-      return true;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem('sb_search_connections_only', String(connectionsOnly));
-    } catch (e) {
-      console.warn("Failed to persist connectionsOnly to sessionStorage:", e);
-    }
-  }, [connectionsOnly]);
 
   const [userLocation, setUserLocation] = useState<UserLocation | null>(getCachedUserLocation());
   const [searchMembers, setSearchMembers] = useState<any[]>([]);
@@ -105,12 +104,13 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
   useEffect(() => {
     return requestAutoTour('connections_tour', {
       delayMs: 900,
-      blocked: activeSection !== 'my-connections' || searchLoading
+      blocked: (activeSection !== '' && activeSection !== 'my-connections') || (activeSection === 'my-connections' && searchLoading)
     });
   }, [requestAutoTour, activeSection, searchLoading]);
 
-  // User location detection
+  // User location detection: defer until "Make Connections" search tab is opened
   useEffect(() => {
+    if (activeSection !== 'my-connections') return;
     let isMounted = true;
     detectUserLocation().then((loc) => {
       if (isMounted && loc) {
@@ -130,7 +130,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
       isMounted = false;
       window.removeEventListener('user_location:detected', handleLocUpdate);
     };
-  }, []);
+  }, [activeSection]);
 
   const handleRefreshLocation = useCallback(async () => {
     const loc = await detectUserLocation(true);
@@ -202,36 +202,13 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
       let rawContacts: MbrContact[] = [];
 
       if (!isSandbox) {
-        const [
-          resConnections,
-          resConnGrps,
-          resMembers,
-          resGlobals,
-          resCustoms,
-          recipientContacts,
-          senderContacts
-        ] = await Promise.all([
-          taskApi.getMemberConnections({ mbrId: resolvedMbrId }).catch(() => []),
-          taskApi.getMemberConnectionGrps().catch(() => []),
-          taskApi.getMembers({ viewer_mbr_id: resolvedMbrId, limit: 200 }).catch(() => []),
-          taskApi.getGroupsGlobal().catch(() => []),
-          taskApi.getGroupsCustom(resolvedMbrId).catch(() => []),
-          taskApi.getMemberContactsByRecipient(resolvedMbrId).catch(() => []),
-          taskApi.getMemberContacts(resolvedMbrId).catch(() => [])
-        ]);
-
-        connections = resConnections || [];
-        connectionGrps = resConnGrps || [];
-        allMembers = resMembers || [];
-        fetchedGlobals = resGlobals || [];
-        fetchedCustoms = resCustoms || [];
-
-        const combined = [...(recipientContacts || []), ...(senderContacts || [])];
-        const map = new Map<string, MbrContact>();
-        for (const c of combined) {
-          if (c.mbrContactId) map.set(c.mbrContactId, c);
-        }
-        rawContacts = Array.from(map.values());
+        const workspace = await taskApi.getMemberConnectionsWorkspace(resolvedMbrId);
+        connections = workspace.connections || [];
+        connectionGrps = workspace.connectionGrps || [];
+        allMembers = Object.values(workspace.members || {});
+        fetchedGlobals = workspace.groupsGlobal || [];
+        fetchedCustoms = workspace.groupsCustom || [];
+        rawContacts = workspace.contacts || [];
       } else {
         const savedConns = sessionStorage.getItem(`sandbox_mbr_connections_${resolvedMbrId}`);
         const savedGrps = sessionStorage.getItem(`sandbox_mbr_connection_grps_${resolvedMbrId}`);
@@ -567,14 +544,19 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
   useEffect(() => {
     loadData();
 
-    const handleUpdate = () => {
+    const handleInvitationsUpdated = (e: Event) => {
+      if ((e as CustomEvent)?.detail?.source === 'MbrConnectionFeature') return;
       loadData();
     };
-    window.addEventListener('invitations-updated', handleUpdate);
-    window.addEventListener('storage', handleUpdate);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key && !e.key.startsWith('sandbox_mbr_') && e.key !== 'sb_current_mbr') return;
+      loadData();
+    };
+    window.addEventListener('invitations-updated', handleInvitationsUpdated);
+    window.addEventListener('storage', handleStorage);
     return () => {
-      window.removeEventListener('invitations-updated', handleUpdate);
-      window.removeEventListener('storage', handleUpdate);
+      window.removeEventListener('invitations-updated', handleInvitationsUpdated);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [loadData]);
 
@@ -598,8 +580,8 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
   };
 
   // Immediate update: Group dropdown selection change for a member in Connections
-  const handleGroupSelect = async (targetMbrId: string, grpId: string) => {
-    const currentItem = items[targetMbrId];
+  const handleGroupSelect = useCallback(async (targetMbrId: string, grpId: string) => {
+    const currentItem = itemsRef.current[targetMbrId];
     if (!currentItem) return;
 
     // Optimistically update local state immediately
@@ -687,7 +669,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
       if (isSandbox) {
         const updatedList = Object.values({
-          ...items,
+          ...itemsRef.current,
           [targetMbrId]: {
             ...currentItem,
             selectedGrpId: grpId,
@@ -719,19 +701,14 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
       console.error("Failed to update member connection group:", err);
       setError(err?.message || "Failed to update connection group.");
     }
-  };
+  }, [currentMbrId, isSandbox]);
 
-  // Immediate update: Confirm & Accept Invitation
+  // Confirm & Accept Invitation (remove invite only AFTER update succeeds)
   const handleConfirmAcceptInvitation = async (contactId: string, selectedGrpId: string) => {
     const invItem = invitations[contactId];
     if (!invItem) return;
 
-    // Optimistically remove from invitations immediately
-    setInvitations(prev => {
-      const next = { ...prev };
-      delete next[contactId];
-      return next;
-    });
+    setError(null);
 
     try {
       const senderMbrId = invItem.contact.mbrId;
@@ -838,15 +815,20 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
         sessionStorage.setItem(`sandbox_mbr_connections_${currentMbrId}`, JSON.stringify(connsList));
       }
 
+      // Refresh from backend/sandbox first so the invite disappears cleanly after the update completes
+      await loadData();
+      setInvitations(prev => {
+        if (!prev[contactId]) return prev;
+        const next = { ...prev };
+        delete next[contactId];
+        return next;
+      });
       setSuccess("Invitation accepted and member added to connections.");
       setTimeout(() => setSuccess(null), 3500);
-
-      await loadData();
-      window.dispatchEvent(new CustomEvent('invitations-updated'));
+      window.dispatchEvent(new CustomEvent('invitations-updated', { detail: { source: 'MbrConnectionFeature' } }));
     } catch (err: any) {
       console.error("Failed to accept invitation:", err);
       setError(err?.message || "Failed to accept invitation.");
-      await loadData();
     }
   };
 
@@ -885,7 +867,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
         }
       }
 
-      window.dispatchEvent(new CustomEvent('invitations-updated'));
+      window.dispatchEvent(new CustomEvent('invitations-updated', { detail: { source: 'MbrConnectionFeature' } }));
     } catch (err: any) {
       console.error("Failed to ignore invitation:", err);
       setError(err?.message || "Failed to ignore invitation.");
@@ -940,22 +922,29 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
     return !publicGroupIds.has(selectedGrpId);
   }, [publicGroupIds]);
 
+  // Precompute non-public groups once so ConnectionSearchToolbar and MemberConnectionCard don't re-filter on every render
+  const assignableGroups = useMemo(
+    () => groups.filter(g => (g.grpName || '').trim().toLowerCase() !== 'public'),
+    [groups]
+  );
+
   // Filtered member list for My Groups view (only members in non-public groups are displayed)
   const filteredMemberList = useMemo(() => {
     const list = Object.values(items) as MemberConnectionItem[];
+    const query = deferredSearchQuery.trim().toLowerCase();
     return list.filter(item => {
       // Exclude members not in non-public groups
       if (!isMemberInNonPublicGroup(item.selectedGrpId)) {
         return false;
       }
 
-      const name = `${item.member.mbrFirstName || ''} ${item.member.mbrLastName || ''}`.toLowerCase();
-      const location = `${item.member.mbrLivesCityState || ''} ${item.member.mbrFromCityState || ''}`.toLowerCase();
-      const email = (item.member.mbrEmailAddress || '').toLowerCase();
-      const query = searchQuery.trim().toLowerCase();
-
-      if (query && !name.includes(query) && !location.includes(query) && !email.includes(query)) {
-        return false;
+      if (query) {
+        const name = `${item.member.mbrFirstName || ''} ${item.member.mbrLastName || ''}`.toLowerCase();
+        const location = `${item.member.mbrLivesCityState || ''} ${item.member.mbrFromCityState || ''}`.toLowerCase();
+        const email = (item.member.mbrEmailAddress || '').toLowerCase();
+        if (!name.includes(query) && !location.includes(query) && !email.includes(query)) {
+          return false;
+        }
       }
 
       if (groupFilter !== 'ALL' && groupFilter !== 'ASSIGNED') {
@@ -964,7 +953,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
       return true;
     });
-  }, [items, searchQuery, groupFilter, isMemberInNonPublicGroup]);
+  }, [items, deferredSearchQuery, groupFilter, isMemberInNonPublicGroup]);
 
   // Statistics counters: only count members in non-public groups
   const nonPublicConnectedMembers = useMemo(() => {
@@ -1009,8 +998,9 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
   const connectionsMapRef = useRef(connectionsMap);
   connectionsMapRef.current = connectionsMap;
 
-  // Member search for "My Connections" section (0ms on mount/toggle, 350ms debounce when typing)
+  // Member search for "Make Connections" section (0ms on mount/toggle, 350ms debounce when typing)
   useEffect(() => {
+    if (activeSection !== 'my-connections') return;
     let isMounted = true;
     const controller = new AbortController();
     const isQueryChange = mbrSearchQuery !== prevMbrSearchQueryRef.current;
@@ -1026,14 +1016,14 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
         let result: any[] = [];
         if (!isSandbox) {
+          // Strictly retrieve public members (READ/WRITE) who are NOT already in a non-public group connection with this member
           result = await taskApi.getMembers({
             query: effectiveQuery,
             proximity: userLocation?.label || undefined,
             proximity_lat: userLocation?.latitude,
             proximity_lng: userLocation?.longitude,
             public_only: true,
-            viewer_mbr_id: currentMbrId || undefined,
-            connected_only: connectionsOnly,
+            exclude_connected_mbr_id: currentMbrId || undefined,
             limit: SEARCH_PAGE_SIZE,
             skip: 0,
             signal: controller.signal
@@ -1045,23 +1035,17 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
         if (isMounted) {
           let uniqueList = Array.from(new Map((result || []).map((m: any) => [m.mbrId || m.id, m])).values());
 
-          // Exclude logged in member profile
-          if (currentMbrId) {
-            uniqueList = uniqueList.filter((m: any) => (m.mbrId || m.id) !== currentMbrId);
-          }
+          // Exclude logged-in member and any member already connected in a non-public group
+          const cMap = connectionsMapRef.current;
+          uniqueList = uniqueList.filter((m: any) => {
+            const targetId = m.mbrId || m.id;
+            if (currentMbrId && targetId === currentMbrId) return false;
+            if (cMap.get(targetId)?.isConnected === true) return false;
+            return true;
+          });
 
-          if (isSandbox && connectionsOnly) {
-            const cMap = connectionsMapRef.current;
-            uniqueList = uniqueList.filter((m: any) => {
-              const targetId = m.mbrId || m.id;
-              return cMap.has(targetId) && cMap.get(targetId)?.isConnected === true;
-            });
-            setSearchMembers(uniqueList);
-            setSearchHasMore(false);
-          } else {
-            setSearchMembers(uniqueList);
-            setSearchHasMore((result || []).length === SEARCH_PAGE_SIZE);
-          }
+          setSearchMembers(uniqueList);
+          setSearchHasMore(!isSandbox && (result || []).length === SEARCH_PAGE_SIZE);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError') return;
@@ -1088,7 +1072,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [mbrSearchQuery, connectionsOnly, userLocation?.label, userLocation?.latitude, userLocation?.longitude, currentMbrId, isSandbox]);
+  }, [activeSection, mbrSearchQuery, userLocation?.label, userLocation?.latitude, userLocation?.longitude, currentMbrId, isSandbox]);
 
   const handleLoadMoreSearchMembers = useCallback(async () => {
     if (searchLoading || searchLoadingMore || !searchHasMore) return;
@@ -1103,18 +1087,20 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
         proximity_lat: userLocation?.latitude,
         proximity_lng: userLocation?.longitude,
         public_only: true,
-        viewer_mbr_id: currentMbrId || undefined,
-        connected_only: connectionsOnly,
+        exclude_connected_mbr_id: currentMbrId || undefined,
         limit: SEARCH_PAGE_SIZE,
         skip: currentSkip
       });
 
       if (nextBatch && nextBatch.length > 0) {
         setSearchMembers((prev) => {
-          let combined = [...prev, ...nextBatch];
-          if (currentMbrId) {
-            combined = combined.filter((m: any) => (m.mbrId || m.id) !== currentMbrId);
-          }
+          const cMap = connectionsMapRef.current;
+          let combined = [...prev, ...nextBatch].filter((m: any) => {
+            const targetId = m.mbrId || m.id;
+            if (currentMbrId && targetId === currentMbrId) return false;
+            if (cMap.get(targetId)?.isConnected === true) return false;
+            return true;
+          });
           return Array.from(new Map(combined.map((m: any) => [m.mbrId || m.id, m])).values());
         });
         setSearchHasMore(nextBatch.length === SEARCH_PAGE_SIZE);
@@ -1127,32 +1113,44 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
     } finally {
       setSearchLoadingMore(false);
     }
-  }, [searchLoading, searchLoadingMore, searchHasMore, connectionsOnly, mbrSearchQuery, userLocation, searchMembers.length, currentMbrId]);
+  }, [searchLoading, searchLoadingMore, searchHasMore, mbrSearchQuery, userLocation, searchMembers.length, currentMbrId]);
 
-  // Infinite scroll listener: auto-fetch another 5 members when scrolling to the bottom until 20 are loaded
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Infinite scroll via IntersectionObserver: automatically loads the next 5 results when scrolling near the bottom
   useEffect(() => {
-    const handleScroll = () => {
-      if (activeSection !== 'my-connections') return;
-      if (searchLoading || searchLoadingMore || !searchHasMore) return;
-      if (searchMembers.length >= AUTO_SCROLL_LIMIT) return;
+    if (activeSection !== 'my-connections') return;
+    if (searchLoading || searchLoadingMore || !searchHasMore) return;
 
-      const scrollPosition = window.innerHeight + window.scrollY;
-      const threshold = document.documentElement.scrollHeight - 300;
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
 
-      if (scrollPosition >= threshold) {
-        handleLoadMoreSearchMembers();
-      }
-    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          handleLoadMoreSearchMembers();
+        }
+      },
+      { rootMargin: '300px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeSection, handleLoadMoreSearchMembers, searchLoading, searchLoadingMore, searchHasMore, searchMembers.length]);
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [activeSection, handleLoadMoreSearchMembers, searchLoading, searchLoadingMore, searchHasMore, connectionsOnly, searchMembers.length]);
+  const handleClickReadStory = useCallback((memberId: string) => {
+    if (onClickReadStory) {
+      onClickReadStory(memberId);
+    } else {
+      window.dispatchEvent(new CustomEvent('open-member-story', { detail: { memberId } }));
+    }
+  }, [onClickReadStory]);
 
   const handleBack = () => {
     onClickBack();
   };
 
-  const handlePrintPdf = () => {
+  const handlePrintPdf = async () => {
+    const { generateConnectionPdf } = await import('../utils/generateConnectionPdf');
     generateConnectionPdf({
       mbrId: currentMbrId,
       mbrEmail,
@@ -1166,38 +1164,59 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
     <div className="w-full relative space-y-4 lg:space-y-0">
       <AdminComponentTag name="MbrConnectionFeature.tsx" />
 
-      {/* Mobile Menu Bar: Connections Navigation */}
-      <ConnectionMobileMenuBar
-        activeSection={activeSection}
-        onSelectSection={handleSelectSection}
-        connectionsCount={totalConnectionsCount}
-        invitationsCount={pendingInvitationsCount}
-        requestsCount={pendingRequestsCount}
-        className="mb-4 lg:mb-0"
-      />
+      {/* Mobile Menu Bar: Connections Navigation (mobile only) */}
+      {!isDesktop && (
+        <ConnectionMobileMenuBar
+          activeSection={activeSection}
+          onSelectSection={handleSelectSection}
+          connectionsCount={totalConnectionsCount}
+          invitationsCount={pendingInvitationsCount}
+          requestsCount={pendingRequestsCount}
+          className="mb-4 lg:mb-0"
+        />
+      )}
 
       {/* 3-Column Responsive Layout: Left Column Menu + Center Content Area + Right Column Sponsors */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-w-7xl w-full mx-auto items-start">
         
         {/* Left Column Section: Brand Header & "Manage my Connections" Menu (Desktop only) */}
-        <aside className="hidden lg:block lg:col-span-3 space-y-6">
-          <ConnectionPageHeaderPanel />
-          <div data-coach-mark="connections-menu">
-            <ManageConnectionsMenu
-              activeSection={activeSection}
-              onSelectSection={handleSelectSection}
-              connectionsCount={totalConnectionsCount}
-              invitationsCount={pendingInvitationsCount}
-              requestsCount={pendingRequestsCount}
-            />
-          </div>
+        {isDesktop && (
+          <aside className="lg:col-span-3 space-y-6">
+            <ConnectionPageHeaderPanel />
+            <div data-coach-mark="connections-menu">
+              <ManageConnectionsMenu
+                activeSection={activeSection}
+                onSelectSection={handleSelectSection}
+                connectionsCount={totalConnectionsCount}
+                invitationsCount={pendingInvitationsCount}
+                requestsCount={pendingRequestsCount}
+              />
+            </div>
 
-          {/* Invite Others via Email Card */}
-          <InviteOthersViaEmailCard onOpenModal={() => setInviteEmailModalOpen(true)} />
-        </aside>
+            {/* Invite Others via Email Card */}
+            <InviteOthersViaEmailCard onOpenModal={() => setInviteEmailModalOpen(true)} />
+          </aside>
+        )}
 
-        {/* Center Main Content Area: My Connections, Groups, Invitations, or Requests */}
+        {/* Center Main Content Area: Overview, Make Connections, Groups, Invitations, or Requests */}
         <main className="lg:col-span-6 min-w-0">
+          {activeSection === '' && (
+            <div className="space-y-6">
+              <ConnectionsHeaderPanel
+                success={success}
+                error={error}
+              />
+              <ConnectionsWelcomePanel
+                onOpenMakeConnections={() => handleSelectSection('my-connections')}
+                onOpenGroups={() => handleSelectSection('groups')}
+                onOpenInviteEmail={() => setInviteEmailModalOpen(true)}
+              />
+              {!isDesktop && (
+                <InviteOthersViaEmailCard onOpenModal={() => setInviteEmailModalOpen(true)} />
+              )}
+            </div>
+          )}
+
           {activeSection === 'my-connections' && (
             <div className="space-y-6">
               {/* Header Section for My Connections */}
@@ -1210,34 +1229,28 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
                 <SbMbrSearchCard
                   searchQuery={mbrSearchQuery}
                   setSearchQuery={setMbrSearchQuery}
-                  connectionsOnly={connectionsOnly}
-                  setConnectionsOnly={setConnectionsOnly}
-                  connectedCount={totalConnectionsCount}
                   userLocation={userLocation}
                   onRefreshLocation={handleRefreshLocation}
                 />
               </div>
               <div data-coach-mark="connections-results">
-                <SbMbrSearchResults
-                  searchQuery={mbrSearchQuery}
-                  connectionsOnly={connectionsOnly}
-                  members={searchMembers}
-                  loading={searchLoading}
-                  loadingMore={searchLoadingMore}
-                  hasMore={searchHasMore}
-                  connectionsMap={connectionsMap}
-                  pendingRequestsSet={pendingRequestsSet}
-                  viewerMbrId={currentMbrId}
-                  onLoadMore={handleLoadMoreSearchMembers}
-                  onClickReadStory={(memberId) => {
-                    if (onClickReadStory) {
-                      onClickReadStory(memberId);
-                    } else {
-                      window.dispatchEvent(new CustomEvent('open-member-story', { detail: { memberId } }));
-                    }
-                  }}
-                  userLocation={userLocation}
-                />
+                <Suspense fallback={null}>
+                  <SbMbrSearchResults
+                    searchQuery={mbrSearchQuery}
+                    connectionsOnly={false}
+                    members={searchMembers}
+                    loading={searchLoading}
+                    loadingMore={searchLoadingMore}
+                    hasMore={searchHasMore}
+                    connectionsMap={connectionsMap}
+                    pendingRequestsSet={pendingRequestsSet}
+                    viewerMbrId={currentMbrId}
+                    onLoadMore={handleLoadMoreSearchMembers}
+                    onClickReadStory={handleClickReadStory}
+                    userLocation={userLocation}
+                    loadMoreSentinelRef={loadMoreSentinelRef}
+                  />
+                </Suspense>
               </div>
             </div>
           )}
@@ -1256,7 +1269,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
                 onSearchChange={setSearchQuery}
                 groupFilter={groupFilter}
                 onGroupFilterChange={setGroupFilter}
-                groups={groups}
+                groups={assignableGroups}
                 totalMembers={totalConnectionsCount}
                 assignedCount={assignedCount}
                 onPrintPdf={handlePrintPdf}
@@ -1266,8 +1279,9 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
               <GroupConnectionsList
                 loading={loading}
                 memberList={filteredMemberList}
-                groups={groups}
+                groups={assignableGroups}
                 onGroupSelect={handleGroupSelect}
+                onClickReadStory={handleClickReadStory}
               />
             </div>
           )}
@@ -1281,13 +1295,15 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
               />
 
               {/* Invitations List Component */}
-              <InvitationsList
-                loading={loading}
-                invitationList={pendingInvitationsList}
-                groups={groups}
-                onIgnore={handleIgnoreInvitation}
-                onOpenAcceptModal={(item) => setAcceptModalInvitation(item)}
-              />
+              <Suspense fallback={null}>
+                <InvitationsList
+                  loading={loading}
+                  invitationList={pendingInvitationsList}
+                  groups={groups}
+                  onIgnore={handleIgnoreInvitation}
+                  onOpenAcceptModal={(item) => setAcceptModalInvitation(item)}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -1300,51 +1316,62 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
               />
 
               {/* Requests List Component */}
-              <RequestsList
-                loading={loading}
-                requestList={pendingRequestsList}
-                groups={groups}
-                onWithdraw={handleWithdrawRequest}
-              />
+              <Suspense fallback={null}>
+                <RequestsList
+                  loading={loading}
+                  requestList={pendingRequestsList}
+                  groups={groups}
+                  onWithdraw={handleWithdrawRequest}
+                />
+              </Suspense>
             </div>
           )}
         </main>
 
-        {/* Right Column Section: Recommended publishing sponsors and legal footer links */}
-        <div className="hidden lg:block lg:col-span-3">
-          <RightColumn />
-        </div>
+        {/* Right Column Section: Recommended publishing sponsors and legal footer links (Desktop only) */}
+        {isDesktop && (
+          <div className="lg:col-span-3">
+            <RightColumn />
+          </div>
+        )}
 
       </div>
 
-      {/* Accept Connection Group Selection Modal Dialog */}
-      <AcceptInvitationModal
-        isOpen={acceptModalInvitation !== null}
-        onClose={() => setAcceptModalInvitation(null)}
-        invitation={acceptModalInvitation}
-        groups={groups}
-        onConfirmAccept={(contactId, selectedGrpId) => {
-          handleConfirmAcceptInvitation(contactId, selectedGrpId);
-        }}
-      />
-
-      {/* Invite Others via Email Modal Dialog */}
-      <InviteOthersEmailModal
-        isOpen={inviteEmailModalOpen}
-        onClose={() => setInviteEmailModalOpen(false)}
-        isSandbox={isSandbox}
-        senderName={(() => {
-          try {
-            const raw = sessionStorage.getItem('sb_current_mbr');
-            if (raw) {
-              const m = JSON.parse(raw);
-              const full = [m?.mbrFirstName, m?.mbrLastName].filter(Boolean).join(' ').trim();
-              if (full) return full;
+      {/* Lazy-loaded Modals */}
+      <Suspense fallback={null}>
+        {/* Accept Connection Group Selection Modal Dialog */}
+        {acceptModalInvitation !== null && (
+          <AcceptInvitationModal
+            isOpen={true}
+            onClose={() => setAcceptModalInvitation(null)}
+            invitation={acceptModalInvitation}
+            groups={groups}
+            onConfirmAccept={(contactId, selectedGrpId) =>
+              handleConfirmAcceptInvitation(contactId, selectedGrpId)
             }
-          } catch {}
-          return 'A BackStory Member';
-        })()}
-      />
+          />
+        )}
+
+        {/* Invite Others via Email Modal Dialog */}
+        {inviteEmailModalOpen && (
+          <InviteOthersEmailModal
+            isOpen={true}
+            onClose={() => setInviteEmailModalOpen(false)}
+            isSandbox={isSandbox}
+            senderName={(() => {
+              try {
+                const raw = sessionStorage.getItem('sb_current_mbr');
+                if (raw) {
+                  const m = JSON.parse(raw);
+                  const full = [m?.mbrFirstName, m?.mbrLastName].filter(Boolean).join(' ').trim();
+                  if (full) return full;
+                }
+              } catch {}
+              return 'A BackStory Member';
+            })()}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+// Short-TTL in-flight request deduplication caches for frequently shared lookups
+const _mbrPrefsCache = new Map<string, { fetchedAt: number; promise: Promise<any> }>();
+const _cdsCache = new Map<string, { fetchedAt: number; promise: Promise<Cd[]> }>();
+const _topicsCache = new Map<string, { fetchedAt: number; promise: Promise<Topic[]> }>();
+
 export interface HealthCheckResponse {
   status: string;
   database: string;
@@ -1320,6 +1325,7 @@ const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Resp
   } catch {}
   const response = await _nativeFetch(input, { ...init, headers });
   if (response.status === 401 && !isAuthOrHealth && typeof window !== 'undefined') {
+    const hadLoggedInUser = Boolean(sessionStorage.getItem('user'));
     try {
       const refreshedToken = await ensureSessionToken(true);
       if (refreshedToken) {
@@ -1328,6 +1334,9 @@ const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Resp
         return await _nativeFetch(input, { ...init, headers: retryHeaders });
       }
     } catch {}
+    if (hadLoggedInUser) {
+      window.dispatchEvent(new CustomEvent('session-expired', { detail: { reason: 'unauthorized', url: urlStr } }));
+    }
   }
   return response;
 };
@@ -1346,7 +1355,9 @@ async function handleResponse<T>(response: Response): Promise<T> {
     } catch {
       // JSON parsing failed, use fallback message
     }
-    throw new Error(errorMessage);
+    const err: any = new Error(errorMessage);
+    err.status = response.status;
+    throw err;
   }
   return response.json();
 }
@@ -1424,6 +1435,7 @@ export const taskApi = {
     public_only?: boolean;
     viewer_mbr_id?: string;
     connected_only?: boolean;
+    exclude_connected_mbr_id?: string;
     limit?: number;
     skip?: number;
     signal?: AbortSignal;
@@ -1438,6 +1450,7 @@ export const taskApi = {
     if (params?.public_only !== undefined) searchParams.append('public_only', params.public_only.toString());
     if (params?.viewer_mbr_id) searchParams.append('viewer_mbr_id', params.viewer_mbr_id);
     if (params?.connected_only !== undefined) searchParams.append('connected_only', params.connected_only.toString());
+    if (params?.exclude_connected_mbr_id) searchParams.append('exclude_connected_mbr_id', params.exclude_connected_mbr_id);
     if (params?.limit !== undefined) searchParams.append('limit', params.limit.toString());
     if (params?.skip !== undefined) searchParams.append('skip', params.skip.toString());
 
@@ -1561,14 +1574,25 @@ export const taskApi = {
    * Fetch preferences for a given member ID.
    */
   async getMemberPreferences(mbrId: string): Promise<any> {
-    const response = await fetch(`${API_BASE_URL}/mbr-preferences/member/${mbrId}?t=${Date.now()}`, {
+    const now = Date.now();
+    const cached = _mbrPrefsCache.get(mbrId);
+    if (cached && now - cached.fetchedAt < 15000) {
+      return cached.promise;
+    }
+    const promise = fetch(`${API_BASE_URL}/mbr-preferences/member/${mbrId}?t=${now}`, {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
         'Cache-Control': 'no-cache'
       }
-    });
-    return handleResponse<any>(response);
+    })
+      .then((response) => handleResponse<any>(response))
+      .catch((err) => {
+        _mbrPrefsCache.delete(mbrId);
+        throw err;
+      });
+    _mbrPrefsCache.set(mbrId, { fetchedAt: now, promise });
+    return promise;
   },
 
   /**
@@ -1585,7 +1609,13 @@ export const taskApi = {
       },
       body: JSON.stringify(payload)
     });
-    return handleResponse<any>(response);
+    const res = await handleResponse<any>(response);
+    if (payload?.mbrId) {
+      _mbrPrefsCache.set(payload.mbrId, { fetchedAt: Date.now(), promise: Promise.resolve(res) });
+    } else {
+      _mbrPrefsCache.clear();
+    }
+    return res;
   },
 
   /**
@@ -2438,17 +2468,29 @@ export const taskApi = {
    * Fetch code lookup records from the cd table, optionally filtered by cdTag.
    */
   async getCds(tag?: string, limit: number = 200, skip: number = 0): Promise<Cd[]> {
+    const cacheKey = `${(tag || '').trim()}|${limit}|${skip}`;
+    const now = Date.now();
+    const cached = _cdsCache.get(cacheKey);
+    if (cached && now - cached.fetchedAt < 60000) {
+      return cached.promise;
+    }
     let url = `${API_BASE_URL}/cds?skip=${skip}&limit=${limit}`;
     if (tag && tag.trim() !== '') {
       url += `&tag=${encodeURIComponent(tag.trim())}`;
     }
-    const response = await fetch(url, {
+    const promise = fetch(url, {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
       },
-    });
-    return handleResponse<Cd[]>(response);
+    })
+      .then((response) => handleResponse<Cd[]>(response))
+      .catch((err) => {
+        _cdsCache.delete(cacheKey);
+        throw err;
+      });
+    _cdsCache.set(cacheKey, { fetchedAt: now, promise });
+    return promise;
   },
 
   /**
@@ -2511,20 +2553,29 @@ export const taskApi = {
    * Fetch all topics.
    */
   async getTopics(query?: string, limit: number = 100, skip: number = 0): Promise<Topic[]> {
-    let url = `${API_BASE_URL}/topics?skip=${skip}&limit=${limit}&t=${Date.now()}`;
+    const cacheKey = `${(query || '').trim()}|${limit}|${skip}`;
+    const now = Date.now();
+    const cached = _topicsCache.get(cacheKey);
+    if (cached && now - cached.fetchedAt < 60000) {
+      return cached.promise;
+    }
+    let url = `${API_BASE_URL}/topics?skip=${skip}&limit=${limit}`;
     if (query && query.trim() !== '') {
       url += `&query=${encodeURIComponent(query.trim())}`;
     }
-    const response = await fetch(url, {
+    const promise = fetch(url, {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
-        'Cache-Control': 'no-cache',
-        'Pragma': 'no-cache'
       },
-      cache: 'no-cache'
-    });
-    return handleResponse<Topic[]>(response);
+    })
+      .then((response) => handleResponse<Topic[]>(response))
+      .catch((err) => {
+        _topicsCache.delete(cacheKey);
+        throw err;
+      });
+    _topicsCache.set(cacheKey, { fetchedAt: now, promise });
+    return promise;
   },
 
   /**
@@ -3754,6 +3805,37 @@ export const taskApi = {
     return handleResponse<MbrConnection[]>(response);
   },
 
+  async getMemberConnectionsSummary(mbrId: string): Promise<Array<{
+    mbrId: string;
+    name: string;
+    location: string;
+    mbrProfilePic?: string | null;
+    relationship: string;
+    storiesPublishedCnt: number;
+    lastPublishedDt?: string | null;
+  }>> {
+    const response = await fetch(`${API_BASE_URL}/mbr-connections/summary/${mbrId}`, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+    });
+    return handleResponse(response);
+  },
+
+  async getMemberConnectionsWorkspace(mbrId: string): Promise<{
+    connections: MbrConnection[];
+    connectionGrps: MbrConnectionGrp[];
+    groupsGlobal: GroupGlobal[];
+    groupsCustom: GroupCustom[];
+    contacts: MbrContact[];
+    members: Record<string, Mbr>;
+  }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-connections/workspace/${mbrId}`, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+    });
+    return handleResponse(response);
+  },
+
   /**
    * Create a new member connection.
    */
@@ -3800,10 +3882,11 @@ export const taskApi = {
   /**
    * Fetch member connection group associations.
    */
-  async getMemberConnectionGrps(params?: { connectionId?: string; grpId?: string; skip?: number; limit?: number }): Promise<MbrConnectionGrp[]> {
+  async getMemberConnectionGrps(params?: { connectionId?: string; grpId?: string; mbrId?: string; skip?: number; limit?: number }): Promise<MbrConnectionGrp[]> {
     const query = new URLSearchParams();
     if (params?.connectionId) query.append('connection_id', params.connectionId);
     if (params?.grpId) query.append('grp_id', params.grpId);
+    if (params?.mbrId) query.append('mbr_id', params.mbrId);
     if (params?.skip !== undefined) query.append('skip', params.skip.toString());
     if (params?.limit !== undefined) query.append('limit', params.limit.toString());
     query.append('t', Date.now().toString());
@@ -4483,8 +4566,34 @@ export const taskApi = {
     return handleResponse<LuluCostQuoteResponse>(response);
   },
 
+  async validateShippingAddress(req: AddressValidationRequest): Promise<AddressValidationResponse> {
+    const response = await fetch(`${API_BASE_URL}/mbr-story-book-orders/validate-address`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(req)
+    });
+    return handleResponse<AddressValidationResponse>(response);
+  },
+
   async syncLuluOrderStatus(orderId: string): Promise<MbrStoryBookOrder> {
     const response = await fetch(`${API_BASE_URL}/mbr-story-book-orders/${orderId}/sync-status`, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' }
+    });
+    return handleResponse<MbrStoryBookOrder>(response);
+  },
+
+  async createStoryBookCheckoutSession(req: StoryBookCheckoutSessionRequest): Promise<StoryBookCheckoutSessionResponse> {
+    const response = await fetch(`${API_BASE_URL}/mbr-story-book-orders/checkout-session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(req)
+    });
+    return handleResponse<StoryBookCheckoutSessionResponse>(response);
+  },
+
+  async retryLuluOrderFulfillment(orderId: string): Promise<MbrStoryBookOrder> {
+    const response = await fetch(`${API_BASE_URL}/mbr-story-book-orders/${orderId}/retry-fulfillment`, {
       method: 'POST',
       headers: { 'Accept': 'application/json' }
     });
@@ -7006,9 +7115,17 @@ export interface MbrStoryBookOrder {
   pageCount: number;
   unitCost: number;
   shippingCost: number;
+  luluFulfillmentCost?: number;
   taxCost: number;
+  luluTotalCost?: number;
+  upsellAmount?: number;
   totalCost: number;
   currency: string;
+  stripeCheckoutSessionId?: string | null;
+  stripePaymentIntentId?: string | null;
+  paymentStatusCd?: string;
+  paidAt?: string | null;
+  fulfillmentErrorMsg?: string | null;
   shippingLevel: string;
   recipientName: string;
   street1: string;
@@ -7048,10 +7165,84 @@ export interface LuluCostQuoteResponse {
   shippingCost: number;
   fulfillmentCost: number;
   taxCost: number;
+  luluTotalCost?: number;
+  upsellAmount?: number;
+  printBindingRetailCost?: number;
   totalCost: number;
   currency: string;
   suggestedAddress?: any;
   warnings?: any[];
+}
+
+export interface StoryBookCheckoutSessionRequest {
+  mbrId: string;
+  bookId: string;
+  bookTitle: string;
+  podPackageId: string;
+  bindingTypeCd: string;
+  coverFinishCd: string;
+  paperTypeCd: string;
+  quantity: number;
+  pageCount: number;
+  shippingLevel: string;
+  recipientName: string;
+  street1: string;
+  street2?: string | null;
+  city: string;
+  stateCode: string;
+  postcode: string;
+  countryCode: string;
+  phoneNumber?: string | null;
+  interiorPdfUrl?: string | null;
+  coverPdfUrl?: string | null;
+  uiMode?: 'embedded_page' | 'hosted';
+  returnUrl?: string;
+  successUrl?: string;
+  cancelUrl?: string;
+  customerEmail?: string;
+}
+
+export interface StoryBookCheckoutSessionResponse {
+  orderId: string;
+  sessionId: string;
+  clientSecret?: string | null;
+  checkoutUrl?: string | null;
+  uiMode: string;
+  luluTotalCost: number;
+  upsellAmount: number;
+  printBindingRetailCost: number;
+  totalCost: number;
+  currency: string;
+}
+
+export interface AddressValidationRequest {
+  street1: string;
+  street2?: string | null;
+  city: string;
+  stateCode: string;
+  postcode: string;
+  countryCode?: string;
+}
+
+export interface StandardizedAddress {
+  street1: string;
+  street2?: string | null;
+  city: string;
+  stateCode: string;
+  postcode: string;
+  countryCode: string;
+  formattedAddress?: string | null;
+}
+
+export interface AddressValidationResponse {
+  status: 'VERIFIED' | 'CORRECTED' | 'MISSING_SUBPREMISE' | 'UNVERIFIED';
+  isDeliverable: boolean;
+  standardizedAddress: StandardizedAddress;
+  changes: string[];
+  warnings: string[];
+  unconfirmedComponents: string[];
+  dpvConfirmation?: string | null;
+  provider: string;
 }
 
 

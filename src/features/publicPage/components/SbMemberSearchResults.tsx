@@ -130,10 +130,11 @@ export default function SbMemberSearchResults({
             const adIndexToRender = getAdIndexForMember(idx);
 
             return (
-              <React.Fragment key={`${member.mbrId || member.id}-${idx}`}>
+              <React.Fragment key={member.mbrId || member.id || idx}>
                 <MbrProfilePanel
                   profile={member}
                   isSandbox={false}
+                  publicFeedMode={true}
                   showConnectButton={false}
                   onClickReadStory={onClickReadStory}
                   clampIntroduction={true}
