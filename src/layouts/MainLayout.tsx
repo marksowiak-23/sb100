@@ -181,6 +181,13 @@ export default function MainLayout({
     activeTab === 'mbrRegistrationPage' ||
     activeTab === 'sbMbrRegister';
 
+  const [, setAuthRevision] = React.useState(0);
+  React.useEffect(() => {
+    const onAuthChanged = () => setAuthRevision((r) => r + 1);
+    window.addEventListener('sb-auth-changed', onAuthChanged);
+    return () => window.removeEventListener('sb-auth-changed', onAuthChanged);
+  }, []);
+
   const isMemberLoggedIn = Boolean(
     sessionStorage.getItem('user') ||
     sessionStorage.getItem('sb_current_mbr')
@@ -866,7 +873,7 @@ export default function MainLayout({
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
-                      My Account
+                      My Credits
                     </div>
                     <div
                       onClick={() => {
@@ -1165,7 +1172,7 @@ export default function MainLayout({
                     : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span>My Account</span>
+                <span>My Credits</span>
               </button>
 
               <button
@@ -1700,7 +1707,7 @@ export default function MainLayout({
                       : 'text-slate-300 hover:bg-white/5 hover:text-white'
                   }`}
                 >
-                  My Account
+                  My Credits
                 </div>
                 <div
                   onClick={() => {

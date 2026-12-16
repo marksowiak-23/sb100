@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Mail, Loader2, AlertCircle } from 'lucide-react';
+import { Mail, Loader2, AlertCircle, UserPlus, Sparkles } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { sysConfigApi } from '@/src/services/api';
 import {
@@ -190,17 +190,29 @@ export default function SbPublicAuthCard({ setActiveTab }: SbPublicAuthCardProps
         </button>
       </div>
 
-      <div className="text-center pt-2 border-t border-slate-50">
-        <span className="text-[10px] text-slate-400 font-semibold">
-          Don't have an account?{' '}
+      <div className="pt-3 border-t border-slate-100">
+        <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-sky-50/70 to-blue-50/80 border border-emerald-200/80 px-4 py-3.5 text-center space-y-2 shadow-xs">
+          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+            <span className="text-xs font-bold text-slate-700">
+              Don&rsquo;t have an account?
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
+              <Sparkles className="w-2.5 h-2.5" />
+              Free
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-600 leading-snug">
+            It&rsquo;s <span className="font-bold text-emerald-700">FREE</span> to sign up and start capturing your life stories.
+          </p>
           <button
             type="button"
             onClick={() => setActiveTab('mbrRegistrationPage')}
-            className="text-blue-600 hover:underline font-bold cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all duration-150 cursor-pointer"
           >
-            Sign up
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Sign Up Free</span>
           </button>
-        </span>
+        </div>
       </div>
 
       <AdminComponentTag name="SbPublicAuthCard" />

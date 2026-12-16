@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Camera, User, Calendar, Save, Loader2, 
@@ -26,7 +26,7 @@ import { useCoachMarks, CoachTourTriggerButton } from '@/src/features/coachMarks
 
 interface MbrProfileFeatureProps {
   isSandbox: boolean;
-  onClickBack: () => void;
+  onClickBack: (targetTab?: any) => void;
   onDirtyChange?: (dirty: boolean) => void;
   initialSubTab?: ProfileSubTab;
 }
@@ -86,6 +86,11 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
   // Unsaved changes tracking state
   const [initialData, setInitialData] = useState<{ formData: typeof formData; previewImage: string | null } | null>(null);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
+  const [pendingNav, setPendingNav] = useState<
+    { type: 'subtab'; subTab: ProfileSubTab } | { type: 'app'; targetTab?: any } | { type: 'back' } | null
+  >(null);
+  const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+  const displaySettingsSaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const [showStoryMate, setShowStoryMate] = useState(false);
 
   // Member Photo Gallery state
@@ -280,8 +285,7 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
   };
 
   // --- FORM SUBMISSION ---
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const performSaveProfile = async (): Promise<boolean> => {
     setSaving(true);
     setError(null);
     setSuccess(null);
@@ -390,11 +394,23 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
       if (onDirtyChange) {
         onDirtyChange(false);
       }
+      return true;
     } catch (err: any) {
       console.error("Error saving member profile:", err);
       setError(`Failed to save changes: ${err.message}`);
+      return false;
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const ok = await performSaveProfile();
+    if (ok) {
+      setTimeout(() => {
+        onClickBack();
+      }, 0);
     }
   };
 
@@ -696,9 +712,48 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
     }, 0);
   };
 
+  // Execute pending navigation after save or discard
+  const executePendingNav = (nav: typeof pendingNav) => {
+    setPendingNav(null);
+    if (!nav || nav.type === 'back') {
+      setTimeout(() => onClickBack(), 0);
+      return;
+    }
+    if (nav.type === 'subtab') {
+      setActiveSubTab(nav.subTab);
+      return;
+    }
+    if (nav.type === 'app') {
+      setTimeout(() => onClickBack(nav.targetTab), 0);
+    }
+  };
+
+  // Listen for app-level navigation attempts while profile/settings have unsaved edits
+  useEffect(() => {
+    const onAttemptNav = (e: Event) => {
+      const detail = (e as CustomEvent<{ targetTab?: any }>).detail;
+      setPendingNav({ type: 'app', targetTab: detail?.targetTab });
+      setShowDiscardModal(true);
+    };
+    window.addEventListener('attempt-profile-navigation', onAttemptNav);
+    return () => window.removeEventListener('attempt-profile-navigation', onAttemptNav);
+  }, []);
+
+  // Guard switching between Profile sub-tabs when edits are unsaved
+  const handleSelectSubTab = (nextTab: ProfileSubTab) => {
+    if (nextTab === activeSubTab) return;
+    if (isDirty) {
+      setPendingNav({ type: 'subtab', subTab: nextTab });
+      setShowDiscardModal(true);
+    } else {
+      setActiveSubTab(nextTab);
+    }
+  };
+
   // Navigation guard helper for top back button
   const handleAttemptBack = () => {
     if (isDirty) {
+      setPendingNav({ type: 'back' });
       setShowDiscardModal(true);
     } else {
       onClickBack();
@@ -706,17 +761,44 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
   };
 
   const handleConfirmDiscard = () => {
+    const target = pendingNav;
     setShowDiscardModal(false);
     if (initialData) {
       setFormData(initialData.formData);
       setPreviewImage(initialData.previewImage);
     }
+    setIsSettingsDirty(false);
     if (onDirtyChange) {
       onDirtyChange(false);
     }
-    setTimeout(() => {
-      onClickBack();
-    }, 0);
+    executePendingNav(target);
+  };
+
+  const handleSaveAndContinue = async () => {
+    const target = pendingNav;
+    setSavingBeforeLeave(true);
+    try {
+      let ok = true;
+      if (isProfileDirty) {
+        ok = await performSaveProfile();
+      }
+      if (ok && isSettingsDirty && displaySettingsSaveRef.current) {
+        ok = await displaySettingsSaveRef.current();
+      }
+      if (ok) {
+        setShowDiscardModal(false);
+        setIsSettingsDirty(false);
+        if (onDirtyChange) {
+          onDirtyChange(false);
+        }
+        executePendingNav(target);
+      } else {
+        setShowDiscardModal(false);
+        setPendingNav(null);
+      }
+    } finally {
+      setSavingBeforeLeave(false);
+    }
   };
 
   if (loading) {
@@ -758,26 +840,49 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-serif font-bold text-lg text-slate-900 dark:text-white">Unsaved Changes</h3>
+                <h3 className="font-serif font-bold text-lg text-slate-900 dark:text-white">Unsaved Profile Changes</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-serif leading-relaxed">
-                  You have modified fields on your member profile settings. If you leave or discard now, your unsaved changes will be lost.
+                  You have unsaved changes on your profile. Would you like to save your changes before leaving, or discard them?
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowDiscardModal(false)}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold font-sans transition-all cursor-pointer"
+                  disabled={savingBeforeLeave}
+                  onClick={() => {
+                    setShowDiscardModal(false);
+                    setPendingNav(null);
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold font-sans transition-all cursor-pointer disabled:opacity-50"
                 >
                   Keep Editing
                 </button>
                 <button
                   type="button"
+                  disabled={savingBeforeLeave}
                   onClick={handleConfirmDiscard}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold font-sans transition-all cursor-pointer shadow-xs"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold font-sans transition-all cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   Discard Changes
+                </button>
+                <button
+                  type="button"
+                  disabled={savingBeforeLeave}
+                  onClick={handleSaveAndContinue}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold font-sans transition-all cursor-pointer shadow-sm disabled:opacity-50"
+                >
+                  {savingBeforeLeave ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save Changes</span>
+                    </>
+                  )}
                 </button>
               </div>
             </motion.div>
@@ -795,7 +900,7 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
           <div data-coach-mark="profile-nav">
             <ProfileNavigationMenu
               activeSubTab={activeSubTab}
-              onSelectTab={setActiveSubTab}
+              onSelectTab={handleSelectSubTab}
               isProfileDirty={isProfileDirty}
               isSettingsDirty={isSettingsDirty}
             />
@@ -864,44 +969,16 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
               {/* Global Top Action Buttons & Page Tour */}
               <div className="flex items-center gap-2.5 flex-wrap">
                 <CoachTourTriggerButton tourId="profile_tour" label="Profile Tour" />
-                {activeSubTab === 'profile' && (
-                  <>
-                    {isProfileDirty && (
-                      <button
-                        type="button"
-                        onClick={handleExplicitCancel}
-                        disabled={saving}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Discard Changes</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={(e) => handleSubmit(e as any)}
-                      disabled={!isProfileDirty || saving}
-                      title={!isProfileDirty ? "Make an edit to enable saving" : "Save changes to your member profile"}
-                      className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold font-sans transition-all ${
-                        isProfileDirty && !saving
-                          ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none opacity-65'
-                      }`}
-                    >
-                      {saving ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Saving Profile...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Save className="w-4 h-4" />
-                          <span>Save Profile</span>
-                        </>
-                      )}
-                    </button>
-                  </>
+                {activeSubTab === 'profile' && isProfileDirty && (
+                  <button
+                    type="button"
+                    onClick={handleExplicitCancel}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Discard Changes</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -1354,6 +1431,16 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
               isSandbox={isSandbox}
               mbrId={mbrId}
               onDirtyChange={setIsSettingsDirty}
+              saveHandlerRef={displaySettingsSaveRef}
+              onCancel={() => {
+                setIsSettingsDirty(false);
+                if (onDirtyChange) {
+                  onDirtyChange(false);
+                }
+                setTimeout(() => {
+                  onClickBack();
+                }, 0);
+              }}
             />
           )}
 

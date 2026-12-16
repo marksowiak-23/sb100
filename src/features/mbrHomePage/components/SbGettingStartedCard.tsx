@@ -91,7 +91,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
         const cached = localStorage.getItem(`sb_getting_started_completed_${mbr.mbrId}`) || sessionStorage.getItem(`sb_getting_started_completed_${mbr.mbrId}`);
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length >= 5) return true;
+          if (Array.isArray(parsed) && parsed.filter((id: number) => id >= 1 && id <= 4).length >= 4) return true;
         }
       } catch {}
     }
@@ -373,30 +373,15 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           autoDone.push(2);
         }
 
-        // Step 3: Draft Your First Story
+        // Step 3: Write Your First Story
         const hasAnyStories = publishedCountFromStat > 0 || Boolean(stories && stories.length > 0);
         if (hasAnyStories) {
           autoDone.push(3);
         }
 
-        // Step 4: Publish Your Story
-        const hasPublishedStories =
-          publishedCountFromStat > 0 ||
-          Boolean(
-            stories &&
-              stories.some(
-                (s: any) =>
-                  s.mbrStoryPublishStatusCd?.toLowerCase() === 'published' ||
-                  s.mbrStoryPublishStatusCd?.toLowerCase() === 'publish'
-              )
-          );
-        if (hasPublishedStories) {
-          autoDone.push(4);
-        }
-
-        // Step 5: Member has made any connections
+        // Step 4: Member has made any connections
         if (connections && connections.length > 0) {
-          autoDone.push(5);
+          autoDone.push(4);
         }
 
         if (isMounted) {
@@ -404,10 +389,17 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           let manualSaved: number[] = [];
           try {
             const raw = localStorage.getItem(`sb_getting_started_completed_${mbrId}`);
-            if (raw) manualSaved = JSON.parse(raw);
+            if (raw) {
+              const parsedManual = JSON.parse(raw);
+              if (Array.isArray(parsedManual)) {
+                manualSaved = parsedManual.filter((id: number) => id >= 1 && id <= 4);
+              }
+            }
           } catch {}
 
-          const finalCompleted = Array.from(new Set([...manualSaved, ...autoDone]));
+          const finalCompleted = Array.from(new Set([...manualSaved, ...autoDone])).filter(
+            (id) => id >= 1 && id <= 4
+          );
           setCompletedSteps(finalCompleted);
 
           // Collapse any step that has been completed
@@ -420,7 +412,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           } catch {}
 
           // Collapse the entire card if all steps are complete
-          if (finalCompleted.length === 5) {
+          if (finalCompleted.length === 4) {
             setIsCollapsed(true);
           } else {
             // Check member-specific collapsed preference
@@ -477,7 +469,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
       if (isNowDone) {
         setCollapsedStepIds(curr => curr.includes(stepId) ? curr : [...curr, stepId]);
       }
-      if (updated.length === 5) {
+      if (updated.length === 4) {
         setIsCollapsed(true);
       }
       if (activeMbrId) {
@@ -552,7 +544,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
     },
     {
       id: 3,
-      title: 'Draft Your First Story',
+      title: 'Write Your First Story',
       tagline: 'Turn memories into literature',
       description: 'Choose a topic (Family, Residencies, Education, Employment, or Achievements) and chat with your StoryMate to effortlessly transform quick memories into captivating story chapters.',
       actionLabel: 'Author Studio',
@@ -566,20 +558,6 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
     },
     {
       id: 4,
-      title: 'Publish Your Story',
-      tagline: 'Preserve your family legacy',
-      description: 'Review your story drafts, attach cherished heirloom photos, set viewing privacy for topic groups, and publish your chapter to your personal BackStory.',
-      actionLabel: 'Author Studio',
-      targetTab: 'mbrAuthorPage',
-      icon: <Send className="w-4 h-4" />,
-      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
-      bgGradient: 'from-amber-50/50 to-transparent',
-      borderColor: 'border-amber-100 hover:border-amber-300',
-      iconBg: 'bg-amber-100',
-      iconColor: 'text-amber-800'
-    },
-    {
-      id: 5,
       title: 'Invite Family & Friends',
       tagline: 'Share and discover together',
       description: 'Build your private network by inviting friends and family. Organize connections into groups (Family, Friends, Colleagues) to share stories securely and read their published journeys.',
@@ -594,8 +572,9 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
     }
   ];
 
-  const progressPercent = Math.round((completedSteps.length / steps.length) * 100);
-  const isAllCompleted = completedSteps.length === steps.length;
+  const validCompletedCount = completedSteps.filter((id) => id >= 1 && id <= steps.length).length;
+  const progressPercent = Math.min(100, Math.round((validCompletedCount / steps.length) * 100));
+  const isAllCompleted = validCompletedCount === steps.length;
 
   if (isHiddenByPref) {
     return null;
@@ -660,7 +639,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
               Welcome to BackStory! Let&apos;s Get You Started
             </h3>
             <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300 font-serif leading-relaxed">
-              Follow these five simple steps to bring your life story to life and start sharing cherished memories with the people you love.
+              Follow these four simple steps to bring your life story to life and start sharing cherished memories with the people you love.
             </p>
           </div>
         </div>

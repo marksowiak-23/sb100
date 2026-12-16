@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { UserSearch, User, Calendar, Loader2, AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { AdminComponentTag } from './AdminComponentTag';
+import TurnstileWidget from './TurnstileWidget';
 import { authSecurityApi } from '@/src/services/api';
 
 interface ForgotUsernameStepProps {
@@ -23,6 +24,9 @@ export default function ForgotUsernameStep({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaStatus, setCaptchaStatus] = useState<{ enabled: boolean; ready: boolean }>({ enabled: false, ready: true });
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,16 +36,23 @@ export default function ForgotUsernameStep({
       return;
     }
 
+    if (captchaStatus.enabled && !captchaToken) {
+      setError('Please wait a moment for security verification to complete.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await authSecurityApi.forgotUsername({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         birth_date: birthDate,
+        captcha_token: captchaToken,
       });
       setSubmittedMessage(res.message);
     } catch (err: any) {
       setError(err?.message || 'Unable to process your request. Please try again.');
+      setCaptchaResetSignal((s) => s + 1);
     } finally {
       setSubmitting(false);
     }
@@ -156,9 +167,16 @@ export default function ForgotUsernameStep({
               </div>
             </div>
 
+            <TurnstileWidget
+              action="forgot_username"
+              onToken={setCaptchaToken}
+              onStatusChange={setCaptchaStatus}
+              resetSignal={captchaResetSignal}
+            />
+
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (captchaStatus.enabled && !captchaStatus.ready)}
               className="w-full py-3 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white font-semibold text-xs rounded-2xl transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
             >
               {submitting ? (

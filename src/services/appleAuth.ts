@@ -77,6 +77,22 @@ export function isAppleOAuthCallbackUrl(): boolean {
  * cleans the URL back to '/', and memoizes the result at module scope so React StrictMode
  * double-invoked effects receive the exact same payload.
  */
+const ALLOWED_APPLE_RETURN_TABS = new Set(['publicPage', 'mbrLogonPage', 'mbrRegistrationPage']);
+
+function mapSafeAppleError(rawError: string): string {
+  const lower = rawError.trim().toLowerCase();
+  if (lower.includes('cancel') || lower.includes('user_cancelled')) {
+    return 'Apple Sign-In was cancelled.';
+  }
+  if (lower.includes('inactive')) {
+    return 'This account is inactive. Please contact support.';
+  }
+  if (lower.includes('admin')) {
+    return 'Administrative accounts cannot sign in to the member portal.';
+  }
+  return 'Apple Sign-In could not be completed. Please try again.';
+}
+
 export function consumeAppleOAuthCallbackParams(): AppleOAuthCallbackResult | null {
   if (_cachedAppleCallbackResult !== undefined) {
     return _cachedAppleCallbackResult;
@@ -94,7 +110,8 @@ export function consumeAppleOAuthCallbackParams(): AppleOAuthCallbackResult | nu
   const searchParams = new URLSearchParams(window.location.search);
   const ticket = searchParams.get('ticket');
   const oauthError = searchParams.get('error');
-  const returnTab = searchParams.get('return_tab') || 'publicPage';
+  const rawReturnTab = searchParams.get('return_tab') || 'publicPage';
+  const returnTab = ALLOWED_APPLE_RETURN_TABS.has(rawReturnTab) ? rawReturnTab : 'publicPage';
   const targetStoryMemberId = searchParams.get('target_story_member_id') || null;
 
   // Immediately clean sensitive query parameters from the address bar
@@ -104,7 +121,7 @@ export function consumeAppleOAuthCallbackParams(): AppleOAuthCallbackResult | nu
 
   if (oauthError) {
     _cachedAppleCallbackResult = {
-      error: oauthError,
+      error: mapSafeAppleError(oauthError),
       returnTab,
       targetStoryMemberId,
     };

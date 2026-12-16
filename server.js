@@ -18,7 +18,21 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), geolocation=(self), microphone=(self), payment=(self "https://js.stripe.com")');
-  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  const cspDirectives = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://js.stripe.com https://appleid.cdn-apple.com https://challenges.cloudflare.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://storage.googleapis.com https://*.googleusercontent.com https://*.realbackstory.com https://*.mybackstory.org https://*.run.app",
+    "media-src 'self' data: blob: https://storage.googleapis.com https://*.realbackstory.com https://*.mybackstory.org https://*.run.app",
+    "connect-src 'self' https://*.realbackstory.com https://*.mybackstory.org https://*.run.app https://storage.googleapis.com https://accounts.google.com https://api.stripe.com https://r.stripe.com https://m.stripe.network https://challenges.cloudflare.com",
+    "frame-src 'self' https://accounts.google.com https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://appleid.apple.com https://challenges.cloudflare.com",
+    "form-action 'self' https://appleid.apple.com https://accounts.google.com https://checkout.stripe.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  res.setHeader('Content-Security-Policy', cspDirectives);
   if (isProd || req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }

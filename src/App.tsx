@@ -420,8 +420,7 @@ export default function App() {
 
   const navigateTo = (newTab: TabType, options?: NavigationOptions) => {
     if ((activeTab === 'mbrProfile' || activeTab === 'mbrProfilePage') && isProfileDirty && newTab !== 'mbrProfile' && newTab !== 'mbrProfilePage') {
-      setPendingTab(newTab);
-      setShowAppDiscardModal(true);
+      window.dispatchEvent(new CustomEvent('attempt-profile-navigation', { detail: { targetTab: newTab } }));
       return;
     }
     if ((activeTab === 'mbrConnections' || activeTab === 'mbrConnectionPage') && isConnectionsDirty && newTab !== 'mbrConnections' && newTab !== 'mbrConnectionPage') {
@@ -443,9 +442,9 @@ export default function App() {
     setIsProfileDirty(false);
     setIsConnectionsDirty(false);
     setShowAppDiscardModal(false);
-    const dest = (targetTab && targetTab !== 'mbrProfile' && targetTab !== 'mbrProfilePage' && targetTab !== 'mbrConnections' && targetTab !== 'mbrConnectionPage') 
+    const dest = (targetTab && targetTab !== 'mbrProfile' && targetTab !== 'mbrProfilePage' && targetTab !== 'mbrConnections' && targetTab !== 'mbrConnectionPage' && targetTab !== 'mbrPreferences' && targetTab !== 'mbrPreferencesPage') 
       ? targetTab 
-      : (previousTab && previousTab !== 'mbrProfile' && previousTab !== 'mbrProfilePage' && previousTab !== 'mbrConnections' && previousTab !== 'mbrConnectionPage' ? previousTab : 'mbrHomePage');
+      : (previousTab && previousTab !== 'mbrProfile' && previousTab !== 'mbrProfilePage' && previousTab !== 'mbrConnections' && previousTab !== 'mbrConnectionPage' && previousTab !== 'mbrPreferences' && previousTab !== 'mbrPreferencesPage' ? previousTab : 'mbrHomePage');
     applyNavigation(dest);
   };
 
@@ -1333,7 +1332,7 @@ export default function App() {
             <DynamicPanelSlot location="MBR_PROFILE_TOP" className="max-w-6xl mx-auto px-4 pt-4" />
             <MbrProfileFeature
               isSandbox={isSandbox}
-              onClickBack={() => forceNavigateAway()}
+              onClickBack={(targetTab?: TabType) => forceNavigateAway(targetTab)}
               onDirtyChange={setIsProfileDirty}
               initialSubTab={profileInitialSubTab}
             />

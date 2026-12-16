@@ -23,7 +23,7 @@ export default function MfaVerificationStep({
   onCancel,
 }: MfaVerificationStepProps) {
   const [code, setCode] = useState('');
-  const [trustDevice, setTrustDevice] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [cooldown, setCooldown] = useState(60);

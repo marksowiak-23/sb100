@@ -695,6 +695,9 @@ export default function SbMbrStoryPageFeature({
         <StoryMobileMenuBar
           activeSection={activeSection}
           setActiveSection={setActiveSection}
+          memberId={storyAuthorMbrId}
+          viewerMbrId={viewerMbrId}
+          lockedPanelIds={lockedPanelIds}
           lockedTopicIds={[]}
         />
 

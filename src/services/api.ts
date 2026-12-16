@@ -7967,6 +7967,13 @@ export interface UserTrustedDeviceRecord {
   createdAt: string;
 }
 
+export interface CaptchaPublicConfig {
+  enabled: boolean;
+  provider: string;
+  siteKey: string | null;
+  isTestKey?: boolean;
+}
+
 export const authSecurityApi = {
   async verifyEmail(payload: { challenge_token?: string; code: string }): Promise<any> {
     const response = await fetch(`${API_BASE_URL}/auth/verify-email`, {
@@ -7978,7 +7985,7 @@ export const authSecurityApi = {
     return handleResponse<any>(response);
   },
 
-  async resendVerification(payload: { challenge_token?: string; email?: string }): Promise<any> {
+  async resendVerification(payload: { challenge_token?: string; email?: string; captcha_token?: string }): Promise<any> {
     const response = await fetch(`${API_BASE_URL}/auth/resend-verification`, {
       method: 'POST',
       credentials: 'include',
@@ -7986,6 +7993,14 @@ export const authSecurityApi = {
       body: JSON.stringify(payload),
     });
     return handleResponse<any>(response);
+  },
+
+  async getCaptchaConfig(): Promise<CaptchaPublicConfig> {
+    const response = await fetch(`${API_BASE_URL}/auth/captcha-config`, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    return handleResponse<CaptchaPublicConfig>(response);
   },
 
   async verifyMfa(payload: { challenge_token: string; code: string; trust_device: boolean; device_label?: string }): Promise<any> {
@@ -8049,12 +8064,12 @@ export const authSecurityApi = {
     return handleResponse<{ success: boolean; revokedTrustedDevices: number; message: string }>(response);
   },
 
-  async forgotPassword(email: string): Promise<{ success: boolean; message: string }> {
+  async forgotPassword(email: string, captchaToken?: string | null): Promise<{ success: boolean; message: string }> {
     const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email: email.trim() }),
+      body: JSON.stringify({ email: email.trim(), captcha_token: captchaToken || undefined }),
     });
     return handleResponse<{ success: boolean; message: string }>(response);
   },
@@ -8078,6 +8093,7 @@ export const authSecurityApi = {
     first_name: string;
     last_name: string;
     birth_date: string;
+    captcha_token?: string | null;
   }): Promise<{ success: boolean; message: string }> {
     const response = await fetch(`${API_BASE_URL}/auth/forgot-username`, {
       method: 'POST',

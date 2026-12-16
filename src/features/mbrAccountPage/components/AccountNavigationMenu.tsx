@@ -122,7 +122,7 @@ export default function AccountNavigationMenu({
                 className="overflow-hidden border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1.5"
               >
                 <div className="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest px-2 py-0.5">
-                  My Account
+                  My Credits
                 </div>
 
                 {/* Option 1: My Story Credits */}
@@ -234,7 +234,7 @@ export default function AccountNavigationMenu({
         <div className="pb-4 mb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <h2 className="text-sm font-bold font-serif text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2">
             <CreditCard className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>My Account</span>
+            <span>My Credits</span>
           </h2>
         </div>
 

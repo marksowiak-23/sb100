@@ -9,7 +9,13 @@ import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 export default function AuthorSelectTopicPanel() {
   const handleOpenMobileIndex = () => {
-    window.dispatchEvent(new CustomEvent('open-author-mobile-index'));
+    window.dispatchEvent(new CustomEvent('open-author-mobile-index', { detail: { showPrompt: true } }));
+  };
+
+  const handlePickTopicCardClick = () => {
+    if (window.innerWidth < 1024) {
+      handleOpenMobileIndex();
+    }
   };
 
   return (
@@ -45,10 +51,26 @@ export default function AuthorSelectTopicPanel() {
         </button>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full pt-2 text-left">
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-white">
-              <ListTree className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>1. Pick a Topic</span>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={handlePickTopicCardClick}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handlePickTopicCardClick();
+              }
+            }}
+            className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5 cursor-pointer lg:cursor-default hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 lg:hover:border-slate-200/80 lg:dark:hover:border-slate-700/80 lg:hover:bg-slate-50 lg:dark:hover:bg-slate-800/60 active:scale-[0.99] lg:active:scale-100 transition-all"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-800 dark:text-white">
+              <div className="flex items-center gap-2">
+                <ListTree className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>1. Pick a Topic</span>
+              </div>
+              <span className="lg:hidden text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                Tap to open
+              </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Explore Family, Childhood, Career, Trips, Journal, or create your own custom topics.

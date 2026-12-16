@@ -17,6 +17,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import OtpCodeInput from './OtpCodeInput';
+import TurnstileWidget from './TurnstileWidget';
 import { AdminComponentTag } from './AdminComponentTag';
 import { authSecurityApi } from '@/src/services/api';
 
@@ -44,6 +45,9 @@ export default function ForgotPasswordStep({
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaStatus, setCaptchaStatus] = useState<{ enabled: boolean; ready: boolean }>({ enabled: false, ready: true });
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -60,14 +64,20 @@ export default function ForgotPasswordStep({
       return;
     }
 
+    if (captchaStatus.enabled && !captchaToken) {
+      setError('Please wait a moment for security verification to complete.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await authSecurityApi.forgotPassword(email.trim());
+      const res = await authSecurityApi.forgotPassword(email.trim(), captchaToken);
       setInfoMessage(res.message);
       setCooldown(60);
       setStage('reset');
     } catch (err: any) {
       setError(err?.message || 'Unable to send reset code. Please try again.');
+      setCaptchaResetSignal((s) => s + 1);
     } finally {
       setSubmitting(false);
     }
@@ -97,8 +107,8 @@ export default function ForgotPasswordStep({
       setError('Please enter the 6-digit reset code from your email.');
       return;
     }
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters long.');
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setError('New password must be at least 8 characters and include at least one letter and one number.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -184,9 +194,16 @@ export default function ForgotPasswordStep({
               </div>
             </div>
 
+            <TurnstileWidget
+              action="forgot_password"
+              onToken={setCaptchaToken}
+              onStatusChange={setCaptchaStatus}
+              resetSignal={captchaResetSignal}
+            />
+
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (captchaStatus.enabled && !captchaStatus.ready)}
               className="w-full py-3 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white font-semibold text-xs rounded-2xl transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
             >
               {submitting ? (
@@ -254,6 +271,7 @@ export default function ForgotPasswordStep({
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type={showNew ? 'text' : 'password'}
+                  autoComplete="new-password"
                   required
                   minLength={8}
                   value={newPassword}
@@ -282,6 +300,7 @@ export default function ForgotPasswordStep({
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type={showConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
                   required
                   minLength={8}
                   value={confirmPassword}

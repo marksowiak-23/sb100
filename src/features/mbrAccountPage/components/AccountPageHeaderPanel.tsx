@@ -14,7 +14,7 @@ export interface AccountPageHeaderPanelProps {
 }
 
 export default function AccountPageHeaderPanel({
-  title = 'Account',
+  title = 'Credits',
   tagline = 'Where every life becomes literature',
   className = ''
 }: AccountPageHeaderPanelProps) {

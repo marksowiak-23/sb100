@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { 
   BookOpen, 
   ChevronDown, 
@@ -277,10 +277,13 @@ export default function AuthorMobileMenuBar({
   className = ''
 }: AuthorMobileMenuBarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showChooseTopicOverlay, setShowChooseTopicOverlay] = useState(false);
   const [dbTopics, setDbTopics] = useState<Topic[]>(DEFAULT_TOPICS_LIST);
   const [categories, setCategories] = useState<Partial<Cd>[]>(DEFAULT_CATEGORIES);
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
   const [stories, setStories] = useState<MbrStory[]>([]);
+  const [hoveredTopicKey, setHoveredTopicKey] = useState<string | null>(null);
+  const indicatorGroupId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
 
   const fetchStories = async () => {
@@ -419,38 +422,71 @@ export default function AuthorMobileMenuBar({
     };
   }, [isOpen]);
 
-  // Allow other panels (e.g. AuthorSelectTopicPanel) to open the mobile Story Index menu, then scroll to top
+  // Allow other panels (e.g. AuthorSelectTopicPanel) to scroll to top, expand the mobile Story Index menu, and pulse a Choose your Topic overlay
   useEffect(() => {
-    let scrollTimer1: ReturnType<typeof setTimeout> | null = null;
-    let scrollTimer2: ReturnType<typeof setTimeout> | null = null;
+    let expandTimer: ReturnType<typeof setTimeout> | null = null;
+    let settleScrollTimer: ReturnType<typeof setTimeout> | null = null;
+    let overlayTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const forceScrollTop = () => {
+    const scrollToTop = (behavior: ScrollBehavior) => {
       try {
-        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        window.scrollTo({ top: 0, left: 0, behavior });
       } catch {
         window.scrollTo(0, 0);
       }
-      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
-      const appEl = document.getElementById('app-container');
-      if (appEl) appEl.scrollTop = 0;
+      if (behavior === 'auto') {
+        if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+        const appEl = document.getElementById('app-container');
+        if (appEl) appEl.scrollTop = 0;
+      } else {
+        const appEl = document.getElementById('app-container');
+        if (appEl && typeof appEl.scrollTo === 'function') {
+          appEl.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
     };
 
-    const handleOpenIndex = () => {
-      setIsOpen(true);
-      if (scrollTimer1) clearTimeout(scrollTimer1);
-      if (scrollTimer2) clearTimeout(scrollTimer2);
-      // Scroll immediately after render and again after the 200ms dropdown expand animation completes
-      scrollTimer1 = setTimeout(forceScrollTop, 50);
-      scrollTimer2 = setTimeout(forceScrollTop, 280);
+    const handleOpenIndex = (e: Event) => {
+      const customEvent = e as CustomEvent<{ showPrompt?: boolean }>;
+      const shouldShowPrompt = customEvent?.detail?.showPrompt !== false;
+
+      if (expandTimer) clearTimeout(expandTimer);
+      if (settleScrollTimer) clearTimeout(settleScrollTimer);
+      if (overlayTimer) clearTimeout(overlayTimer);
+
+      const currentScrollY =
+        window.scrollY ||
+        document.documentElement.scrollTop ||
+        document.body.scrollTop ||
+        document.getElementById('app-container')?.scrollTop ||
+        0;
+
+      // 1. Scroll smoothly to the top of the page first
+      scrollToTop('smooth');
+
+      // 2. After scrolling to top, expand the Index menu and pulse the overlay message
+      const expandDelay = currentScrollY > 20 ? 320 : 40;
+      expandTimer = setTimeout(() => {
+        scrollToTop('auto');
+        setIsOpen(true);
+        if (shouldShowPrompt) {
+          setShowChooseTopicOverlay(true);
+          overlayTimer = setTimeout(() => {
+            setShowChooseTopicOverlay(false);
+          }, 3600);
+        }
+        settleScrollTimer = setTimeout(() => scrollToTop('auto'), 240);
+      }, expandDelay);
     };
 
     window.addEventListener('open-author-mobile-index', handleOpenIndex);
     return () => {
       window.removeEventListener('open-author-mobile-index', handleOpenIndex);
-      if (scrollTimer1) clearTimeout(scrollTimer1);
-      if (scrollTimer2) clearTimeout(scrollTimer2);
+      if (expandTimer) clearTimeout(expandTimer);
+      if (settleScrollTimer) clearTimeout(settleScrollTimer);
+      if (overlayTimer) clearTimeout(overlayTimer);
     };
   }, []);
 
@@ -519,6 +555,7 @@ export default function AuthorMobileMenuBar({
   const handleSelectTopic = (topic: Topic) => {
     const topicKey = topic.topicName || topic.topicFullName || topic.topicId;
     setActiveSection(topicKey);
+    setShowChooseTopicOverlay(false);
     setIsOpen(false);
   };
 
@@ -533,7 +570,10 @@ export default function AuthorMobileMenuBar({
           {/* Index Menu Button */}
           <button
             type="button"
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => {
+              setIsOpen(!isOpen);
+              if (isOpen) setShowChooseTopicOverlay(false);
+            }}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
               isOpen
                 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
@@ -562,6 +602,39 @@ export default function AuthorMobileMenuBar({
           )}
         </div>
 
+        {/* Pulsing Overlay Message: Choose your Topic */}
+        <AnimatePresence>
+          {isOpen && showChooseTopicOverlay && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.95 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-40"
+            >
+              <motion.div
+                animate={{
+                  scale: [1, 1.05, 1],
+                  boxShadow: [
+                    '0 8px 24px -4px rgba(37, 99, 235, 0.35)',
+                    '0 10px 30px -2px rgba(37, 99, 235, 0.6)',
+                    '0 8px 24px -4px rgba(37, 99, 235, 0.35)'
+                  ]
+                }}
+                transition={{
+                  duration: 1.25,
+                  repeat: Infinity,
+                  ease: 'easeInOut'
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 text-white text-xs font-serif font-bold tracking-wide border border-white/30 whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Choose your Topic</span>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Dropdown Menu Items */}
         <AnimatePresence>
           {isOpen && (
@@ -570,8 +643,15 @@ export default function AuthorMobileMenuBar({
               animate={{ opacity: 1, height: 'auto', marginTop: 10 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
               transition={{ duration: 0.2, ease: 'easeInOut' }}
+              onMouseLeave={() => setHoveredTopicKey(null)}
               className="overflow-hidden border-t border-[#EFECE7] dark:border-slate-800 pt-2.5 max-h-[70vh] overflow-y-auto space-y-2.5 pr-1"
             >
+              {/* Column Headers */}
+              <div className="flex items-center justify-between px-3 pb-1.5 border-b border-[#EFECE7] dark:border-slate-800 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <span>Topic</span>
+                <span>Stories</span>
+              </div>
+
               {sortedCategories.map((cat) => {
                 const catCode = (cat.cdValue || '').toUpperCase();
                 const topicsInCat = topicsByCategory.get(catCode) || [];
@@ -620,6 +700,8 @@ export default function AuthorMobileMenuBar({
                               (activeSecStr === 'residencies' && topicName.toLowerCase() === 'residencies') ||
                               ((activeSecStr === 'hobbies' || activeSecStr === 'activities') && topicName.toLowerCase() === 'activities');
 
+                            const itemKey = topic.topicId || topicName;
+                            const showSlidingBar = hoveredTopicKey ? hoveredTopicKey === itemKey : Boolean(isActive);
                             const { icon: TopicIcon, colorClass } = getTopicIconDetails(topicName, topicFullName);
                             const matchingStories = stories.filter(s => matchStoryToTopic(s, topic));
                             const totalCount = matchingStories.length;
@@ -627,16 +709,42 @@ export default function AuthorMobileMenuBar({
 
                             return (
                               <button
-                                key={topic.topicId || topicName}
+                                key={itemKey}
                                 type="button"
                                 onClick={() => handleSelectTopic(topic)}
-                                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs font-serif transition-all cursor-pointer ${
+                                onMouseEnter={() => setHoveredTopicKey(itemKey)}
+                                onTouchStart={() => setHoveredTopicKey(itemKey)}
+                                onFocus={() => setHoveredTopicKey(itemKey)}
+                                onBlur={() => setHoveredTopicKey((prev) => (prev === itemKey ? null : prev))}
+                                className={`relative w-full flex items-center justify-between pl-3.5 pr-3 py-2 rounded-xl text-left text-xs font-serif transition-colors cursor-pointer ${
                                   isActive
-                                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold shadow-xs'
-                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                                    ? 'text-white dark:text-slate-900 font-bold'
+                                    : hoveredTopicKey === itemKey
+                                      ? 'text-slate-900 dark:text-white font-semibold'
+                                      : 'text-slate-700 dark:text-slate-300'
                                 }`}
                               >
-                                <div className="flex items-center gap-2 min-w-0 flex-1 pr-1.5">
+                                {isActive && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute inset-0 rounded-xl bg-slate-900 dark:bg-white shadow-xs pointer-events-none"
+                                  />
+                                )}
+                                {showSlidingBar && (
+                                  <motion.div
+                                    layoutId={`author-mobile-index-bar-${indicatorGroupId}`}
+                                    transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.6 }}
+                                    aria-hidden="true"
+                                    className={`absolute inset-0 rounded-xl pointer-events-none flex items-center ${
+                                      isActive
+                                        ? 'ring-1 ring-amber-400/40'
+                                        : 'bg-blue-50/90 dark:bg-slate-800/80 ring-1 ring-blue-200/80 dark:ring-slate-600/70 shadow-xs'
+                                    }`}
+                                  >
+                                    <span className="w-1 h-4/6 ml-1 rounded-full bg-gradient-to-b from-blue-500 via-indigo-500 to-amber-500 shadow-xs" />
+                                  </motion.div>
+                                )}
+                                <div className="relative z-10 flex items-center gap-2 min-w-0 flex-1 pr-1.5">
                                   <TopicIcon className={`w-4 h-4 shrink-0 ${
                                     isActive 
                                       ? 'text-amber-400 dark:text-amber-600' 
@@ -644,7 +752,7 @@ export default function AuthorMobileMenuBar({
                                   }`} />
                                   <span className="truncate">{topicFullName}</span>
                                 </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="relative z-10 flex items-center gap-1.5 shrink-0">
                                   {totalCount > 0 && (
                                     <div className={`flex items-center gap-0.5 text-[10px] sm:text-[10.5px] font-mono font-medium select-none ${
                                       isActive ? 'text-amber-300 dark:text-amber-400' : 'text-slate-500'

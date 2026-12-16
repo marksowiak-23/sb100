@@ -4,6 +4,7 @@ import { chatApi, adminDbApi, taskApi, resolveMediaUrl, mbrAiUsageLogApi, eventA
 import { AdminComponentTag, useShowComponentName } from '@/src/components/AdminComponentTag';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
 import { useSpeechToText } from '@/src/hooks/useSpeechToText';
+import { playUiSound } from '@/src/services/soundService';
 
 
 interface Message {
@@ -29,6 +30,7 @@ interface StoryMatePanelProps {
   subordinateId?: string;
   onClose?: () => void;
   onApplyStory?: (content: string) => void;
+  variant?: 'panel' | 'chatbot';
 }
 
 const FALLBACK_PERSONAS = [
@@ -249,7 +251,8 @@ export default function StoryMatePanel({
   topicCustomId,
   subordinateId,
   onClose,
-  onApplyStory
+  onApplyStory,
+  variant = 'panel'
 }: StoryMatePanelProps) {
   const showComponentName = useShowComponentName();
   const [chatInput, setChatInput] = useState('');
@@ -1177,6 +1180,7 @@ ${conversationSummary || 'Rewrite the existing story draft with fresh, engaging 
       applyStoryToEditor(generatedStory);
 
       // Add confirmation message in chat feed
+      playUiSound('STORYMATE_CHAT_REPLY');
       setMessages((prev) => [
         ...prev,
         {
@@ -1211,6 +1215,7 @@ ${conversationSummary || 'Rewrite the existing story draft with fresh, engaging 
 
         applyStoryToEditor(synthesized);
 
+        playUiSound('STORYMATE_CHAT_REPLY');
         setMessages((prev) => [
           ...prev,
           {
@@ -1242,6 +1247,7 @@ ${conversationSummary || 'Rewrite the existing story draft with fresh, engaging 
     if (!chatInput.trim() || loading) return;
 
     const userText = chatInput.trim();
+    playUiSound('STORYMATE_CHAT_SEND');
     setMessages((prev) => [...prev, { sender: 'user', text: userText }]);
     setChatInput('');
     setLoading(true);
@@ -1328,6 +1334,7 @@ ${userText}`;
         result.completion_tokens
       );
 
+      playUiSound('STORYMATE_CHAT_REPLY');
       if (isWriteRequest) {
         const cleanedStory = cleanGeneratedStoryText(aiReply);
         if (cleanedStory) {
@@ -1388,6 +1395,7 @@ ${userText}`;
         const simTokens = Math.ceil((userText.length + aiReply.length + 60) / 4);
         setTotalTokensUsed((prev) => prev + simTokens);
 
+        playUiSound('STORYMATE_CHAT_REPLY');
         setMessages((prev) => [
           ...prev,
           {
@@ -1406,8 +1414,17 @@ ${userText}`;
   };
 
 
+  const isChatbot = variant === 'chatbot';
+
   return (
-    <div id="story-mate-panel" className="scroll-mt-24 bg-[#FAF9F6] dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 rounded-3xl p-3.5 sm:p-5 shadow-[0_8px_24px_rgba(0,0,0,0.02)] flex flex-col gap-3 sm:gap-3.5 relative overflow-hidden">
+    <div
+      id={isChatbot ? 'story-mate-chatbot-panel' : 'story-mate-panel'}
+      className={
+        isChatbot
+          ? 'bg-[#FAF9F6] dark:bg-slate-900 p-3.5 sm:p-4 flex flex-col gap-3 relative overflow-hidden h-full flex-1 min-h-0'
+          : 'scroll-mt-24 bg-[#FAF9F6] dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 rounded-3xl p-3.5 sm:p-5 shadow-[0_8px_24px_rgba(0,0,0,0.02)] flex flex-col gap-3 sm:gap-3.5 relative overflow-hidden'
+      }
+    >
       {/* Header */}
       <div className="flex items-center justify-between pb-2.5 border-b border-[#E8E5DF] dark:border-slate-800 gap-2">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -1469,7 +1486,14 @@ ${userText}`;
       </div>
 
       {/* Message Feed (Reduced right margin for AI messages for optimal reading width) */}
-      <div ref={chatContainerRef} className="space-y-3.5 max-h-80 min-h-[220px] overflow-y-auto pr-1 font-serif text-xs scrollbar-thin">
+      <div
+        ref={chatContainerRef}
+        className={
+          isChatbot
+            ? 'space-y-3.5 flex-1 min-h-0 overflow-y-auto pr-1 font-serif text-xs scrollbar-thin'
+            : 'space-y-3.5 max-h-80 min-h-[220px] overflow-y-auto pr-1 font-serif text-xs scrollbar-thin'
+        }
+      >
         {messages.map((msg, idx) => {
           const isAi = msg.sender === 'cassie';
           return (
@@ -1578,7 +1602,13 @@ ${userText}`;
       </div>
 
       {/* Divider Line & Light Grey Shaded Bottom Tray for Input & Controls */}
-      <div className="pt-3 pb-2.5 -mx-3.5 -mb-3.5 sm:-mx-5 sm:-mb-5 px-3.5 sm:px-5 bg-[#F1F3F5] dark:bg-slate-950/70 border-t border-[#E2E5E9] dark:border-slate-800 rounded-b-3xl flex flex-col gap-2.5">
+      <div
+        className={
+          isChatbot
+            ? 'shrink-0 pt-3 pb-2.5 -mx-3.5 -mb-3.5 sm:-mx-4 sm:-mb-4 px-3.5 sm:px-4 bg-[#F1F3F5] dark:bg-slate-950/70 border-t border-[#E2E5E9] dark:border-slate-800 flex flex-col gap-2.5'
+            : 'pt-3 pb-2.5 -mx-3.5 -mb-3.5 sm:-mx-5 sm:-mb-5 px-3.5 sm:px-5 bg-[#F1F3F5] dark:bg-slate-950/70 border-t border-[#E2E5E9] dark:border-slate-800 rounded-b-3xl flex flex-col gap-2.5'
+        }
+      >
         {/* Write Story Action Strip */}
         <div className="flex items-center justify-between gap-2 pb-0.5 flex-wrap">
           <button

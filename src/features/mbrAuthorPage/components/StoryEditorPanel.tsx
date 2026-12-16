@@ -10,6 +10,7 @@ import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTo
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
+import StoryMateChatbotDrawer from './StoryMateChatbotDrawer';
 import { playUiSound } from '@/src/services/soundService';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
 
@@ -758,7 +759,7 @@ export default function StoryEditorPanel({
 
   // Story Layout & Header Photo state
   const [storyLayout, setStoryLayout] = useState<StoryLayoutType>('default');
-  const [isLayoutSectionCollapsed, setIsLayoutSectionCollapsed] = useState<boolean>(false);
+  const [isLayoutSectionCollapsed, setIsLayoutSectionCollapsed] = useState<boolean>(true);
   const [headerPhotoUrl, setHeaderPhotoUrl] = useState<string>('');
   const [headerPhotoCaption, setHeaderPhotoCaption] = useState<string>('');
   const [headerPhotoStyle, setHeaderPhotoStyle] = useState<HeaderPhotoStyle>('banner');
@@ -1013,8 +1014,8 @@ export default function StoryEditorPanel({
 
       // Allow interacting with controls inside the story edit form (textarea, title, layout, AI Voice, StoryMate button, Save, Cancel)
       if (target.closest('[data-story-edit-form="true"]')) return;
-      // Allow interacting with StoryMate AI panel
-      if (target.closest('#story-mate-panel')) return;
+      // Allow interacting with StoryMate AI panel & floating StoryMate AI ChatBot
+      if (target.closest('#story-mate-panel, #story-mate-chatbot, [data-story-mate-chatbot="true"]')) return;
       // Allow interacting with any open modal / dialog or floating scroll-to-story hint buttons
       if (target.closest('[data-story-editor-modal="true"], [data-story-scroll-hint="true"], [role="dialog"], .fixed.inset-0')) return;
 
@@ -1045,6 +1046,7 @@ export default function StoryEditorPanel({
   const [publishing, setPublishing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const [showPostSavePublishModal, setShowPostSavePublishModal] = useState(false);
   const [showUnpublishModal, setShowUnpublishModal] = useState(false);
   const [showUnpublishEditModal, setShowUnpublishEditModal] = useState(false);
   const [unpublishing, setUnpublishing] = useState(false);
@@ -3243,6 +3245,9 @@ Output Rules:
       lastSavedContentRef.current = content;
       setHasUnsavedStoryEdits(false);
       setIsEditing(false);
+      if ((status || 'Draft').toLowerCase() !== 'published') {
+        setShowPostSavePublishModal(true);
+      }
     } catch (err: any) {
       setError(`Failed to save story: ${err.message}`);
     } finally {
@@ -3552,6 +3557,7 @@ Output Rules:
         }
       }
       setShowPublishModal(false);
+      setShowPostSavePublishModal(false);
       setShowStoryPrivacyModal(true);
     } catch (err: any) {
       const rawMsg = err.message || '';
@@ -5029,51 +5035,12 @@ Output Rules:
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                data-story-mate-chatbot="true"
                 onClick={() => {
-                  const normalizedTopic = (topicId || topicTitle || '').toLowerCase();
-                  const activeStory = stories.find((s) => s.mbrStoryId === activeStoryId);
-                  const isOtherOrCustom = normalizedTopic === 'other' || normalizedTopic === 'custom' || componentName === 'sbMbrStryCustom' || Boolean(activeStory?.mbrCustomTopicId);
-                  const compName = (subordinateId || activeStory?.mbrCustomTopicId || componentName === 'sbMbrStryFamilyMember')
-                    ? (normalizedTopic === 'family' ? 'sbMbrStryFamilyMember' : (componentName || componentNameMap[normalizedTopic] || 'sbMbrStryCustom'))
-                    : (componentName || componentNameMap[normalizedTopic] || (matchedTopic?.topicName ? componentNameMap[matchedTopic.topicName.toLowerCase()] : undefined) || 'sbMbrStryFamly');
-                  const intentToUse = activeStory?.chIntentId || activeIntentId || resolvedChIntentId || chIntentId || (normalizedTopic && DEFAULT_TOPIC_LOOKUP[normalizedTopic]?.chIntentId);
-
-                  // Find matching custom topic metadata
-                  const targetCustomId = activeStory?.mbrCustomTopicId || activeStory?.mbrStorySubordinateId || subordinateId;
-                  const matchedCustom = customTopics.find(t =>
-                    (targetCustomId && (t.topicCustomId === targetCustomId || t.mbrCustomTopicId === targetCustomId)) ||
-                    (activeStory?.mbrStoryTopicName && (t.topicCustomName === activeStory.mbrStoryTopicName || t.mbrCustomTopicName === activeStory.mbrStoryTopicName)) ||
-                    (subordinateName && (t.topicCustomName === subordinateName || t.mbrCustomTopicName === subordinateName))
-                  ) || (isOtherOrCustom ? selectedCustomTopic : null);
-
-                  const customName = matchedCustom?.topicCustomName || matchedCustom?.mbrCustomTopicName || activeStory?.mbrStoryTopicName || (isOtherOrCustom ? (subordinateName || title) : undefined);
-                  const customDesc = matchedCustom?.topicCustomTopicDesc || matchedCustom?.mbrCustomTopicDesc || (matchedCustom as any)?.topicCustomTipicDesc;
-                  const finalCustomId = matchedCustom?.topicCustomId || matchedCustom?.mbrCustomTopicId || targetCustomId;
-
-                  logStoryEditorEvent(
-                    'STORY_STORYMATE_OPEN',
-                    `Member opened StoryMate AI assistant for '${title || topicTitle}'`
-                  );
-
-                  window.dispatchEvent(new CustomEvent('open-story-mate', {
-                    detail: {
-                      componentName: compName,
-                      topicId: resolvedTopicId || topicId,
-                      topicTitle: activeStory?.mbrStoryTopicName || topicTitle,
-                      activeStoryId,
-                      mbrStoryThreadID: activeThreadId,
-                      chIntentId: intentToUse,
-                      storyTitle: title,
-                      storyContent: content,
-                      topicCustomName: customName,
-                      topicCustomTopicDesc: customDesc,
-                      topicCustomId: finalCustomId,
-                      subordinateId: subordinateId || finalCustomId,
-                    }
-                  }));
+                  window.dispatchEvent(new CustomEvent('open-storymate-chatbot'));
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-800 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs"
-                title="StoryMate AI Assistant"
+                title="Open StoryMate AI ChatBot"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                 <span>StoryMate AI</span>
@@ -5898,6 +5865,62 @@ Output Rules:
           </div>
         )}
       </AnimatePresence>
+      {/* --- POST-SAVE PUBLISH PROMPT MODAL --- */}
+      <AnimatePresence>
+        {showPostSavePublishModal && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+            <div
+              className="absolute inset-0 cursor-default"
+              onClick={() => !publishing && setShowPostSavePublishModal(false)}
+            />
+
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl shadow-2xl max-w-sm w-full z-10 p-6 flex flex-col items-center text-center gap-4 relative overflow-hidden"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="font-serif text-lg font-bold text-slate-850 dark:text-white">
+                  Story Saved!
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">&ldquo;{title || 'Your story'}&rdquo;</span> has been saved. Would you like to publish it now so others in your circles can see and read it?
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 w-full pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowPostSavePublishModal(false)}
+                  disabled={publishing}
+                  className="flex-1 py-2.5 bg-white dark:bg-slate-800 border border-[#EFECE7] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  Not Now
+                </button>
+                <button
+                  type="button"
+                  onClick={executePublish}
+                  disabled={publishing}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/10 transition-all cursor-pointer border border-emerald-600 disabled:opacity-50"
+                >
+                  {publishing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Globe className="w-3.5 h-3.5" />
+                  )}
+                  <span>Publish Story</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* --- CUSTOM PUBLISH CONFIRMATION MODAL --- */}
       <AnimatePresence>
         {showPublishModal && (
@@ -6918,6 +6941,74 @@ Output Rules:
           </div>
         )}
       </AnimatePresence>
+
+      {/* Floating StoryMate AI ChatBot (appears whenever StoryEditorPanel is in edit mode) */}
+      {isEditing && !readOnly && (() => {
+        const normalizedTopic = (topicId || topicTitle || '').toLowerCase();
+        const isOtherOrCustom =
+          normalizedTopic === 'other' ||
+          normalizedTopic === 'custom' ||
+          componentName === 'sbMbrStryCustom' ||
+          Boolean(activeStory?.mbrCustomTopicId);
+        const compName = (subordinateId || activeStory?.mbrCustomTopicId || componentName === 'sbMbrStryFamilyMember')
+          ? (normalizedTopic === 'family'
+              ? 'sbMbrStryFamilyMember'
+              : (componentName || componentNameMap[normalizedTopic] || 'sbMbrStryCustom'))
+          : (componentName ||
+              componentNameMap[normalizedTopic] ||
+              (matchedTopic?.topicName ? componentNameMap[matchedTopic.topicName.toLowerCase()] : undefined) ||
+              'sbMbrStryFamly');
+        const intentToUse =
+          activeStory?.chIntentId ||
+          activeIntentId ||
+          resolvedChIntentId ||
+          chIntentId ||
+          (normalizedTopic ? DEFAULT_TOPIC_LOOKUP[normalizedTopic]?.chIntentId : undefined);
+        const targetCustomId = activeStory?.mbrCustomTopicId || activeStory?.mbrStorySubordinateId || subordinateId;
+        const matchedCustom =
+          customTopics.find(
+            (t) =>
+              (targetCustomId && (t.topicCustomId === targetCustomId || t.mbrCustomTopicId === targetCustomId)) ||
+              (activeStory?.mbrStoryTopicName &&
+                (t.topicCustomName === activeStory.mbrStoryTopicName || t.mbrCustomTopicName === activeStory.mbrStoryTopicName)) ||
+              (subordinateName &&
+                (t.topicCustomName === subordinateName || t.mbrCustomTopicName === subordinateName))
+          ) || (isOtherOrCustom ? selectedCustomTopic : null);
+        const customName =
+          matchedCustom?.topicCustomName ||
+          matchedCustom?.mbrCustomTopicName ||
+          activeStory?.mbrStoryTopicName ||
+          (isOtherOrCustom ? (subordinateName || title) : undefined);
+        const customDesc =
+          matchedCustom?.topicCustomTopicDesc ||
+          matchedCustom?.mbrCustomTopicDesc ||
+          (matchedCustom as any)?.topicCustomTipicDesc;
+        const finalCustomId = matchedCustom?.topicCustomId || matchedCustom?.mbrCustomTopicId || targetCustomId;
+
+        return (
+          <StoryMateChatbotDrawer
+            isEditing={isEditing && !readOnly}
+            sessionKey={`chatbot_${intentToUse || 'default'}_${activeStoryId || 'new'}_${compName}`}
+            memberName="Eleanor"
+            componentName={compName}
+            topicId={resolvedTopicId || topicId}
+            storyTitle={title}
+            storyContent={content}
+            mbrStoryThreadID={activeThreadId}
+            chIntentId={intentToUse}
+            topicCustomName={customName}
+            topicCustomTopicDesc={customDesc}
+            topicCustomId={finalCustomId}
+            subordinateId={subordinateId || finalCustomId}
+            onOpen={() => {
+              logStoryEditorEvent(
+                'STORY_STORYMATE_OPEN',
+                `Member opened StoryMate AI ChatBot for '${title || topicTitle}'`
+              );
+            }}
+          />
+        );
+      })()}
 
       <AdminComponentTag name="StoryEditorPanel" />
     </div>

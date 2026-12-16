@@ -61,6 +61,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const [hideStorySparkCard, setHideStorySparkCard] = useState<boolean>(false);
   const [coachMarksDisabled, setCoachMarksDisabled] = useState<boolean>(false);
   const [completedCoachToursCount, setCompletedCoachToursCount] = useState<number>(0);
+  const [resetCoachToursPending, setResetCoachToursPending] = useState<boolean>(false);
   const [fontScale, setFontScale] = useState<'standard' | 'large' | 'xlarge'>(() => {
     try {
       const saved = sessionStorage.getItem('sb_font_scale') || localStorage.getItem('sb_font_scale');
@@ -77,14 +78,19 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     autoSaveInd: true,
     connReqNotifyInd: true,
     storyPubNotifyInd: true,
+    storyLikeNotifyInd: true,
+    storyCommentNotifyInd: true,
+    supportReplyNotifyInd: true,
+    accountActivityNotifyInd: true,
     hideGettingStartedCard: false,
     hideHowToAuthorCard: false,
     hideStorySparkCard: false,
     coachMarksDisabled: false,
+    completedCoachToursCount: 0,
     fontScale: 'standard' as 'standard' | 'large' | 'xlarge'
   });
 
-  // Calculate dirty states (always clean because changes save automatically)
+  // Calculate dirty states per sub-panel
   const isStoryMateDirty = useMemo(() => {
     return selectedWriterId !== initialPrefs.selectedWriterId;
   }, [selectedWriterId, initialPrefs.selectedWriterId]);
@@ -92,22 +98,36 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const isWorkspaceDirty = useMemo(() => {
     return (
       selectedTheme !== initialPrefs.selectedTheme ||
-      notificationsInd !== initialPrefs.notificationsInd ||
       autoSaveInd !== initialPrefs.autoSaveInd ||
       hideGettingStartedCard !== initialPrefs.hideGettingStartedCard ||
       hideHowToAuthorCard !== initialPrefs.hideHowToAuthorCard ||
       hideStorySparkCard !== initialPrefs.hideStorySparkCard ||
       coachMarksDisabled !== initialPrefs.coachMarksDisabled ||
+      resetCoachToursPending ||
       fontScale !== initialPrefs.fontScale
     );
-  }, [selectedTheme, notificationsInd, autoSaveInd, hideGettingStartedCard, hideHowToAuthorCard, hideStorySparkCard, coachMarksDisabled, fontScale, initialPrefs]);
+  }, [selectedTheme, autoSaveInd, hideGettingStartedCard, hideHowToAuthorCard, hideStorySparkCard, coachMarksDisabled, resetCoachToursPending, fontScale, initialPrefs]);
 
   const isNotificationsDirty = useMemo(() => {
     return (
+      notificationsInd !== initialPrefs.notificationsInd ||
       connReqNotifyInd !== initialPrefs.connReqNotifyInd ||
-      storyPubNotifyInd !== initialPrefs.storyPubNotifyInd
+      storyPubNotifyInd !== initialPrefs.storyPubNotifyInd ||
+      storyLikeNotifyInd !== initialPrefs.storyLikeNotifyInd ||
+      storyCommentNotifyInd !== initialPrefs.storyCommentNotifyInd ||
+      supportReplyNotifyInd !== initialPrefs.supportReplyNotifyInd ||
+      accountActivityNotifyInd !== initialPrefs.accountActivityNotifyInd
     );
-  }, [connReqNotifyInd, storyPubNotifyInd, initialPrefs.connReqNotifyInd, initialPrefs.storyPubNotifyInd]);
+  }, [
+    notificationsInd,
+    connReqNotifyInd,
+    storyPubNotifyInd,
+    storyLikeNotifyInd,
+    storyCommentNotifyInd,
+    supportReplyNotifyInd,
+    accountActivityNotifyInd,
+    initialPrefs
+  ]);
 
   const isDirty = useMemo(() => {
     return isStoryMateDirty || isWorkspaceDirty || isNotificationsDirty;
@@ -259,6 +279,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       setHideStorySparkCard(defaultHideStorySpark);
       setCoachMarksDisabled(defaultCoachMarksDisabled);
       setCompletedCoachToursCount(defaultCompletedCoachTours.length);
+      setResetCoachToursPending(false);
       setFontScale(defaultFontScale);
 
       setInitialPrefs({
@@ -268,10 +289,15 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         autoSaveInd: defaultAutoSave,
         connReqNotifyInd: defaultConnReqNotify,
         storyPubNotifyInd: defaultStoryPubNotify,
+        storyLikeNotifyInd: defaultStoryLikeNotify,
+        storyCommentNotifyInd: defaultStoryCommentNotify,
+        supportReplyNotifyInd: defaultSupportReplyNotify,
+        accountActivityNotifyInd: defaultAccountActivityNotify,
         hideGettingStartedCard: defaultHideGettingStarted,
         hideHowToAuthorCard: defaultHideHowToAuthor,
         hideStorySparkCard: defaultHideStorySpark,
         coachMarksDisabled: defaultCoachMarksDisabled,
+        completedCoachToursCount: defaultCompletedCoachTours.length,
         fontScale: defaultFontScale
       });
 
@@ -282,7 +308,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     }
   };
 
-  // --- AUTOMATIC SAVE OPERATION ---
+  // --- EXPLICIT SAVE OPERATION ---
   const savePreferencesChange = async (updates: {
     chWriterId?: string;
     mbrPrefTheme?: string;
@@ -300,7 +326,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     coachMarksDisabled?: boolean;
     completedCoachTours?: string[];
     fontScale?: 'standard' | 'large' | 'xlarge';
-  }) => {
+  } = {}): Promise<boolean> => {
     setSaving(true);
     setError(null);
 
@@ -320,6 +346,9 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     const newHideStorySpark = updates.hideStorySparkCard !== undefined ? updates.hideStorySparkCard : hideStorySparkCard;
     const newCoachMarksDisabled = updates.coachMarksDisabled !== undefined ? updates.coachMarksDisabled : coachMarksDisabled;
     const newFontScale = updates.fontScale !== undefined ? updates.fontScale : fontScale;
+    const completedToursUpdate = updates.completedCoachTours !== undefined
+      ? updates.completedCoachTours
+      : (resetCoachToursPending ? [] : undefined);
 
     try {
       let currentJsonObj: any = {};
@@ -338,8 +367,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       currentJsonObj.storyCommentNotifyInd = newStoryCommentNotify;
       currentJsonObj.supportReplyNotifyInd = newSupportReplyNotify;
       currentJsonObj.accountActivityNotifyInd = newAccountActivityNotify;
-      if (updates.completedCoachTours !== undefined) {
-        currentJsonObj.completedCoachTours = updates.completedCoachTours;
+      if (completedToursUpdate !== undefined) {
+        currentJsonObj.completedCoachTours = completedToursUpdate;
       }
 
       const payload = {
@@ -353,19 +382,15 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         mbrPrefJson: JSON.stringify(currentJsonObj)
       };
 
-      if (updates.mbrPrefTheme !== undefined) {
-        sessionStorage.setItem('mbrPrefTheme', newTheme);
-        sessionStorage.setItem('theme', newTheme);
-        document.documentElement.setAttribute('data-theme', newTheme);
-        document.documentElement.classList.toggle('dark', ['Dark', 'Rustic', 'Luxury', 'Tech'].includes(newTheme));
-        window.dispatchEvent(new Event('theme-changed'));
-      }
+      sessionStorage.setItem('mbrPrefTheme', newTheme);
+      sessionStorage.setItem('theme', newTheme);
+      document.documentElement.setAttribute('data-theme', newTheme);
+      document.documentElement.classList.toggle('dark', ['Dark', 'Rustic', 'Luxury', 'Tech'].includes(newTheme));
+      window.dispatchEvent(new Event('theme-changed'));
 
-      if (updates.fontScale !== undefined) {
-        sessionStorage.setItem('sb_font_scale', newFontScale);
-        localStorage.setItem('sb_font_scale', newFontScale);
-        document.documentElement.setAttribute('data-font-scale', newFontScale);
-      }
+      sessionStorage.setItem('sb_font_scale', newFontScale);
+      localStorage.setItem('sb_font_scale', newFontScale);
+      document.documentElement.setAttribute('data-font-scale', newFontScale);
 
       sessionStorage.setItem(`sb_pref_json_${targetMbrId}`, JSON.stringify(currentJsonObj));
       sessionStorage.setItem(`sb_hide_getting_started_${targetMbrId}`, JSON.stringify(newHideGettingStarted));
@@ -380,8 +405,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
           hideStorySparkCard: newHideStorySpark,
           coachMarksDisabled: newCoachMarksDisabled,
           fontScale: newFontScale,
-          ...(updates.completedCoachTours !== undefined
-            ? { completedCoachTours: updates.completedCoachTours }
+          ...(completedToursUpdate !== undefined
+            ? { completedCoachTours: completedToursUpdate }
             : {})
         }
       }));
@@ -398,6 +423,12 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         }
       }
 
+      const nextCompletedToursCount = completedToursUpdate !== undefined
+        ? completedToursUpdate.length
+        : completedCoachToursCount;
+      setCompletedCoachToursCount(nextCompletedToursCount);
+      setResetCoachToursPending(false);
+
       setInitialPrefs({
         selectedWriterId: newWriterId,
         selectedTheme: newTheme,
@@ -405,10 +436,15 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         autoSaveInd: newAutoSave,
         connReqNotifyInd: newConnReqNotify,
         storyPubNotifyInd: newStoryPubNotify,
+        storyLikeNotifyInd: newStoryLikeNotify,
+        storyCommentNotifyInd: newStoryCommentNotify,
+        supportReplyNotifyInd: newSupportReplyNotify,
+        accountActivityNotifyInd: newAccountActivityNotify,
         hideGettingStartedCard: newHideGettingStarted,
         hideHowToAuthorCard: newHideHowToAuthor,
         hideStorySparkCard: newHideStorySpark,
         coachMarksDisabled: newCoachMarksDisabled,
+        completedCoachToursCount: nextCompletedToursCount,
         fontScale: newFontScale
       });
 
@@ -425,101 +461,123 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         setSavedNotification(false);
       }, 2500);
 
+      return true;
     } catch (err: any) {
       console.error("Error saving member preferences:", err);
       setError(`Failed to save preferences: ${err.message}`);
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
+  const applyThemePreview = (theme: string) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', ['Dark', 'Rustic', 'Luxury', 'Tech'].includes(theme));
+  };
+
+  const applyFontScalePreview = (scale: 'standard' | 'large' | 'xlarge') => {
+    document.documentElement.setAttribute('data-font-scale', scale);
+  };
+
+  const handleSave = async () => {
+    const ok = await savePreferencesChange();
+    if (ok && onClickBack) {
+      onClickBack();
+    }
+  };
+
+  const handleCancel = () => {
+    setSelectedWriterId(initialPrefs.selectedWriterId);
+    setSelectedTheme(initialPrefs.selectedTheme);
+    applyThemePreview(initialPrefs.selectedTheme);
+    setNotificationsInd(initialPrefs.notificationsInd);
+    setAutoSaveInd(initialPrefs.autoSaveInd);
+    setConnReqNotifyInd(initialPrefs.connReqNotifyInd);
+    setStoryPubNotifyInd(initialPrefs.storyPubNotifyInd);
+    setStoryLikeNotifyInd(initialPrefs.storyLikeNotifyInd);
+    setStoryCommentNotifyInd(initialPrefs.storyCommentNotifyInd);
+    setSupportReplyNotifyInd(initialPrefs.supportReplyNotifyInd);
+    setAccountActivityNotifyInd(initialPrefs.accountActivityNotifyInd);
+    setHideGettingStartedCard(initialPrefs.hideGettingStartedCard);
+    setHideHowToAuthorCard(initialPrefs.hideHowToAuthorCard);
+    setHideStorySparkCard(initialPrefs.hideStorySparkCard);
+    setCoachMarksDisabled(initialPrefs.coachMarksDisabled);
+    setCompletedCoachToursCount(initialPrefs.completedCoachToursCount);
+    setResetCoachToursPending(false);
+    setFontScale(initialPrefs.fontScale);
+    applyFontScalePreview(initialPrefs.fontScale);
+    setError(null);
+    if (onDirtyChange) {
+      onDirtyChange(false);
+    }
+    if (onClickBack) {
+      onClickBack();
+    }
+  };
+
   const handleSelectWriterId = (writerId: string) => {
     setSelectedWriterId(writerId);
-    savePreferencesChange({ chWriterId: writerId });
   };
 
   const handleSelectTheme = (theme: string) => {
     setSelectedTheme(theme);
-    savePreferencesChange({ mbrPrefTheme: theme });
+    applyThemePreview(theme);
   };
 
   const handleToggleHideGettingStartedCard = (hide: boolean) => {
     setHideGettingStartedCard(hide);
-    savePreferencesChange({ hideGettingStartedCard: hide });
   };
 
   const handleToggleHideHowToAuthorCard = (hide: boolean) => {
     setHideHowToAuthorCard(hide);
-    savePreferencesChange({ hideHowToAuthorCard: hide });
   };
 
   const handleToggleHideStorySparkCard = (hide: boolean) => {
     setHideStorySparkCard(hide);
-    savePreferencesChange({ hideStorySparkCard: hide });
   };
 
   const handleToggleCoachMarksDisabled = (disabled: boolean) => {
     setCoachMarksDisabled(disabled);
-    savePreferencesChange({ coachMarksDisabled: disabled });
   };
 
   const handleResetCoachTours = () => {
     setCoachMarksDisabled(false);
     setCompletedCoachToursCount(0);
-    savePreferencesChange({
-      coachMarksDisabled: false,
-      completedCoachTours: []
-    });
+    setResetCoachToursPending(true);
   };
 
   const handleSelectFontScale = (scale: 'standard' | 'large' | 'xlarge') => {
     setFontScale(scale);
-    savePreferencesChange({ fontScale: scale });
-  };
-
-  const handleToggleNotifications = (checked: boolean) => {
-    setNotificationsInd(checked);
-    savePreferencesChange({ mbrPrefNotificationsInd: checked });
-  };
-
-  const handleToggleAutoSave = (checked: boolean) => {
-    setAutoSaveInd(checked);
-    savePreferencesChange({ mbrPrefAutoSaveInd: checked });
+    applyFontScalePreview(scale);
   };
 
   const handleToggleNotificationsInd = (checked: boolean) => {
     setNotificationsInd(checked);
-    savePreferencesChange({ mbrPrefNotificationsInd: checked });
   };
 
   const handleToggleConnReqNotify = (checked: boolean) => {
     setConnReqNotifyInd(checked);
-    savePreferencesChange({ mbrPrefConnReqNotifyInd: checked });
   };
 
   const handleToggleStoryPubNotify = (checked: boolean) => {
     setStoryPubNotifyInd(checked);
-    savePreferencesChange({ mbrPrefStoryPubNotifyInd: checked });
   };
 
   const handleToggleStoryLikeNotify = (checked: boolean) => {
     setStoryLikeNotifyInd(checked);
-    savePreferencesChange({ storyLikeNotifyInd: checked });
   };
 
   const handleToggleStoryCommentNotify = (checked: boolean) => {
     setStoryCommentNotifyInd(checked);
-    savePreferencesChange({ storyCommentNotifyInd: checked });
   };
 
   const handleToggleSupportReplyNotify = (checked: boolean) => {
     setSupportReplyNotifyInd(checked);
-    savePreferencesChange({ supportReplyNotifyInd: checked });
   };
 
   const handleToggleAccountActivityNotify = (checked: boolean) => {
     setAccountActivityNotifyInd(checked);
-    savePreferencesChange({ accountActivityNotifyInd: checked });
   };
 
   return (
@@ -572,6 +630,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   personas={personas}
                   selectedWriterId={selectedWriterId}
                   onSelectWriterId={handleSelectWriterId}
+                  isDirty={isDirty}
+                  saving={saving}
+                  onSave={handleSave}
+                  onCancel={handleCancel}
                 />
               )}
 
@@ -592,6 +654,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   onResetCoachTours={handleResetCoachTours}
                   fontScale={fontScale}
                   onSelectFontScale={handleSelectFontScale}
+                  isDirty={isDirty}
+                  saving={saving}
+                  onSave={handleSave}
+                  onCancel={handleCancel}
                 />
               )}
 
@@ -612,7 +678,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   onToggleSupportReplyNotify={handleToggleSupportReplyNotify}
                   accountActivityNotifyInd={accountActivityNotifyInd}
                   onToggleAccountActivityNotify={handleToggleAccountActivityNotify}
+                  isDirty={isDirty}
                   saving={saving}
+                  onSave={handleSave}
+                  onCancel={handleCancel}
                 />
               )}
               </div>

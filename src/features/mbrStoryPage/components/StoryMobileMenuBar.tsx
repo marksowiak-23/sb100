@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId, useMemo, useCallback } from 'react';
 import { 
   BookOpen, 
   ChevronDown, 
@@ -27,11 +27,13 @@ import {
   PartyPopper,
   Compass,
   Check,
-  Lock
+  Globe,
+  NotebookPen,
+  Coffee
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import { taskApi, Topic, Cd } from '@/src/services/api';
+import { taskApi, Topic, Cd, MbrStory } from '@/src/services/api';
 
 const DEFAULT_CATEGORIES: Partial<Cd>[] = [
   { cdTag: 'topicCategoryCd', cdValue: 'PPL', cdLabel: 'People and Relationships', cdSortOrder: 1 },
@@ -107,6 +109,12 @@ function getTopicIconDetails(name: string = '', fullName: string = '') {
   if (norm.includes('event') || norm.includes('celebrat') || norm.includes('party') || norm.includes('holiday')) {
     return { icon: PartyPopper, colorClass: 'text-fuchsia-500 dark:text-fuchsia-400' };
   }
+  if (norm.includes('journal') || norm.includes('diary')) {
+    return { icon: NotebookPen, colorClass: 'text-rose-500 dark:text-rose-400' };
+  }
+  if (norm.includes('general living') || norm.includes('generalliving') || norm.includes('everyday')) {
+    return { icon: Coffee, colorClass: 'text-emerald-600 dark:text-emerald-400' };
+  }
   if (norm.includes('movie') || norm.includes('film') || norm.includes('tv') || norm.includes('show')) {
     return { icon: Film, colorClass: 'text-red-500 dark:text-red-400' };
   }
@@ -125,10 +133,151 @@ function getTopicIconDetails(name: string = '', fullName: string = '') {
   return { icon: Sparkles, colorClass: 'text-amber-500 dark:text-amber-400' };
 }
 
+function matchStoryToTopic(s: MbrStory, topic: Topic): boolean {
+  const normTopicName = (topic.topicName || '').trim().toLowerCase();
+  const normTopicFullName = (topic.topicFullName || '').trim().toLowerCase();
+  const topicId = topic.topicId;
+
+  if (topicId && s.topicId && s.topicId === topicId) {
+    return true;
+  }
+
+  const storyTypeCd = (s.mbrStoryTypeCd || '').trim().toLowerCase();
+  const storyTopicName = (s.mbrStoryTopicName || '').trim().toLowerCase();
+
+  if (normTopicName === 'profile') {
+    return storyTypeCd === 'profile' || storyTopicName === 'profile';
+  }
+  if (normTopicName === 'family') {
+    return storyTypeCd === 'sbmbrstryfamly' || storyTypeCd === 'family' || storyTypeCd === 'sbmbrstryfamilymember' || storyTopicName === 'family';
+  }
+  if (normTopicName === 'relationships') {
+    return storyTypeCd === 'sbmbrstryrelationships' || storyTypeCd === 'sbmbrstryrelationship' || storyTypeCd === 'relationships' || storyTypeCd === 'relationship' || storyTopicName === 'relationships' || storyTopicName === 'relationship';
+  }
+  if (normTopicName === 'residencies' || normTopicName === 'residence') {
+    return storyTypeCd === 'sbmbrstryresidence' || storyTypeCd === 'residencies' || storyTypeCd === 'residence' || storyTopicName === 'residencies' || storyTopicName === 'residence';
+  }
+  if (normTopicName === 'trips and vacations' || normTopicName === 'trips' || normTopicName === 'vacations' || normTopicName === 'trips & vacations') {
+    return storyTypeCd === 'sbmbrstrytrips' || storyTypeCd === 'trips' || storyTypeCd === 'vacations' || storyTopicName.includes('trip') || storyTopicName.includes('vacation');
+  }
+  if (normTopicName === 'education') {
+    return storyTypeCd === 'sbmbrstryeducation' || storyTypeCd === 'education' || storyTopicName.includes('education');
+  }
+  if (normTopicName === 'employment') {
+    return storyTypeCd === 'sbmbrstryemployment' || storyTypeCd === 'employment' || storyTopicName.includes('employment') || storyTopicName.includes('career');
+  }
+  if (normTopicName === 'activities' || normTopicName === 'hobbies') {
+    return storyTypeCd === 'sbmbrstryactivity' || storyTypeCd === 'activities' || storyTypeCd === 'hobbies' || storyTypeCd === 'activity' || storyTopicName.includes('activit') || storyTopicName.includes('hobb');
+  }
+  if (normTopicName === 'health') {
+    return storyTypeCd === 'sbmbrstryhealth' || storyTypeCd === 'health' || storyTopicName.includes('health') || storyTopicName.includes('wellness');
+  }
+  if (normTopicName === 'achievements') {
+    return storyTypeCd === 'sbmbrstryachievement' || storyTypeCd === 'achievements' || storyTypeCd === 'achievement' || storyTopicName.includes('achievement');
+  }
+  if (normTopicName === 'special events') {
+    return storyTypeCd === 'sbmbrstryspecialevents' || storyTypeCd === 'special events' || storyTypeCd === 'special event' || storyTopicName.includes('special event') || storyTopicName.includes('celebrat');
+  }
+  if (normTopicName === 'fads and trends' || normTopicName === 'fads & trends' || normTopicName === 'fads') {
+    return storyTypeCd === 'sbmbrstryfadsandtrends' || storyTopicName.includes('fad') || storyTopicName.includes('trend');
+  }
+  if (normTopicName === 'movies and tv' || normTopicName === 'movies & tv' || normTopicName === 'movies' || normTopicName === 'tv') {
+    return storyTypeCd === 'sbmbrstrymoviesandtv' || storyTopicName.includes('movie') || storyTopicName.includes('tv') || storyTopicName.includes('television');
+  }
+  if (normTopicName === 'music') {
+    return storyTypeCd === 'sbmbrstrymusic' || storyTopicName.includes('music') || storyTopicName.includes('song');
+  }
+  if (normTopicName === 'news of the times' || normTopicName === 'news') {
+    return storyTypeCd === 'sbmbrstrynewsofthetimes' || storyTopicName.includes('news');
+  }
+  if (normTopicName === 'pop culture') {
+    return storyTypeCd === 'sbmbrstrypopculture' || storyTopicName.includes('pop culture');
+  }
+  if (normTopicName === 'sports') {
+    return storyTypeCd === 'sbmbrstrysports' || storyTopicName.includes('sport') || storyTopicName.includes('athletic');
+  }
+  if (normTopicName === 'technology') {
+    return storyTypeCd === 'sbmbrstrytechnology' || storyTopicName.includes('technology') || storyTopicName.includes('tech');
+  }
+  if (normTopicName === 'childhood') {
+    return storyTypeCd === 'sbmbrstrychildhood' || storyTopicName.includes('childhood') || storyTopicName.includes('early years');
+  }
+  if (normTopicName === 'life reflections') {
+    return storyTypeCd === 'sbmbrstrylifereflections' || storyTopicName.includes('reflection') || storyTopicName.includes('life reflection');
+  }
+  if (normTopicName === 'journal') {
+    return storyTypeCd === 'sbmbrstryjournal' || storyTypeCd === 'journal' || storyTopicName.includes('journal') || storyTopicName.includes('diary');
+  }
+  if (normTopicName === 'general living') {
+    return storyTypeCd === 'sbmbrstrygeneralliving' || storyTypeCd === 'general living' || storyTopicName.includes('general living');
+  }
+  if (normTopicName === 'other' || normTopicName === 'custom') {
+    return storyTypeCd === 'sbmbrstrycustom' || storyTypeCd === 'other' || storyTypeCd === 'custom' || storyTypeCd === 'sbmbrstryother' || Boolean(s.mbrCustomTopicId);
+  }
+
+  if (storyTopicName && (storyTopicName === normTopicName || storyTopicName === normTopicFullName)) {
+    return true;
+  }
+  if (storyTypeCd && (storyTypeCd === normTopicName || storyTypeCd === `sbmbrstry${normTopicName.replace(/\s+/g, '')}`)) {
+    return true;
+  }
+
+  return false;
+}
+
+const TOPICS_WITH_CARDS = new Set([
+  'profile',
+  'family',
+  'relationships',
+  'relationship',
+  'residencies',
+  'residence',
+  'trips and vacations',
+  'trips & vacations',
+  'trips',
+  'vacations',
+  'education',
+  'education and training',
+  'education & training',
+  'employment',
+  'employment and career',
+  'employment & career',
+  'activities',
+  'hobbies',
+  'activity',
+  'activities and hobbies',
+  'activities & hobbies',
+  'health',
+  'wellness',
+  'health and wellness',
+  'health & wellness',
+  'achievements',
+  'achievement',
+  'special events',
+  'special event',
+  'specialevents',
+  'special-events',
+  'celebrations'
+]);
+
+const hasTopicCard = (topic: Topic): boolean => {
+  const normName = (topic.topicName || '').trim().toLowerCase();
+  const normFullName = (topic.topicFullName || '').trim().toLowerCase();
+  return TOPICS_WITH_CARDS.has(normName) || TOPICS_WITH_CARDS.has(normFullName);
+};
+
+const isUuid = (id?: string | null): boolean => {
+  if (!id || typeof id !== 'string') return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+};
+
 interface StoryMobileMenuBarProps {
   activeSection: string;
   setActiveSection: (sectionId: string) => void;
   className?: string;
+  memberId?: string;
+  viewerMbrId?: string | null;
+  lockedPanelIds?: string[];
   lockedTopicIds?: string[];
 }
 
@@ -136,13 +285,214 @@ export default function StoryMobileMenuBar({
   activeSection,
   setActiveSection,
   className = '',
+  memberId,
+  viewerMbrId,
+  lockedPanelIds = [],
   lockedTopicIds = []
 }: StoryMobileMenuBarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [dbTopics, setDbTopics] = useState<Topic[]>(DEFAULT_TOPICS_LIST);
   const [categories, setCategories] = useState<Partial<Cd>[]>(DEFAULT_CATEGORIES);
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
+  const [stories, setStories] = useState<MbrStory[]>([]);
+  const [hoveredTopicKey, setHoveredTopicKey] = useState<string | null>(null);
+  const indicatorGroupId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const fetchStories = useCallback(async () => {
+    try {
+      let resolvedMbrId: string | undefined = memberId;
+      if (!resolvedMbrId || !isUuid(resolvedMbrId)) {
+        const currentMbr = sessionStorage.getItem('sb_current_mbr');
+        if (currentMbr) {
+          try {
+            const parsed = JSON.parse(currentMbr);
+            if (parsed.mbrId && isUuid(parsed.mbrId)) resolvedMbrId = parsed.mbrId;
+          } catch {}
+        }
+      }
+      if (!resolvedMbrId || !isUuid(resolvedMbrId)) {
+        const storedMbr = sessionStorage.getItem('mbr');
+        if (storedMbr) {
+          try {
+            const parsed = JSON.parse(storedMbr);
+            if (parsed.mbrId && isUuid(parsed.mbrId)) resolvedMbrId = parsed.mbrId;
+          } catch {}
+        }
+      }
+      if (!resolvedMbrId || !isUuid(resolvedMbrId)) {
+        setStories([]);
+        return;
+      }
+
+      const fetched = await taskApi.getStories(resolvedMbrId).catch(() => []);
+      let allStories = Array.isArray(fetched) ? fetched : [];
+
+      const sandboxKey = `sb_sandbox_stories_${resolvedMbrId}`;
+      const sandboxStr = sessionStorage.getItem(sandboxKey) || sessionStorage.getItem('sb_sandbox_stories');
+      if (sandboxStr) {
+        try {
+          const sandboxStories = JSON.parse(sandboxStr);
+          if (Array.isArray(sandboxStories)) {
+            const map = new Map<string, MbrStory>();
+            allStories.forEach(s => { if (s.mbrStoryId) map.set(s.mbrStoryId, s); });
+            sandboxStories.forEach(s => { if (s.mbrStoryId) map.set(s.mbrStoryId, s); });
+            allStories = Array.from(map.values());
+          }
+        } catch {}
+      }
+
+      const candidateList = allStories.filter(
+        s => (s.mbrStoryPublishStatusCd || '').trim().toLowerCase() === 'published'
+      );
+
+      let effectiveViewerId: string | null = viewerMbrId || null;
+      if (!effectiveViewerId) {
+        try {
+          const cur = sessionStorage.getItem('sb_current_mbr') || sessionStorage.getItem('mbr');
+          if (cur) {
+            const parsed = JSON.parse(cur);
+            if (parsed.mbrId && isUuid(parsed.mbrId)) effectiveViewerId = parsed.mbrId;
+          }
+        } catch {}
+      }
+
+      // Short-circuit: if viewer is the author themselves OR there are no published stories
+      if (
+        candidateList.length === 0 ||
+        (effectiveViewerId && resolvedMbrId && effectiveViewerId.toLowerCase() === resolvedMbrId.toLowerCase())
+      ) {
+        setStories(candidateList);
+        return;
+      }
+
+      try {
+        const resolveAssignedGroup = async (): Promise<string | null> => {
+          if (!effectiveViewerId || !resolvedMbrId) return null;
+          const [authorConns, viewerConns] = await Promise.all([
+            taskApi.getMemberConnections({ mbrId: resolvedMbrId, connectedMbrId: effectiveViewerId }).catch(() => []),
+            taskApi.getMemberConnections({ mbrId: effectiveViewerId, connectedMbrId: resolvedMbrId }).catch(() => [])
+          ]);
+          const primaryConn = authorConns[0] || viewerConns[0];
+          if (!primaryConn?.mbrConnectionId) return null;
+          const connGrps = await taskApi.getMemberConnectionGrps({ connectionId: primaryConn.mbrConnectionId }).catch(() => []);
+          return connGrps && connGrps.length > 0 ? connGrps[0].grpId : null;
+        };
+
+        const resolvePublicGroupId = async (): Promise<string | null> => {
+          const globals = await taskApi.getGroupsGlobal().catch(() => []);
+          const pub = (globals || []).find(g => (g.grpName || '').trim().toLowerCase() === 'public');
+          return pub?.grpId || null;
+        };
+
+        const [assignedGrpId, publicGrpId, allStoryPrivs, allStoryConnPrivs] = await Promise.all([
+          resolveAssignedGroup(),
+          resolvePublicGroupId(),
+          taskApi.getMemberStoryGroupPrivs({ mbrId: resolvedMbrId, limit: 1000 }).catch(() => []),
+          effectiveViewerId
+            ? taskApi.getMemberStoryConnectionPrivs({ mbrId: resolvedMbrId, mbrConnectionMbrId: effectiveViewerId, limit: 1000 }).catch(() => [])
+            : Promise.resolve([])
+        ]);
+
+        const privsByStoryId = new Map<string, any[]>();
+        for (const sp of (allStoryPrivs || [])) {
+          if (sp.mbrStoryId) {
+            const list = privsByStoryId.get(sp.mbrStoryId) || [];
+            list.push(sp);
+            privsByStoryId.set(sp.mbrStoryId, list);
+          }
+        }
+
+        const connPrivsByStoryId = new Map<string, any[]>();
+        for (const cp of (allStoryConnPrivs || [])) {
+          if (cp.mbrStoryId) {
+            const list = connPrivsByStoryId.get(cp.mbrStoryId) || [];
+            list.push(cp);
+            connPrivsByStoryId.set(cp.mbrStoryId, list);
+          }
+        }
+
+        const isPrivAllow = (val?: string) => {
+          if (!val) return false;
+          const upper = val.toUpperCase().trim();
+          return upper === 'READ' || upper === 'WRITE' || upper === 'VIEW' || upper.includes('VIEW') || upper.includes('COMMENT') || upper === 'ALLOW';
+        };
+
+        const isPrivDeny = (val?: string) => {
+          if (!val) return false;
+          const upper = val.toUpperCase().trim();
+          return upper === 'NONE' || upper === 'HIDE' || upper === 'DENY' || upper === 'RESTRICTED';
+        };
+
+        const permittedStories = candidateList.filter(story => {
+          const sId = story.mbrStoryId;
+          if (!sId) return false;
+
+          const storyGrpPrivs = privsByStoryId.get(sId) || [];
+          const storyConnPrivs = connPrivsByStoryId.get(sId) || [];
+
+          if (storyGrpPrivs.length === 0 && storyConnPrivs.length === 0) {
+            return false;
+          }
+
+          let grpAllow = false;
+          let grpDeny = false;
+
+          if (assignedGrpId) {
+            const ap = storyGrpPrivs.find(p => p.grpId === assignedGrpId);
+            if (ap) {
+              if (isPrivAllow(ap.privValueCd)) grpAllow = true;
+              else if (isPrivDeny(ap.privValueCd)) grpDeny = true;
+            }
+          }
+
+          if (!grpAllow && !grpDeny && publicGrpId) {
+            const pp = storyGrpPrivs.find(p => p.grpId === publicGrpId);
+            if (pp) {
+              if (isPrivAllow(pp.privValueCd)) grpAllow = true;
+              else if (isPrivDeny(pp.privValueCd)) grpDeny = true;
+            }
+          }
+
+          let memberAllow = false;
+          let memberDeny = false;
+
+          if (effectiveViewerId) {
+            const cp = storyConnPrivs.find(p => p.mbrConnectionMbrId === effectiveViewerId);
+            if (cp) {
+              if (isPrivAllow(cp.privValueCd)) memberAllow = true;
+              else if (isPrivDeny(cp.privValueCd)) memberDeny = true;
+            }
+          }
+
+          if (grpDeny || memberDeny) return false;
+          return grpAllow || memberAllow;
+        });
+
+        setStories(permittedStories);
+      } catch (err) {
+        console.warn("Could not evaluate story permissions in StoryMobileMenuBar:", err);
+        setStories([]);
+      }
+    } catch (err) {
+      console.warn("Could not fetch stories in StoryMobileMenuBar:", err);
+    }
+  }, [memberId, viewerMbrId]);
+
+  useEffect(() => {
+    fetchStories();
+    const handleRefresh = () => fetchStories();
+    window.addEventListener('stats-updated', handleRefresh);
+    window.addEventListener('update-story-editor-content', handleRefresh);
+    window.addEventListener('refresh-stories', handleRefresh);
+    window.addEventListener('user-switched', handleRefresh);
+    return () => {
+      window.removeEventListener('stats-updated', handleRefresh);
+      window.removeEventListener('update-story-editor-content', handleRefresh);
+      window.removeEventListener('refresh-stories', handleRefresh);
+      window.removeEventListener('user-switched', handleRefresh);
+    };
+  }, [fetchStories]);
 
   useEffect(() => {
     let isMounted = true;
@@ -250,13 +600,14 @@ export default function StoryMobileMenuBar({
     }));
   };
 
-  const isTopicCardLocked = (topic: Topic): boolean => {
+  const isTopicCardLocked = useCallback((topic: Topic): boolean => {
     const normName = (topic.topicName || '').trim().toLowerCase();
     if (normName === 'profile') return false;
-    if (!lockedTopicIds || lockedTopicIds.length === 0) return false;
+    const locks = (lockedPanelIds && lockedPanelIds.length > 0) ? lockedPanelIds : (lockedTopicIds || []);
+    if (!locks || locks.length === 0) return false;
     const normFullName = (topic.topicFullName || '').trim().toLowerCase();
     const topicId = (topic.topicId || '').trim().toLowerCase();
-    return lockedTopicIds.some((lid) => {
+    return locks.some((lid) => {
       if (typeof lid !== 'string') return false;
       const lower = lid.trim().toLowerCase();
       return (
@@ -267,7 +618,25 @@ export default function StoryMobileMenuBar({
         (normFullName.includes(lower) && lower.length > 3)
       );
     });
-  };
+  }, [lockedPanelIds, lockedTopicIds]);
+
+  const storyCountsByTopicKey = useMemo(() => {
+    const countsMap = new Map<string, number>();
+    for (const topic of dbTopics) {
+      const key = topic.topicId || topic.topicName || '';
+      let publishedCount = 0;
+      for (const s of stories) {
+        if (matchStoryToTopic(s, topic)) {
+          publishedCount += 1;
+        }
+      }
+      if (hasTopicCard(topic) && !isTopicCardLocked(topic)) {
+        publishedCount += 1;
+      }
+      countsMap.set(key, publishedCount);
+    }
+    return countsMap;
+  }, [dbTopics, stories, isTopicCardLocked]);
 
   const handleSelectTopic = (topic: Topic) => {
     const topicKey = topic.topicName || topic.topicFullName || topic.topicId;
@@ -321,8 +690,15 @@ export default function StoryMobileMenuBar({
               animate={{ opacity: 1, height: 'auto', marginTop: 10 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
               transition={{ duration: 0.2, ease: 'easeInOut' }}
+              onMouseLeave={() => setHoveredTopicKey(null)}
               className="overflow-hidden border-t border-[#EFECE7] dark:border-slate-800 pt-2.5 max-h-[70vh] overflow-y-auto space-y-2.5 pr-1"
             >
+              {/* Column Headers */}
+              <div className="flex items-center justify-between px-3 pb-1.5 border-b border-[#EFECE7] dark:border-slate-800 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <span>Topic</span>
+                <span>Stories</span>
+              </div>
+
               {sortedCategories.map((cat) => {
                 const catCode = (cat.cdValue || '').toUpperCase();
                 const topicsInCat = topicsByCategory.get(catCode) || [];
@@ -371,20 +747,49 @@ export default function StoryMobileMenuBar({
                               (activeSecStr === 'residencies' && topicName.toLowerCase() === 'residencies') ||
                               ((activeSecStr === 'hobbies' || activeSecStr === 'activities') && topicName.toLowerCase() === 'activities');
 
+                            const itemKey = topic.topicId || topicName;
+                            const showSlidingBar = hoveredTopicKey ? hoveredTopicKey === itemKey : Boolean(isActive);
                             const { icon: TopicIcon, colorClass } = getTopicIconDetails(topicName, topicFullName);
+                            const publishedCount = storyCountsByTopicKey.get(itemKey) || 0;
 
                             return (
                               <button
-                                key={topic.topicId || topicName}
+                                key={itemKey}
                                 type="button"
                                 onClick={() => handleSelectTopic(topic)}
-                                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs font-serif transition-all cursor-pointer ${
+                                onMouseEnter={() => setHoveredTopicKey(itemKey)}
+                                onTouchStart={() => setHoveredTopicKey(itemKey)}
+                                onFocus={() => setHoveredTopicKey(itemKey)}
+                                onBlur={() => setHoveredTopicKey((prev) => (prev === itemKey ? null : prev))}
+                                className={`relative w-full flex items-center justify-between pl-3.5 pr-3 py-2 rounded-xl text-left text-xs font-serif transition-colors cursor-pointer ${
                                   isActive
-                                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold shadow-xs'
-                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                                    ? 'text-white dark:text-slate-900 font-bold'
+                                    : hoveredTopicKey === itemKey
+                                      ? 'text-slate-900 dark:text-white font-semibold'
+                                      : 'text-slate-700 dark:text-slate-300'
                                 }`}
                               >
-                                <div className="flex items-center gap-2.5 min-w-0">
+                                {isActive && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute inset-0 rounded-xl bg-slate-900 dark:bg-white shadow-xs pointer-events-none"
+                                  />
+                                )}
+                                {showSlidingBar && (
+                                  <motion.div
+                                    layoutId={`story-mobile-index-bar-${indicatorGroupId}`}
+                                    transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.6 }}
+                                    aria-hidden="true"
+                                    className={`absolute inset-0 rounded-xl pointer-events-none flex items-center ${
+                                      isActive
+                                        ? 'ring-1 ring-amber-400/40'
+                                        : 'bg-blue-50/90 dark:bg-slate-800/80 ring-1 ring-blue-200/80 dark:ring-slate-600/70 shadow-xs'
+                                    }`}
+                                  >
+                                    <span className="w-1 h-4/6 ml-1 rounded-full bg-gradient-to-b from-blue-500 via-indigo-500 to-amber-500 shadow-xs" />
+                                  </motion.div>
+                                )}
+                                <div className="relative z-10 flex items-center gap-2.5 min-w-0">
                                   <TopicIcon className={`w-4 h-4 shrink-0 ${
                                     isActive 
                                       ? 'text-amber-400 dark:text-amber-600' 
@@ -392,9 +797,14 @@ export default function StoryMobileMenuBar({
                                   }`} />
                                   <span className="truncate">{topicFullName}</span>
                                 </div>
-                                <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                                  {isTopicCardLocked(topic) && (
-                                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                                <div className="relative z-10 flex items-center gap-1.5 shrink-0 ml-2">
+                                  {publishedCount > 0 && (
+                                    <div className={`flex items-center gap-0.5 text-[10px] sm:text-[10.5px] font-mono font-medium select-none ${
+                                      isActive ? 'text-amber-300 dark:text-amber-400' : 'text-slate-500'
+                                    }`}>
+                                      <span>{publishedCount}</span>
+                                      <Globe className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0 inline-block ml-0.5" />
+                                    </div>
                                   )}
                                   {isActive && (
                                     <Check className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600" />

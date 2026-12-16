@@ -32,6 +32,8 @@ interface MbrProfileDisplaySettingsPanelProps {
   isSandbox: boolean;
   mbrId: string | null;
   onDirtyChange?: (dirty: boolean) => void;
+  onCancel?: () => void;
+  saveHandlerRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }
 
 interface DisplaySettingItem {
@@ -129,7 +131,9 @@ const DEFAULT_SETTINGS: Omit<MbrSettings, 'mbrSettingsCreatedAt' | 'mbrSettingsU
 export default function MbrProfileDisplaySettingsPanel({
   isSandbox,
   mbrId,
-  onDirtyChange
+  onDirtyChange,
+  onCancel,
+  saveHandlerRef
 }: MbrProfileDisplaySettingsPanelProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -250,9 +254,8 @@ export default function MbrProfileDisplaySettingsPanel({
     setSuccess(null);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mbrId) return;
+  const performSave = async (): Promise<boolean> => {
+    if (!mbrId) return false;
 
     setSaving(true);
     setError(null);
@@ -265,7 +268,7 @@ export default function MbrProfileDisplaySettingsPanel({
       setInitialSettings(settings);
       setSuccess("Display settings saved successfully in Sandbox Mode!");
       setSaving(false);
-      return;
+      return true;
     }
 
     try {
@@ -316,12 +319,27 @@ export default function MbrProfileDisplaySettingsPanel({
       setSettings(updatedState);
       setInitialSettings(updatedState);
       setSuccess("Profile display settings updated successfully!");
+      return true;
     } catch (err: any) {
       console.error("Error saving display settings:", err);
       setError(`Failed to save display settings: ${err.message}`);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  useEffect(() => {
+    if (!saveHandlerRef) return;
+    saveHandlerRef.current = performSave;
+    return () => {
+      saveHandlerRef.current = null;
+    };
+  });
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performSave();
   };
 
   const categories = [
@@ -440,23 +458,24 @@ export default function MbrProfileDisplaySettingsPanel({
         })}
 
         {/* Action Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 pt-3 sm:pt-4 border-t border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
           <button
             type="button"
+            disabled={saving}
             onClick={() => {
               if (initialSettings) {
                 setSettings(initialSettings);
               }
+              if (onDirtyChange) {
+                onDirtyChange(false);
+              }
+              if (onCancel) {
+                setTimeout(() => onCancel(), 0);
+              }
             }}
-            disabled={!isDirty || saving}
-            className={`inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-semibold font-sans transition-all cursor-pointer ${
-              isDirty && !saving
-                ? 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs'
-                : 'opacity-40 pointer-events-none text-slate-400 border border-transparent'
-            }`}
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer disabled:opacity-50"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Unsaved Changes</span>
+            Cancel
           </button>
 
           <button

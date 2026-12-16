@@ -23,6 +23,7 @@ export interface RegisterPayload {
   mbrLastName: string;
   mbrBirthDate?: string;
   mbrGenderCd?: string;
+  captcha_token?: string | null;
 }
 
 export function getClientBrowserMetadata(): Record<string, any> {
@@ -148,6 +149,9 @@ export const userManager = {
     if (data.user) {
       sessionStorage.setItem('user', JSON.stringify(data.user));
     }
+    try {
+      window.dispatchEvent(new CustomEvent('sb-auth-changed'));
+    } catch {}
     const targetMbrId = data.member?.mbrId || data.member?.id;
     if (targetMbrId) {
       // Apply saved workspace theme in the background so login navigation is never blocked
@@ -379,6 +383,7 @@ export const userManager = {
         mbrLastName: payload.mbrLastName.trim(),
         mbrBirthDate: payload.mbrBirthDate || null,
         mbrGenderCd: payload.mbrGenderCd || null,
+        captcha_token: payload.captcha_token || undefined,
       };
 
       const response = await fetch(`${API_BASE_URL}/users/register`, {

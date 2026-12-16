@@ -205,9 +205,9 @@ export default function MbrPrivacyFeature({
           taskApi.getGroupsCustom(currentMbrId).catch(() => []),
           taskApi.getStories(currentMbrId).catch(() => []),
           taskApi.getMemberConnections({ mbrId: currentMbrId }).catch(() => []),
-          taskApi.getMemberConnectionGrps({ limit: 1000 }).catch(() => []),
+          taskApi.getMemberConnectionGrps({ mbrId: currentMbrId, limit: 1000 }).catch(() => []),
           taskApi.getMembers({ limit: 500 }).catch(() => []),
-          taskApi.getMemberStoryGroupPrivs({ limit: 1000 }).catch(() => []),
+          taskApi.getMemberStoryGroupPrivs({ mbrId: currentMbrId, limit: 1000 }).catch(() => []),
           taskApi.getMemberStoryConnectionPrivs({ mbrId: currentMbrId, limit: 1000 }).catch(() => [])
         ]);
 

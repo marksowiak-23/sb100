@@ -54,8 +54,8 @@ export default function SecurityPasswordPanel({
       setError('Please enter your current password.');
       return;
     }
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters long.');
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setError('New password must be at least 8 characters and include at least one letter and one number.');
       return;
     }
     if (newPassword !== confirmPassword) {

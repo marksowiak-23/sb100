@@ -34,8 +34,10 @@ export function consumeAdminSsoTicket(): string | null {
     _cachedAdminSsoTicket = null;
     return null;
   }
-  const params = new URLSearchParams(window.location.search);
-  const ticket = (params.get('ticket') || '').trim() || null;
+  const hashStr = (window.location.hash || '').replace(/^#/, '');
+  const hashParams = new URLSearchParams(hashStr);
+  const queryParams = new URLSearchParams(window.location.search);
+  const ticket = (hashParams.get('ticket') || queryParams.get('ticket') || '').trim() || null;
   // Immediately scrub ticket from browser URL & history
   try {
     window.history.replaceState(null, '', '/');

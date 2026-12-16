@@ -87,6 +87,7 @@ export default function OtpCodeInput({
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
+          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
           maxLength={6}
           autoFocus={autoFocus && idx === 0}
           disabled={disabled}

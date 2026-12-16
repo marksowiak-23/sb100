@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Feather, Check } from 'lucide-react';
+import { Feather, Check, Save, Loader2 } from 'lucide-react';
 import { resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { WriterPersona } from '../types';
@@ -13,12 +13,20 @@ interface StoryMatePersonaPanelProps {
   personas: WriterPersona[];
   selectedWriterId: string;
   onSelectWriterId: (id: string) => void;
+  isDirty?: boolean;
+  saving?: boolean;
+  onSave?: () => void;
+  onCancel?: () => void;
 }
 
 export default function StoryMatePersonaPanel({
   personas,
   selectedWriterId,
-  onSelectWriterId
+  onSelectWriterId,
+  isDirty = false,
+  saving = false,
+  onSave,
+  onCancel
 }: StoryMatePersonaPanelProps) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xs space-y-6">
@@ -99,6 +107,40 @@ export default function StoryMatePersonaPanel({
             </div>
           );
         })}
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={saving || !isDirty}
+          className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold font-sans transition-all ${
+            isDirty && !saving
+              ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer'
+              : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none opacity-65'
+          }`}
+        >
+          {saving ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Saving...</span>
+            </>
+          ) : (
+            <>
+              <Save className="w-3.5 h-3.5" />
+              <span>Save Preferences</span>
+            </>
+          )}
+        </button>
       </div>
     </div>
   );

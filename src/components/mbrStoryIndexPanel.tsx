@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useId } from 'react';
 import { 
   BookOpen, 
   ChevronDown, 
@@ -417,6 +417,8 @@ export default function MbrStoryIndexPanel({
     return base;
   });
   const [stories, setStories] = useState<MbrStory[]>([]);
+  const [hoveredTopicKey, setHoveredTopicKey] = useState<string | null>(null);
+  const indicatorGroupId = useId();
   const resolvedPrefMbrIdRef = useRef<string | null>(null);
   const saveDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingOpenCategoriesRef = useRef<Record<string, boolean> | null>(null);
@@ -1083,8 +1085,17 @@ export default function MbrStoryIndexPanel({
         )}
       </div>
 
+      {/* --- COLUMN HEADERS --- */}
+      <div className="flex items-center justify-between px-2.5 pb-1.5 -mt-1 border-b border-[#EFECE7] dark:border-slate-800 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <span>Topic</span>
+        <span>Stories</span>
+      </div>
+
       {/* --- CATEGORY ACCORDIONS --- */}
-      <div className="flex flex-col gap-1">
+      <div
+        className="flex flex-col gap-1"
+        onMouseLeave={() => setHoveredTopicKey(null)}
+      >
         {sortedCategories.map((cat) => {
           const catCode = (cat.cdValue || '').toUpperCase();
           const topicsInCat = topicsByCategory.get(catCode) || [];
@@ -1125,6 +1136,7 @@ export default function MbrStoryIndexPanel({
                     {topicsInCat.map((topic) => {
                       const topicName = topic.topicName || '';
                       const topicFullName = topic.topicFullName || topicName;
+                      const itemKey = topic.topicId || topicName;
                       const isActive = 
                         currentActive === topicName.toLowerCase() ||
                         currentActive === topicFullName.toLowerCase() ||
@@ -1134,28 +1146,50 @@ export default function MbrStoryIndexPanel({
                         (currentActive === 'residencies' && topicName.toLowerCase() === 'residencies') ||
                         ((currentActive === 'hobbies' || currentActive === 'activities') && topicName.toLowerCase() === 'activities');
 
+                      const showSlidingBar = hoveredTopicKey ? hoveredTopicKey === itemKey : Boolean(isActive);
                       const { icon: IconComponent, colorClass } = getTopicIconDetails(topicName, topicFullName);
-                      const counts = storyCountsByTopicKey.get(topic.topicId || topicName) || { total: 0, published: 0 };
+                      const counts = storyCountsByTopicKey.get(itemKey) || { total: 0, published: 0 };
                       const { total: totalCount, published: publishedCount } = counts;
 
                       return (
                         <button
-                          key={topic.topicId || topicName}
+                          key={itemKey}
                           type="button"
                           onClick={() => handleSelectTopic(topic)}
-                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left text-xs font-serif transition-all duration-150 cursor-pointer ${
+                          onMouseEnter={() => setHoveredTopicKey(itemKey)}
+                          onFocus={() => setHoveredTopicKey(itemKey)}
+                          onBlur={() => setHoveredTopicKey((prev) => (prev === itemKey ? null : prev))}
+                          className={`relative w-full flex items-center justify-between pl-3.5 pr-2.5 py-1.5 rounded-xl text-left text-xs font-serif transition-colors duration-150 cursor-pointer ${
                             isActive
-                              ? 'text-slate-950 font-bold bg-slate-200/90 ring-1 ring-slate-300/80 shadow-xs'
-                              : 'text-slate-650 hover:text-slate-850 hover:bg-slate-100/70'
+                              ? 'text-slate-950 font-bold'
+                              : hoveredTopicKey === itemKey
+                                ? 'text-slate-900 font-semibold'
+                                : 'text-slate-650'
                           }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0 flex-1 pr-1.5">
+                          {isActive && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-xl bg-slate-200/80 ring-1 ring-slate-300/70 pointer-events-none"
+                            />
+                          )}
+                          {showSlidingBar && (
+                            <motion.div
+                              layoutId={`story-index-menu-bar-${indicatorGroupId}`}
+                              transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.6 }}
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-xl bg-blue-50/90 dark:bg-slate-800/75 ring-1 ring-blue-200/80 dark:ring-slate-600/70 shadow-xs pointer-events-none flex items-center"
+                            >
+                              <span className="w-1 h-4/6 ml-1 rounded-full bg-gradient-to-b from-blue-500 via-indigo-500 to-amber-500 shadow-xs" />
+                            </motion.div>
+                          )}
+                          <div className="relative z-10 flex items-center gap-2 min-w-0 flex-1 pr-1.5">
                             <IconComponent className={`w-3.5 h-3.5 shrink-0 ${colorClass}`} />
                             <span className="truncate">{topicFullName}</span>
                           </div>
                           {isStoryPageView ? (
                             publishedCount > 0 && (
-                              <div className={`flex items-center gap-0.5 text-[10px] sm:text-[10.5px] font-mono font-medium shrink-0 select-none ${
+                              <div className={`relative z-10 flex items-center gap-0.5 text-[10px] sm:text-[10.5px] font-mono font-medium shrink-0 select-none ${
                                 isActive ? 'text-slate-700 font-semibold' : 'text-slate-500'
                               }`}>
                                 <span>{publishedCount}</span>
@@ -1164,7 +1198,7 @@ export default function MbrStoryIndexPanel({
                             )
                           ) : (
                             totalCount > 0 && (
-                              <div className={`flex items-center gap-0.5 text-[10px] sm:text-[10.5px] font-mono font-medium shrink-0 select-none ${
+                              <div className={`relative z-10 flex items-center gap-0.5 text-[10px] sm:text-[10.5px] font-mono font-medium shrink-0 select-none ${
                                 isActive ? 'text-slate-700 font-semibold' : 'text-slate-500'
                               }`}>
                                 <span>{publishedCount}</span>
