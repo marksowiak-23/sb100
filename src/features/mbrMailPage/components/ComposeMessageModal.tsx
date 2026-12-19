@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { X, Send, Search, Users, UserPlus, Check } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { X, Send, Users } from 'lucide-react';
 import { MbrMessageCreate, resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { useModalA11y } from '@/src/hooks/useModalA11y';
@@ -37,7 +37,11 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [showPicker, setShowPicker] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+
+  const toContainerRef = useRef<HTMLDivElement>(null);
+  const toInputRef = useRef<HTMLInputElement>(null);
 
   useModalA11y({ isOpen, onClose });
 
@@ -48,8 +52,21 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
     setBody('');
     setRecipientQuery('');
     setError(null);
-    setShowPicker(initialRecipients.length === 0);
+    setIsDropdownOpen(false);
+    setHighlightedIndex(0);
   }, [isOpen, initialRecipients, initialSubject]);
+
+  // Close suggestions dropdown on outside click
+  useEffect(() => {
+    if (!isDropdownOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (toContainerRef.current && !toContainerRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isDropdownOpen]);
 
   const connectionMap = useMemo(() => {
     const m = new Map<string, ConnectableMember>();
@@ -60,17 +77,60 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
     return m;
   }, [connections, initialRecipients]);
 
-  const filteredConnections = useMemo(() => {
+  const suggestedConnections = useMemo(() => {
     const q = recipientQuery.toLowerCase().trim();
-    return connections.filter((c) => !q || c.displayName.toLowerCase().includes(q));
-  }, [connections, recipientQuery]);
+    const selectedSet = new Set(selectedIds);
+    return connections.filter(
+      (c) => !selectedSet.has(c.mbrId) && (!q || c.displayName.toLowerCase().includes(q))
+    );
+  }, [connections, recipientQuery, selectedIds]);
+
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [recipientQuery, suggestedConnections.length]);
 
   if (!isOpen) return null;
 
-  const toggleRecipient = (mbrId: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(mbrId) ? prev.filter((id) => id !== mbrId) : [...prev, mbrId]
-    );
+  const addRecipient = (mbrId: string) => {
+    setSelectedIds((prev) => (prev.includes(mbrId) ? prev : [...prev, mbrId]));
+    setRecipientQuery('');
+    setHighlightedIndex(0);
+    setIsDropdownOpen(false);
+    toInputRef.current?.focus();
+  };
+
+  const removeRecipient = (mbrId: string) => {
+    setSelectedIds((prev) => prev.filter((id) => id !== mbrId));
+  };
+
+  const handleToKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!isDropdownOpen) {
+        setIsDropdownOpen(true);
+      } else if (suggestedConnections.length > 0) {
+        setHighlightedIndex((prev) => (prev + 1) % suggestedConnections.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (suggestedConnections.length > 0) {
+        setHighlightedIndex((prev) =>
+          prev <= 0 ? suggestedConnections.length - 1 : prev - 1
+        );
+      }
+    } else if (e.key === 'Enter') {
+      if (isDropdownOpen && suggestedConnections.length > 0) {
+        e.preventDefault();
+        const target = suggestedConnections[highlightedIndex] || suggestedConnections[0];
+        if (target) addRecipient(target.mbrId);
+      }
+    } else if (e.key === 'Backspace' && !recipientQuery && selectedIds.length > 0) {
+      e.preventDefault();
+      removeRecipient(selectedIds[selectedIds.length - 1]);
+    } else if (e.key === 'Escape' && isDropdownOpen) {
+      e.stopPropagation();
+      setIsDropdownOpen(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -106,16 +166,17 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
       aria-modal="true"
       aria-label="Compose New Message"
     >
-      <div className="relative bg-white border border-[#EFECE7] rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden my-6">
+      <div className="relative bg-white border border-[#EFECE7] rounded-3xl w-full max-w-2xl shadow-2xl my-6">
         {/* Header */}
-        <div className="px-6 py-4 bg-[#FDFCFB] border-b border-[#EFECE7] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+        <div className="relative overflow-hidden px-6 py-4 bg-gradient-to-r from-[#EFECE4] via-[#EEF1F7] to-[#E9EFF8] border-b border-[#DDD6C9] rounded-t-3xl flex items-center justify-between gap-3">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-blue-600/20 shrink-0">
               <Send className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-lg font-serif font-bold text-slate-800">New Message</h2>
-              <p className="text-xs text-slate-500 font-serif">
+            <div className="min-w-0">
+              <h2 className="text-lg font-serif font-bold text-slate-900 leading-tight">New Message</h2>
+              <p className="text-xs text-slate-600 font-serif truncate">
                 Send a private note to one or more of your BackStory connections.
               </p>
             </div>
@@ -124,9 +185,9 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close compose dialog"
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-white/75 hover:bg-white border border-slate-200/80 text-slate-500 hover:text-slate-800 shadow-2xs transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -137,41 +198,36 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
             </div>
           )}
 
-          {/* Multi-Recipient Chip Picker */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-serif font-bold text-slate-700">
-                To <span className="text-slate-400 font-normal">({selectedIds.length} selected)</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowPicker((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-serif font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>{showPicker ? 'Hide Connections' : 'Add Recipients'}</span>
-              </button>
-            </div>
+          {/* Enterable To Field with Autocomplete Suggestions Dropdown */}
+          <div ref={toContainerRef} className="flex items-start gap-3">
+            <label
+              htmlFor="compose-to-input"
+              className="w-14 shrink-0 pt-2.5 text-xs font-serif font-bold text-slate-700"
+            >
+              To
+            </label>
 
-            {/* Selected Recipient Chips */}
-            <div className="min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center gap-1.5">
-              {selectedIds.length === 0 ? (
-                <span className="text-xs text-slate-400 font-serif">
-                  Choose one or more connected members below...
-                </span>
-              ) : (
-                selectedIds.map((id) => {
+            <div className="flex-1 min-w-0 relative">
+              {/* Enterable Chip + Input Box */}
+              <div
+                onClick={() => toInputRef.current?.focus()}
+                className="min-h-[40px] px-3 py-1.5 bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 rounded-xl flex flex-wrap items-center gap-1.5 cursor-text transition-all"
+              >
+                {selectedIds.map((id) => {
                   const member = connectionMap.get(id);
                   const label = member?.displayName || 'Connected Member';
                   return (
                     <span
                       key={id}
-                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-serif font-semibold"
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-serif font-semibold"
                     >
                       <span>{label}</span>
                       <button
                         type="button"
-                        onClick={() => toggleRecipient(id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeRecipient(id);
+                        }}
                         aria-label={`Remove ${label}`}
                         className="p-0.5 rounded-full hover:bg-blue-200/70 text-blue-700 cursor-pointer"
                       >
@@ -179,63 +235,86 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
                       </button>
                     </span>
                   );
-                })
-              )}
-            </div>
+                })}
 
-            {/* Searchable Connections Dropdown */}
-            {showPicker && (
-              <div className="border border-slate-200 rounded-2xl bg-white shadow-sm overflow-hidden">
-                <div className="p-2.5 border-b border-slate-100 flex items-center gap-2">
-                  <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <input
-                    type="text"
-                    value={recipientQuery}
-                    onChange={(e) => setRecipientQuery(e.target.value)}
-                    placeholder="Search your connections..."
-                    className="w-full text-xs bg-transparent focus:outline-none font-sans"
-                  />
-                  {connections.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedIds(
-                          selectedIds.length === connections.length
-                            ? []
-                            : connections.map((c) => c.mbrId)
-                        )
-                      }
-                      className="text-[11px] font-serif font-semibold text-blue-600 hover:underline shrink-0 cursor-pointer"
-                    >
-                      {selectedIds.length === connections.length ? 'Clear All' : 'Select All'}
-                    </button>
-                  )}
-                </div>
+                <input
+                  id="compose-to-input"
+                  ref={toInputRef}
+                  type="text"
+                  value={recipientQuery}
+                  onFocus={() => setIsDropdownOpen(true)}
+                  onChange={(e) => {
+                    setRecipientQuery(e.target.value);
+                    setIsDropdownOpen(true);
+                  }}
+                  onKeyDown={handleToKeyDown}
+                  placeholder={
+                    selectedIds.length === 0
+                      ? 'Type a connected member’s name...'
+                      : 'Add another recipient...'
+                  }
+                  autoComplete="off"
+                  aria-autocomplete="list"
+                  aria-expanded={isDropdownOpen}
+                  className="flex-1 min-w-[120px] py-0.5 text-xs bg-transparent focus:outline-none font-sans text-slate-800 placeholder:text-slate-400"
+                />
 
-                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100">
-                  {filteredConnections.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-400 font-serif flex flex-col items-center gap-1">
-                      <Users className="w-5 h-5 text-slate-300" />
-                      <span>
-                        {connections.length === 0
-                          ? 'You have no connected members yet. Connect with friends or family first.'
-                          : 'No matching connections found.'}
-                      </span>
-                    </div>
-                  ) : (
-                    filteredConnections.map((c) => {
-                      const checked = selectedIds.includes(c.mbrId);
-                      const avatarUrl = c.profilePic ? resolveMediaUrl(c.profilePic) : null;
-                      return (
-                        <button
-                          key={c.mbrId}
-                          type="button"
-                          onClick={() => toggleRecipient(c.mbrId)}
-                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
-                            checked ? 'bg-blue-50/70' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                {connections.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedIds(
+                        selectedIds.length === connections.length
+                          ? []
+                          : connections.map((c) => c.mbrId)
+                      );
+                    }}
+                    className="ml-auto text-[11px] font-serif font-semibold text-blue-600 hover:text-blue-700 hover:underline shrink-0 cursor-pointer"
+                  >
+                    {selectedIds.length === connections.length ? 'Clear All' : 'All'}
+                  </button>
+                )}
+              </div>
+
+              {/* Floating Suggested Connected Members Dropdown */}
+              {isDropdownOpen && (
+                <div
+                  role="listbox"
+                  className="absolute left-0 right-0 top-full mt-1.5 z-30 border border-slate-200 rounded-2xl bg-white shadow-xl overflow-hidden"
+                >
+                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                    {suggestedConnections.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-400 font-serif flex flex-col items-center gap-1">
+                        <Users className="w-5 h-5 text-slate-300" />
+                        <span>
+                          {connections.length === 0
+                            ? 'You have no connected members yet. Connect with friends or family first.'
+                            : recipientQuery.trim()
+                            ? `No connected members matching "${recipientQuery.trim()}".`
+                            : 'All connected members have been added.'}
+                        </span>
+                      </div>
+                    ) : (
+                      suggestedConnections.map((c, idx) => {
+                        const isHighlighted = idx === highlightedIndex;
+                        const avatarUrl = c.profilePic ? resolveMediaUrl(c.profilePic) : null;
+                        return (
+                          <button
+                            key={c.mbrId}
+                            type="button"
+                            role="option"
+                            aria-selected={isHighlighted}
+                            onMouseEnter={() => setHighlightedIndex(idx)}
+                            onMouseDown={(e) => {
+                              // Prevent input blur before click completes
+                              e.preventDefault();
+                              addRecipient(c.mbrId);
+                            }}
+                            className={`w-full px-3 py-2 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                              isHighlighted ? 'bg-blue-50/90' : 'hover:bg-slate-50'
+                            }`}
+                          >
                             {avatarUrl ? (
                               <img
                                 src={avatarUrl}
@@ -250,48 +329,51 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
                             <span className="text-xs font-serif font-semibold text-slate-800 truncate">
                               {c.displayName}
                             </span>
-                          </div>
-                          <div
-                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                              checked
-                                ? 'bg-blue-600 border-blue-600 text-white'
-                                : 'border-slate-300 bg-white'
-                            }`}
-                          >
-                            {checked && <Check className="w-3.5 h-3.5" />}
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Subject */}
-          <div className="space-y-1">
-            <label className="block text-xs font-serif font-bold text-slate-700">Subject</label>
+          <div className="flex items-center gap-3">
+            <label
+              htmlFor="compose-subject-input"
+              className="w-14 shrink-0 text-xs font-serif font-bold text-slate-700"
+            >
+              Subject
+            </label>
             <input
+              id="compose-subject-input"
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               maxLength={200}
               placeholder="What is this message about?"
-              className="w-full px-3.5 py-2 text-sm font-serif bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+              className="flex-1 min-w-0 px-3.5 py-2 text-sm font-serif bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
               required
             />
           </div>
 
           {/* Message Body */}
-          <div className="space-y-1">
-            <label className="block text-xs font-serif font-bold text-slate-700">Message</label>
+          <div className="flex items-start gap-3">
+            <label
+              htmlFor="compose-message-input"
+              className="w-14 shrink-0 pt-2.5 text-xs font-serif font-bold text-slate-700"
+            >
+              Message
+            </label>
             <textarea
+              id="compose-message-input"
               rows={6}
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Write your message here..."
-              className="w-full px-3.5 py-2.5 text-sm font-serif bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 leading-relaxed"
+              className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-serif bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 leading-relaxed transition-all"
               required
             />
           </div>

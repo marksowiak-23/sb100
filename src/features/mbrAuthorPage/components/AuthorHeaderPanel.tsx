@@ -15,7 +15,7 @@ interface AuthorHeaderPanelProps {
 }
 
 export default function AuthorHeaderPanel({
-  title = 'Author Studio',
+  title = 'BackStory Author Studio',
   description = 'Craft, organize, and preserve the chapters of your life story.',
   className = ''
 }: AuthorHeaderPanelProps) {

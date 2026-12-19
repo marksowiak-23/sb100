@@ -7,6 +7,7 @@
 const _mbrPrefsCache = new Map<string, { fetchedAt: number; promise: Promise<any> }>();
 const _cdsCache = new Map<string, { fetchedAt: number; promise: Promise<Cd[]> }>();
 const _topicsCache = new Map<string, { fetchedAt: number; promise: Promise<Topic[]> }>();
+const _sysConfigByTagCache = new Map<string, { fetchedAt: number; promise: Promise<SysConfig> }>();
 
 export interface HealthCheckResponse {
   status: string;
@@ -1020,6 +1021,23 @@ export interface MbrContact {
   grpId?: string;
   mbrContactCreatedAt?: string;
   mbrContactUpdatedAt?: string;
+}
+
+export interface MbrContactViaEmail {
+  mbrContactViaEmailId: string;
+  mbrId: string;
+  inviteeEmail: string;
+  grpId?: string | null;
+  templateId?: string | null;
+  personalMessage?: string | null;
+  inviteStatusCd?: string;
+  sentCount?: number;
+  lastSentAt?: string;
+  convertedMbrId?: string | null;
+  convertedContactId?: string | null;
+  convertedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface MbrMemorialContact {
@@ -2263,13 +2281,17 @@ export const taskApi = {
   /**
    * Fetch pre-aggregated, access-filtered Member Story Feed for a viewer in a single request.
    */
-  async getMemberStoryFeed(viewerMbrId: string, limit: number = 200): Promise<{
+  async getMemberStoryFeed(viewerMbrId: string, limit: number = 200, authorMbrId?: string): Promise<{
     stories: any[];
     readStoryIds: string[];
     connectedCirclesCount: number;
   }> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (authorMbrId) {
+      params.set('author_mbr_id', authorMbrId);
+    }
     const response = await fetch(
-      `${API_BASE_URL}/mbr-stories/feed/${encodeURIComponent(viewerMbrId)}?limit=${limit}`,
+      `${API_BASE_URL}/mbr-stories/feed/${encodeURIComponent(viewerMbrId)}?${params.toString()}`,
       {
         method: 'GET',
         headers: {
@@ -4032,6 +4054,59 @@ export const taskApi = {
     return handleResponse<MbrContact>(response);
   },
 
+  async getMemberContactsViaEmail(params?: {
+    mbrId?: string;
+    inviteeEmail?: string;
+    statusCd?: string;
+    skip?: number;
+    limit?: number;
+  }): Promise<MbrContactViaEmail[]> {
+    const qs = new URLSearchParams();
+    if (params?.mbrId) qs.set('mbr_id', params.mbrId);
+    if (params?.inviteeEmail) qs.set('invitee_email', params.inviteeEmail);
+    if (params?.statusCd) qs.set('status_cd', params.statusCd);
+    if (params?.skip !== undefined) qs.set('skip', String(params.skip));
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    qs.set('t', String(Date.now()));
+    const response = await fetch(`${API_BASE_URL}/mbr-contact-via-email?${qs.toString()}`, {
+      headers: getAuthHeaders({ 'Accept': 'application/json' }),
+    });
+    return handleResponse<MbrContactViaEmail[]>(response);
+  },
+
+  async createMemberContactViaEmail(
+    payload: Omit<MbrContactViaEmail, 'mbrContactViaEmailId' | 'createdAt' | 'updatedAt'>
+  ): Promise<MbrContactViaEmail> {
+    const response = await fetch(`${API_BASE_URL}/mbr-contact-via-email`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<MbrContactViaEmail>(response);
+  },
+
+  async updateMemberContactViaEmail(
+    inviteId: string,
+    payload: Partial<MbrContactViaEmail>
+  ): Promise<MbrContactViaEmail> {
+    const response = await fetch(`${API_BASE_URL}/mbr-contact-via-email/${inviteId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<MbrContactViaEmail>(response);
+  },
+
+  async deleteMemberContactViaEmail(inviteId: string): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/mbr-contact-via-email/${inviteId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders({ 'Accept': 'application/json' }),
+    });
+    if (!response.ok && response.status !== 204) {
+      await handleResponse<void>(response);
+    }
+  },
+
   /**
    * Fetch member memorial contacts for a specific member profile.
    */
@@ -4464,6 +4539,13 @@ export const taskApi = {
 
   async getMemberAlbumPhotos(albumId: string): Promise<MbrAlbumPhoto[]> {
     const response = await fetch(`${API_BASE_URL}/mbr-albums/${encodeURIComponent(albumId)}/photos`, {
+      headers: { 'Accept': 'application/json' }
+    });
+    return handleResponse<MbrAlbumPhoto[]>(response);
+  },
+
+  async getAllMemberAlbumPhotos(mbrId: string): Promise<MbrAlbumPhoto[]> {
+    const response = await fetch(`${API_BASE_URL}/mbr-albums/member/${encodeURIComponent(mbrId)}/photos`, {
       headers: { 'Accept': 'application/json' }
     });
     return handleResponse<MbrAlbumPhoto[]>(response);
@@ -4997,6 +5079,39 @@ export const taskApi = {
    */
   async verifyStripeSession(sessionId: string): Promise<any> {
     const response = await fetch(`${API_BASE_URL}/payments/verify-session/${sessionId}`, {
+      method: 'POST',
+      headers: getAuthHeaders({
+        'Accept': 'application/json'
+      })
+    });
+    return handleResponse<any>(response);
+  },
+
+  /**
+   * Create a Stripe PaymentIntent for in-page Payment Element checkout (mobile-optimized).
+   */
+  async createStripePaymentIntent(params: {
+    mbr_id: string;
+    credits: number;
+    credit_type?: 'story' | 'voice' | 'image';
+    customer_email?: string;
+  }): Promise<{ clientSecret: string; paymentIntentId: string; creditType?: string; credits: number; amountCents: number; currency: string }> {
+    const response = await fetch(`${API_BASE_URL}/payments/create-payment-intent`, {
+      method: 'POST',
+      headers: getAuthHeaders({
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }),
+      body: JSON.stringify(params)
+    });
+    return handleResponse<{ clientSecret: string; paymentIntentId: string; creditType?: string; credits: number; amountCents: number; currency: string }>(response);
+  },
+
+  /**
+   * Verify and fulfill a succeeded Stripe PaymentIntent.
+   */
+  async verifyStripePaymentIntent(paymentIntentId: string): Promise<any> {
+    const response = await fetch(`${API_BASE_URL}/payments/verify-payment-intent/${paymentIntentId}`, {
       method: 'POST',
       headers: getAuthHeaders({
         'Accept': 'application/json'
@@ -6144,14 +6259,25 @@ export const sysConfigApi = {
    * Fetch a single system configuration property by tag.
    */
   async getSysConfigByTag(configTag: string): Promise<SysConfig> {
-    const response = await fetch(`${API_BASE_URL}/sys-configs/${encodeURIComponent(configTag)}?t=${Date.now()}`, {
+    const key = (configTag || '').trim().toUpperCase();
+    const now = Date.now();
+    const cached = _sysConfigByTagCache.get(key);
+    if (cached && now - cached.fetchedAt < 60_000) {
+      return cached.promise;
+    }
+    const promise = fetch(`${API_BASE_URL}/sys-configs/${encodeURIComponent(configTag)}`, {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
-        'Cache-Control': 'no-cache',
       },
-    });
-    return handleResponse<SysConfig>(response);
+    })
+      .then((response) => handleResponse<SysConfig>(response))
+      .catch((err) => {
+        _sysConfigByTagCache.delete(key);
+        throw err;
+      });
+    _sysConfigByTagCache.set(key, { promise, fetchedAt: now });
+    return promise;
   },
 
   /**
@@ -7586,7 +7712,14 @@ export const paymentsApi = {
     customer_email?: string;
     ui_mode?: 'hosted' | 'embedded_page';
   }) => taskApi.createStripeCheckoutSession(params),
-  verifyStripeSession: (sessionId: string) => taskApi.verifyStripeSession(sessionId)
+  verifyStripeSession: (sessionId: string) => taskApi.verifyStripeSession(sessionId),
+  createStripePaymentIntent: (params: {
+    mbr_id: string;
+    credits: number;
+    credit_type?: 'story' | 'voice' | 'image';
+    customer_email?: string;
+  }) => taskApi.createStripePaymentIntent(params),
+  verifyStripePaymentIntent: (paymentIntentId: string) => taskApi.verifyStripePaymentIntent(paymentIntentId)
 };
 
 export interface UiSoundEvent {
@@ -8315,8 +8448,10 @@ export const promoOfferApi = {
 export interface ExternalInviteResponse {
   success: boolean;
   sentCount: number;
+  existingMemberCount?: number;
   failedCount: number;
   sentEmails: string[];
+  existingMemberEmails?: string[];
   failedEmails: { email: string; reason: string }[];
   message: string;
 }
@@ -8326,6 +8461,7 @@ export const externalInviteApi = {
     recipients: string[];
     templateId: 'FAMILY_LEGACY' | 'OLD_FRIENDS' | 'STORY_CIRCLE' | 'QUICK_HELLO';
     personalMessage?: string;
+    grpId?: string;
   }): Promise<ExternalInviteResponse> {
     const response = await fetch(`${API_BASE_URL}/mbr-contacts/invite-external`, {
       method: 'POST',

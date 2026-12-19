@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue, lazy, Suspense } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { taskApi, Mbr, GroupGlobal, GroupCustom, MbrConnection, MbrConnectionGrp, MbrContact } from '@/src/services/api.ts';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { 
@@ -59,8 +60,25 @@ function resolveInitialMemberIdentity(): { mbrId: string; email: string } {
 }
 
 export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyChange, onNavigate, onClickReadStory }: MbrConnectionFeatureProps) {
-  // Navigation / View state: '' (default overview) | 'my-connections' (Make Connections) | 'groups' | 'invitations' | 'requests'
-  const [activeSection, setActiveSection] = useState<ConnectionSection>('');
+  // Navigation / View state: '' (default overview) | 'my-connections' (Make Connections) | 'groups' (My Connections) | 'invitations' | 'requests'
+  const [activeSection, setActiveSection] = useState<ConnectionSection>(() => {
+    try {
+      const { mbrId } = resolveInitialMemberIdentity();
+      if (mbrId && sessionStorage.getItem(`sb_has_connections_${mbrId}`) === '1') {
+        return 'groups';
+      }
+    } catch {}
+    return '';
+  });
+  const [initialSectionResolved, setInitialSectionResolved] = useState<boolean>(() => {
+    try {
+      const { mbrId } = resolveInitialMemberIdentity();
+      return Boolean(mbrId && sessionStorage.getItem(`sb_has_connections_${mbrId}`) !== null);
+    } catch {
+      return false;
+    }
+  });
+  const hasAppliedInitialSectionRef = useRef<boolean>(false);
   const [inviteEmailModalOpen, setInviteEmailModalOpen] = useState<boolean>(false);
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
@@ -104,9 +122,9 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
   useEffect(() => {
     return requestAutoTour('connections_tour', {
       delayMs: 900,
-      blocked: (activeSection !== '' && activeSection !== 'my-connections') || (activeSection === 'my-connections' && searchLoading)
+      blocked: !initialSectionResolved || (activeSection !== '' && activeSection !== 'my-connections') || (activeSection === 'my-connections' && searchLoading)
     });
-  }, [requestAutoTour, activeSection, searchLoading]);
+  }, [requestAutoTour, initialSectionResolved, activeSection, searchLoading]);
 
   // User location detection: defer until "Make Connections" search tab is opened
   useEffect(() => {
@@ -385,6 +403,19 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
       setItems(newItems);
 
+      const hasConnections = Object.keys(newItems).length >= 1;
+      try {
+        sessionStorage.setItem(`sb_has_connections_${resolvedMbrId}`, hasConnections ? '1' : '0');
+      } catch {}
+      if (!hasAppliedInitialSectionRef.current) {
+        hasAppliedInitialSectionRef.current = true;
+        setActiveSection((prev) => {
+          if (hasConnections && prev === '') return 'groups';
+          if (!hasConnections && prev === 'groups') return '';
+          return prev;
+        });
+      }
+
       // 6. Populate Sandbox mbrContact records if in sandbox mode
       if (isSandbox) {
         const savedContacts = sessionStorage.getItem(`sandbox_mbr_contacts_${resolvedMbrId}`);
@@ -537,6 +568,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
       console.error("Failed to load connections, invitations & requests data:", err);
       setError(err?.message || "Failed to load member connections data.");
     } finally {
+      setInitialSectionResolved(true);
       setLoading(false);
     }
   }, [isSandbox]);
@@ -576,6 +608,8 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
   // Handle section switching
   const handleSelectSection = (targetSection: ConnectionSection) => {
+    hasAppliedInitialSectionRef.current = true;
+    setInitialSectionResolved(true);
     setActiveSection(targetSection);
   };
 
@@ -1162,9 +1196,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
   return (
     <div className="w-full relative space-y-4 lg:space-y-0">
-      <AdminComponentTag name="MbrConnectionFeature.tsx" />
-
-      {/* Mobile Menu Bar: Connections Navigation (mobile only) */}
+      {/* Mobile Menu Bar: Connections Navigation (snapped to bottom edge of header, mobile only) */}
       {!isDesktop && (
         <ConnectionMobileMenuBar
           activeSection={activeSection}
@@ -1172,9 +1204,10 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
           connectionsCount={totalConnectionsCount}
           invitationsCount={pendingInvitationsCount}
           requestsCount={pendingRequestsCount}
-          className="mb-4 lg:mb-0"
         />
       )}
+
+      <AdminComponentTag name="MbrConnectionFeature.tsx" />
 
       {/* 3-Column Responsive Layout: Left Column Menu + Center Content Area + Right Column Sponsors */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-w-7xl w-full mx-auto items-start">
@@ -1200,7 +1233,27 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
 
         {/* Center Main Content Area: Overview, Make Connections, Groups, Invitations, or Requests */}
         <main className="lg:col-span-6 min-w-0">
-          {activeSection === '' && (
+          {!initialSectionResolved && activeSection === '' && (
+            <div className="space-y-4 animate-pulse">
+              <div className="bg-white dark:bg-slate-900 border border-[#EFECE7] dark:border-slate-800 rounded-3xl p-6 space-y-3 shadow-xs">
+                <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded-lg w-1/3" />
+                <div className="h-4 bg-slate-100 dark:bg-slate-800/80 rounded-lg w-2/3" />
+              </div>
+              <div className="bg-white dark:bg-slate-900 border border-[#EFECE7] dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xs">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center gap-3.5 py-2">
+                    <div className="w-11 h-11 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
+                      <div className="h-3 bg-slate-100 dark:bg-slate-800/80 rounded w-1/2" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {initialSectionResolved && activeSection === '' && (
             <div className="space-y-6">
               <ConnectionsHeaderPanel
                 success={success}
@@ -1224,6 +1277,17 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
                 success={success}
                 error={error}
               />
+
+              <div className="flex items-center -mt-3">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSection('groups')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EFECE4] to-[#E9EFF8] hover:from-blue-100/90 hover:to-indigo-100/90 dark:from-slate-800 dark:to-slate-800/90 dark:hover:from-blue-950/60 dark:hover:to-indigo-950/60 text-slate-800 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-200 border border-[#D8D0C2] dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 text-xs font-serif font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>Back to Connections Home</span>
+                </button>
+              </div>
 
               <div data-coach-mark="connections-search">
                 <SbMbrSearchCard
@@ -1294,6 +1358,17 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
                 error={error}
               />
 
+              <div className="flex items-center mb-4 -mt-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSection('groups')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EFECE4] to-[#E9EFF8] hover:from-blue-100/90 hover:to-indigo-100/90 dark:from-slate-800 dark:to-slate-800/90 dark:hover:from-blue-950/60 dark:hover:to-indigo-950/60 text-slate-800 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-200 border border-[#D8D0C2] dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 text-xs font-serif font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>Back to Connections Home</span>
+                </button>
+              </div>
+
               {/* Invitations List Component */}
               <Suspense fallback={null}>
                 <InvitationsList
@@ -1314,6 +1389,17 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
                 success={success}
                 error={error}
               />
+
+              <div className="flex items-center mb-4 -mt-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSection('groups')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EFECE4] to-[#E9EFF8] hover:from-blue-100/90 hover:to-indigo-100/90 dark:from-slate-800 dark:to-slate-800/90 dark:hover:from-blue-950/60 dark:hover:to-indigo-950/60 text-slate-800 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-200 border border-[#D8D0C2] dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 text-xs font-serif font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>Back to Connections Home</span>
+                </button>
+              </div>
 
               {/* Requests List Component */}
               <Suspense fallback={null}>
@@ -1358,6 +1444,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
             isOpen={true}
             onClose={() => setInviteEmailModalOpen(false)}
             isSandbox={isSandbox}
+            groups={groups}
             senderName={(() => {
               try {
                 const raw = sessionStorage.getItem('sb_current_mbr');

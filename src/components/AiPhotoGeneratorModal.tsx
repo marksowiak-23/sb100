@@ -25,6 +25,7 @@ import {
   Lightbulb,
   SlidersHorizontal,
   ArrowLeft,
+  Maximize2,
 } from 'lucide-react';
 import {
   aiPhotoApi,
@@ -189,12 +190,14 @@ export default function AiPhotoGeneratorModal({
 
   const [photo, setPhoto] = useState<GeneratedPhoto | null>(null);
   const [showPromptPicker, setShowPromptPicker] = useState(true);
+  const [mobilePane, setMobilePane] = useState<'studio' | 'refine'>('studio');
+  const [isImageExpanded, setIsImageExpanded] = useState(false);
 
   const [selectedStyle, setSelectedStyle] = useState<string>(STYLE_OPTIONS[0].id);
   const [planning, setPlanning] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [saving, setSaving] = useState(false);
-  const { dialogProps } = useModalA11y({ isOpen, onClose, closeOnEscape: !saving });
+  const { dialogProps } = useModalA11y({ isOpen, onClose, closeOnEscape: !saving && !isImageExpanded });
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [globalStatus, setGlobalStatus] = useState<string | null>(null);
   const [hasLoadedSuggestionsForSession, setHasLoadedSuggestionsForSession] = useState(false);
@@ -210,6 +213,27 @@ export default function AiPhotoGeneratorModal({
     Boolean(photo?.isAnimating);
 
   const canSave = Boolean(photo && photo.status === 'ready' && photo.imageBase64);
+
+  // Reset mobile pane & lightbox whenever modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setMobilePane('studio');
+      setIsImageExpanded(false);
+    }
+  }, [isOpen]);
+
+  // Close expanded image lightbox on Escape without closing the studio modal
+  useEffect(() => {
+    if (!isImageExpanded) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setIsImageExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc, true);
+    return () => window.removeEventListener('keydown', handleEsc, true);
+  }, [isImageExpanded]);
 
   // Track latest animatedPreviewUrl for cleanup on unmount
   useEffect(() => {
@@ -851,34 +875,48 @@ export default function AiPhotoGeneratorModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ duration: 0.18 }}
-          className="relative z-10 w-full max-w-6xl max-h-[92vh] bg-[#FAF8F5] rounded-3xl border border-[#E6DFD3] shadow-2xl flex flex-col overflow-hidden"
+          className="relative z-10 w-full max-w-6xl h-[92vh] sm:h-auto sm:max-h-[92vh] bg-[#FAF8F5] rounded-2xl sm:rounded-3xl border border-[#E6DFD3] shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-amber-50 via-purple-50/60 to-white border-b border-[#EFECE7] flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-purple-600 text-white flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
-                <Sparkles className="w-5 h-5" />
+          <div className="px-4 sm:px-6 py-3 sm:py-4 bg-gradient-to-r from-amber-50 via-purple-50/60 to-white border-b border-[#EFECE7] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
+            <div className="flex items-start sm:items-center justify-between gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-purple-600 text-white flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+                  <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-serif text-base sm:text-xl font-bold text-slate-900 flex items-center gap-2 flex-wrap leading-tight">
+                    <span>AI Photo Generation Studio</span>
+                    <span className="text-[9.5px] sm:text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
+                      Single Photo
+                    </span>
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-1 sm:line-clamp-none mt-0.5">
+                    Prompt for{' '}
+                    <span className="font-semibold text-slate-700">“{storyTitle || 'Untitled Story'}”</span>
+                    <span className="hidden sm:inline"> · Generate 1 custom photo, refine via chat, and save.</span>
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-serif text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                  <span>AI Photo Generation Studio</span>
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
-                    Single Photo
-                  </span>
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Choose or customize a prompt for{' '}
-                  <span className="font-semibold text-slate-700">“{storyTitle || 'Untitled Story'}”</span> · Generate 1 custom photo, refine via chat, and save.
-                </p>
-              </div>
+
+              {/* Mobile Close Button pinned top-right */}
+              <button
+                type="button"
+                disabled={saving}
+                onClick={onClose}
+                className="sm:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                aria-label="Close AI Photo Studio"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
               <select
                 value={selectedStyle}
                 disabled={isBusy || saving}
                 onChange={(e) => setSelectedStyle(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400/40 cursor-pointer disabled:opacity-50"
+                className="flex-1 sm:flex-none px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400/40 cursor-pointer disabled:opacity-50"
                 title="Visual style for AI photo generation"
               >
                 {STYLE_OPTIONS.map((opt) => (
@@ -892,12 +930,55 @@ export default function AiPhotoGeneratorModal({
                 type="button"
                 disabled={saving}
                 onClick={onClose}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                className="hidden sm:inline-flex p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Close AI Photo Studio"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+          </div>
+
+          {/* Mobile Segmented Tab Switcher (< lg only) */}
+          <div className="lg:hidden px-4 py-2 bg-white border-b border-[#EFECE7] flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobilePane('studio')}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                mobilePane === 'studio'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {photo && !showPromptPicker ? (
+                <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>{photo && !showPromptPicker ? 'Photo Preview' : 'Prompt & Generate'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePane('refine')}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                mobilePane === 'refine'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Refine Chat</span>
+              {photo && (
+                <span
+                  className={`px-1.5 py-px rounded-full text-[10px] font-mono font-bold ${
+                    mobilePane === 'refine'
+                      ? 'bg-white/25 text-white'
+                      : 'bg-purple-100 text-purple-700'
+                  }`}
+                >
+                  v{photo.version}
+                </span>
+              )}
+            </button>
           </div>
 
           {/* Status / Error Bar */}
@@ -927,10 +1008,14 @@ export default function AiPhotoGeneratorModal({
             </div>
           )}
 
-          {/* Main 2-Column Workspace: Left Prompt Picker / Single Photo Canvas | Right Chat Refinement Studio */}
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            {/* LEFT COLUMN */}
-            <div className="lg:col-span-7 xl:col-span-8 p-4 sm:p-5 overflow-y-auto space-y-4 border-b lg:border-b-0 lg:border-r border-[#EFECE7]">
+          {/* Main Workspace: Mobile Tabbed Full-Height Pane | Desktop 2-Column Split */}
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 overflow-hidden">
+            {/* LEFT COLUMN: Prompt Picker / Single Photo Canvas */}
+            <div
+              className={`${
+                mobilePane === 'studio' ? 'flex-1 min-h-0 block' : 'hidden lg:block'
+              } lg:col-span-7 xl:col-span-8 p-4 sm:p-5 overflow-y-auto space-y-4 lg:border-r border-[#EFECE7]`}
+            >
               {showPromptPicker || !photo ? (
                 <>
                   {/* Suggested Prompts Header */}
@@ -1142,14 +1227,27 @@ export default function AiPhotoGeneratorModal({
 
                   {/* Single Photo Card */}
                   <div className="rounded-2xl border border-[#E6DFD3] bg-white overflow-hidden shadow-sm">
-                    <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
+                    <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden group/img">
                       {displaySrc ? (
-                        <img
-                          key={`${photo.id}-v${photo.version}-${photo.isAnimated ? 'anim' : 'still'}`}
-                          src={displaySrc}
-                          alt={photo.title}
-                          className="w-full h-full object-cover"
-                        />
+                        <>
+                          <img
+                            key={`${photo.id}-v${photo.version}-${photo.isAnimated ? 'anim' : 'still'}`}
+                            src={displaySrc}
+                            alt={photo.title}
+                            onClick={() => setIsImageExpanded(true)}
+                            title="Click to view larger"
+                            className="w-full h-full object-cover cursor-zoom-in transition-transform duration-300 group-hover/img:scale-[1.01]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setIsImageExpanded(true)}
+                            title="View larger"
+                            aria-label="View photo in larger view"
+                            className="absolute top-3 right-3 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white backdrop-blur-xs shadow-sm transition-all cursor-pointer opacity-85 sm:opacity-0 sm:group-hover/img:opacity-100"
+                          >
+                            <Maximize2 className="w-4 h-4" />
+                          </button>
+                        </>
                       ) : photo.status === 'error' ? (
                         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-rose-50 text-rose-700 gap-2">
                           <AlertCircle className="w-7 h-7" />
@@ -1264,10 +1362,20 @@ export default function AiPhotoGeneratorModal({
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100">
-                        <p className="text-[11px] text-slate-400 line-clamp-2">
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                        <p className="text-[11px] text-slate-400 line-clamp-2 flex-1 min-w-0">
                           <span className="font-semibold text-slate-500">Prompt:</span> {photo.prompt}
                         </p>
+                        {photo.status === 'ready' && (
+                          <button
+                            type="button"
+                            onClick={() => setMobilePane('refine')}
+                            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs cursor-pointer shrink-0"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>Refine in Chat</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1276,19 +1384,29 @@ export default function AiPhotoGeneratorModal({
             </div>
 
             {/* RIGHT COLUMN: Chat Refinement Studio */}
-            <div className="lg:col-span-5 xl:col-span-4 bg-white flex flex-col min-h-[320px] max-h-[45vh] lg:max-h-none overflow-hidden">
+            <div
+              className={`${
+                mobilePane === 'refine' ? 'flex-1 min-h-0 flex flex-col' : 'hidden lg:flex lg:flex-col'
+              } lg:col-span-5 xl:col-span-4 bg-white overflow-hidden`}
+            >
               {photo ? (
                 <>
                   {/* Mini-Header */}
                   <div className="p-3 border-b border-[#EFECE7] bg-slate-50/70">
                     <div className="flex items-center gap-2.5">
                       {displaySrc && (
-                        <div className="relative w-20 h-12 rounded-lg overflow-hidden border border-purple-200/80 bg-slate-100 shadow-2xs shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setIsImageExpanded(true)}
+                          title="Tap to view larger"
+                          aria-label="View photo in larger view"
+                          className="relative w-20 h-12 rounded-lg overflow-hidden border border-purple-200/80 bg-slate-100 shadow-2xs shrink-0 cursor-zoom-in group/thumb"
+                        >
                           <img
                             key={`inspector-${photo.id}-v${photo.version}-${photo.isAnimated ? 'anim' : 'still'}`}
                             src={displaySrc}
                             alt={photo.title}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform"
                           />
                           {(photo.status === 'refining' || photo.isAnimating) && (
                             <div className="absolute inset-0 bg-slate-900/55 flex items-center justify-center text-white">
@@ -1298,7 +1416,7 @@ export default function AiPhotoGeneratorModal({
                           <span className="absolute bottom-0.5 right-0.5 px-1 py-px rounded bg-black/70 text-white text-[8px] font-mono font-bold leading-none">
                             v{photo.version}
                           </span>
-                        </div>
+                        </button>
                       )}
 
                       <div className="min-w-0 flex-1">
@@ -1391,12 +1509,22 @@ export default function AiPhotoGeneratorModal({
                   <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-500 flex items-center justify-center">
                     <Wand2 className="w-6 h-6" />
                   </div>
-                  <div className="space-y-1 max-w-xs">
+                  <div className="space-y-2 max-w-xs">
                     <p className="text-xs font-bold text-slate-700">Refinement Studio</p>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Pick one of the suggested prompts on the left (or customize it) and click{' '}
+                      Pick one of the suggested prompts{' '}
+                      <span className="hidden lg:inline">on the left</span>
+                      <span className="lg:hidden">in the Prompt &amp; Generate tab</span> (or customize it) and click{' '}
                       <span className="font-semibold text-purple-700">Generate Photo</span>. Once your image is ready, you can refine it here in chat.
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setMobilePane('studio')}
+                      className="lg:hidden mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Go to Prompt &amp; Generate</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -1404,8 +1532,8 @@ export default function AiPhotoGeneratorModal({
           </div>
 
           {/* Footer Action Bar */}
-          <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-[#EFECE7] flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
+          <div className="px-4 sm:px-6 py-3 sm:py-3.5 bg-white border-t border-[#EFECE7] flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+            <div className="hidden sm:flex text-xs text-slate-600 items-center gap-2 flex-wrap">
               {canSave ? (
                 <>
                   <span className="font-bold text-slate-800">1 photo ready to save</span>
@@ -1422,7 +1550,7 @@ export default function AiPhotoGeneratorModal({
               )}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
               <button
                 type="button"
                 disabled={saving}
@@ -1454,6 +1582,53 @@ export default function AiPhotoGeneratorModal({
 
           <AdminComponentTag name="AiPhotoGeneratorModal" />
         </motion.div>
+
+        {/* Full-Screen Enlarged Photo Lightbox */}
+        {isImageExpanded && displaySrc && photo && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Enlarged view of ${photo.title}`}
+            onClick={() => setIsImageExpanded(false)}
+            className="fixed inset-0 z-[70] bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-3 sm:p-6"
+          >
+            <button
+              type="button"
+              onClick={() => setIsImageExpanded(false)}
+              aria-label="Close enlarged photo"
+              className="absolute top-4 right-4 z-10 p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-5xl w-full max-h-[88vh] flex flex-col items-center gap-3"
+            >
+              <img
+                src={displaySrc}
+                alt={photo.title}
+                className="max-w-full max-h-[76vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/10"
+              />
+              <div className="text-center max-w-2xl px-2 space-y-1">
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-serif font-bold text-white">{photo.title}</h3>
+                  <span className="px-2 py-0.5 rounded-full bg-white/15 text-amber-200 text-[10px] font-mono font-bold">
+                    v{photo.version}
+                  </span>
+                  {photo.isAnimated && (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-600/80 text-white text-[10px] font-mono font-bold uppercase">
+                      Animated GIF
+                    </span>
+                  )}
+                </div>
+                {photo.caption && (
+                  <p className="text-xs text-slate-300 leading-relaxed">{photo.caption}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AnimatePresence>
   );

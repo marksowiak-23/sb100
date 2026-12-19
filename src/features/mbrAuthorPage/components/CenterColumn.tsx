@@ -1,23 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import StoryMatePanel from './StoryMatePanel';
-import StoryEditorPanel from './StoryEditorPanel';
-import StorySparkCard from './StorySparkCard';
-import StorySparkQuestionCard from './StorySparkQuestionCard';
-import MbrProfilePanel from '@/src/components/mbrProfilePanel';
-import MbrStoryFamilyPanel from '@/src/components/mbrStoryFamilyPanel';
-import MbrStoryResidencePanel from '@/src/components/mbrStoryResidencePanel';
-import MbrStoryActivityPanel from '@/src/components/mbrStoryActivityPanel';
-import MbrStoryAchievementPanel from '@/src/components/mbrStoryAchievementPanel';
-import MbrStoryEducationPanel from '@/src/components/mbrStoryEducationPanel';
-import MbrStoryEmploymentPanel from '@/src/components/mbrStoryEmploymentPanel';
-import MbrStoryRelationshipsPanel from '@/src/components/mbrStoryRelationshipsPanel';
-import MbrStoryTripsPanel from '@/src/components/mbrStoryTripsPanel';
-import MbrStoryHealthPanel from '@/src/components/mbrStoryHealthPanel';
-import MbrStorySpecialEventsPanel from '@/src/components/mbrStorySpecialEventsPanel';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import AuthorTopicHeaderPanel from './AuthorTopicHeaderPanel';
-import AuthorSelectTopicPanel from './AuthorSelectTopicPanel';
+import AuthorAllStoriesPanel from './AuthorAllStoriesPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { taskApi, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP } from '@/src/services/api';
+
+// Lazy-load topic subordinate panels, StoryEditorPanel (7k LOC), StoryMate, and Spark cards on demand
+const StoryMatePanel = lazy(() => import('./StoryMatePanel'));
+const StoryEditorPanel = lazy(() => import('./StoryEditorPanel'));
+const StorySparkCard = lazy(() => import('./StorySparkCard'));
+const StorySparkQuestionCard = lazy(() => import('./StorySparkQuestionCard'));
+const MbrProfilePanel = lazy(() => import('@/src/components/mbrProfilePanel'));
+const MbrStoryFamilyPanel = lazy(() => import('@/src/components/mbrStoryFamilyPanel'));
+const MbrStoryResidencePanel = lazy(() => import('@/src/components/mbrStoryResidencePanel'));
+const MbrStoryActivityPanel = lazy(() => import('@/src/components/mbrStoryActivityPanel'));
+const MbrStoryAchievementPanel = lazy(() => import('@/src/components/mbrStoryAchievementPanel'));
+const MbrStoryEducationPanel = lazy(() => import('@/src/components/mbrStoryEducationPanel'));
+const MbrStoryEmploymentPanel = lazy(() => import('@/src/components/mbrStoryEmploymentPanel'));
+const MbrStoryRelationshipsPanel = lazy(() => import('@/src/components/mbrStoryRelationshipsPanel'));
+const MbrStoryTripsPanel = lazy(() => import('@/src/components/mbrStoryTripsPanel'));
+const MbrStoryHealthPanel = lazy(() => import('@/src/components/mbrStoryHealthPanel'));
+const MbrStorySpecialEventsPanel = lazy(() => import('@/src/components/mbrStorySpecialEventsPanel'));
+
+const PanelFallback = () => (
+  <div className="bg-white dark:bg-slate-900 border border-[#EFECE7] dark:border-slate-800 rounded-3xl p-8 flex items-center justify-center">
+    <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
 interface CenterColumnProps {
   isSandbox: boolean;
@@ -161,8 +170,11 @@ export default function CenterColumn({
     setSubordinateName(undefined);
   }, [activeSection]);
 
-  const sec = (activeSection || '').trim().toLowerCase();
-  const matchedTopic = sec ? matchTopicByName(activeSection, dbTopics) : undefined;
+  const rawSec = (activeSection || '').trim().toLowerCase();
+  const isInfoCardOnly = rawSec.startsWith('infocard:');
+  const sec = isInfoCardOnly ? rawSec.slice('infocard:'.length) : rawSec;
+  const effectiveSectionForTopic = isInfoCardOnly ? sec : activeSection;
+  const matchedTopic = sec ? matchTopicByName(effectiveSectionForTopic, dbTopics) : undefined;
 
   const fallbackInfo = TOPIC_DETAILS[sec] || {
     topicId: sec,
@@ -298,16 +310,42 @@ export default function CenterColumn({
     <div className="gap-6 flex flex-col relative">
       {/* --- TOPIC HEADER PANEL (Hidden on desktop when lifted to top row alongside AuthorPageHeaderPanel) --- */}
       <AuthorTopicHeaderPanel
-        activeSection={activeSection}
+        activeSection={effectiveSectionForTopic}
         currentTopicId={currentTopicId}
         className={hideDesktopHeader ? 'lg:hidden' : '!mb-0'}
       />
 
-      {/* --- DEFAULT AUTHOR WELCOME / TOPIC SELECTION PROMPT (when no topic is chosen yet) --- */}
-      {!sec && <AuthorSelectTopicPanel />}
+      {/* --- BACK TO AUTHOR HOME BUTTON (Shown whenever a story topic or InfoCard is displayed) --- */}
+      {Boolean(sec) && (
+        <div className="flex items-center -mt-2">
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem('sb_author_active_section');
+              } catch {}
+              window.dispatchEvent(
+                new CustomEvent('author-navigate-section', {
+                  detail: { section: '' },
+                })
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EFECE4] to-[#E9EFF8] hover:from-blue-100/90 hover:to-indigo-100/90 dark:from-slate-800 dark:to-slate-800/90 dark:hover:from-blue-950/60 dark:hover:to-indigo-950/60 text-slate-800 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-200 border border-[#D8D0C2] dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 text-xs font-serif font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+            <span>Back to Author Home</span>
+          </button>
+        </div>
+      )}
 
-      {/* --- TOPIC SUBORDINATE PANELS --- */}
-      {sec === 'profile' && (
+      {/* --- DEFAULT AUTHOR VIEW: COMPACT MEMBER STORIES LIST (when no topic is chosen yet) --- */}
+      {!sec && (
+        <AuthorAllStoriesPanel isSandbox={isSandbox} dbTopics={dbTopics} />
+      )}
+
+      {/* --- TOPIC SUBORDINATE PANELS (InfoCard Index items only render when opened from InfoCard Index) --- */}
+      <Suspense fallback={<PanelFallback />}>
+      {isInfoCardOnly && sec === 'profile' && (
         <MbrProfilePanel
           isSandbox={isSandbox}
           showConnectButton={false}
@@ -316,7 +354,7 @@ export default function CenterColumn({
         />
       )}
 
-      {sec === 'family' && (
+      {isInfoCardOnly && sec === 'family' && (
         <MbrStoryFamilyPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -324,7 +362,7 @@ export default function CenterColumn({
         />
       )}
 
-      {(sec === 'relationships' || sec === 'relationship') && (
+      {isInfoCardOnly && (sec === 'relationships' || sec === 'relationship') && (
         <MbrStoryRelationshipsPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -332,7 +370,7 @@ export default function CenterColumn({
         />
       )}
 
-      {(sec === 'residencies' || sec === 'residence') && (
+      {isInfoCardOnly && (sec === 'residencies' || sec === 'residence') && (
         <MbrStoryResidencePanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -340,7 +378,7 @@ export default function CenterColumn({
         />
       )}
 
-      {(sec === 'trips' || sec === 'vacations' || sec === 'trips and vacations' || sec === 'trips & vacations' || currentTopicId === '5cd2052b-28fc-434f-9ce4-4358ff944576') && (
+      {isInfoCardOnly && (sec === 'trips' || sec === 'vacations' || sec === 'trips and vacations' || sec === 'trips & vacations' || currentTopicId === '5cd2052b-28fc-434f-9ce4-4358ff944576') && (
         <MbrStoryTripsPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -348,7 +386,7 @@ export default function CenterColumn({
         />
       )}
 
-      {(sec === 'health' || sec === 'wellness' || sec === 'health and wellness' || sec === 'health & wellness' || currentTopicId === '273184ab-e09d-49ef-b416-3fc3ba0a8161') && (
+      {isInfoCardOnly && (sec === 'health' || sec === 'wellness' || sec === 'health and wellness' || sec === 'health & wellness' || currentTopicId === '273184ab-e09d-49ef-b416-3fc3ba0a8161') && (
         <MbrStoryHealthPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -364,7 +402,7 @@ export default function CenterColumn({
         />
       )}
 
-      {(sec === 'hobbies' || sec === 'activities' || sec === 'activity') && (
+      {isInfoCardOnly && (sec === 'hobbies' || sec === 'activities' || sec === 'activity') && (
         <MbrStoryActivityPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -380,7 +418,7 @@ export default function CenterColumn({
         />
       )}
 
-      {sec === 'education' && (
+      {isInfoCardOnly && sec === 'education' && (
         <MbrStoryEducationPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -388,7 +426,7 @@ export default function CenterColumn({
         />
       )}
 
-      {sec === 'employment' && (
+      {isInfoCardOnly && sec === 'employment' && (
         <MbrStoryEmploymentPanel
           topicId={currentTopicId}
           chIntentId={currentChIntentId}
@@ -396,8 +434,8 @@ export default function CenterColumn({
         />
       )}
 
-      {/* --- STORY SPARK CARD & STORY EDITOR PANEL (Automatically shown for topic) --- */}
-      {isStandardTopic && (
+      {/* --- STORY SPARK CARD & STORY EDITOR PANEL (Automatically shown for topic, hidden in InfoCard-only view) --- */}
+      {isStandardTopic && !isInfoCardOnly && (
         <div className="flex flex-col gap-3">
           <div data-coach-mark="author-story-spark-card">
             {sec === 'sparks' ||
@@ -492,6 +530,7 @@ export default function CenterColumn({
           }}
         />
       )}
+      </Suspense>
 
       <AdminComponentTag name="CenterColumn" />
     </div>

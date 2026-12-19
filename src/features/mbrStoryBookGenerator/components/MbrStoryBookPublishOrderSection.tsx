@@ -33,6 +33,7 @@ import {
 } from '@/src/services/api';
 import { analytics } from '@/src/services/analytics';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
+import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import ExhaustedCreditsModal from '@/src/components/ExhaustedCreditsModal';
 import { StoryBookCheckoutModal } from './StoryBookCheckoutModal';
 import {
@@ -1267,6 +1268,7 @@ export function MbrStoryBookPublishOrderSection({
         onClose={() => setShowExhaustedCreditsModal(false)}
         actionAttempted="Downloading Book Proof PDF"
       />
+      <AdminComponentTag name="MbrStoryBookPublishOrderSection" />
     </div>
   );
 }

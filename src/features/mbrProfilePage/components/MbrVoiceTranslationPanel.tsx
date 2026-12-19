@@ -818,7 +818,7 @@ export default function MbrVoiceTranslationPanel({
                 className="inline-flex items-center gap-1 font-semibold text-purple-700 dark:text-purple-300 hover:text-purple-900 dark:hover:text-purple-200 underline underline-offset-2 cursor-pointer"
               >
                 <CreditCard className="w-3.5 h-3.5 inline" />
-                <span>My Account</span>
+                <span>My Credits</span>
               </button>
               .
             </p>

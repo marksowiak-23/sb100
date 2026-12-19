@@ -511,7 +511,24 @@ export default function MbrAccountFeature({
   };
 
   return (
-    <div className="w-full relative">
+    <div className="w-full relative space-y-4 lg:space-y-0">
+      {/* Mobile Sticky Credits Navigation Menu (pinned to bottom edge of top header) */}
+      <AccountNavigationMenu
+        variant="mobile"
+        activeSubTab={activeSubTab}
+        onSelectTab={setActiveSubTab}
+      />
+
+      {/* Mobile Top Account Header (displayed at top of page on mobile, moved to right column on desktop) */}
+      <div className="block lg:hidden max-w-7xl w-full mx-auto">
+        <AccountHeader
+          activeSubTab={activeSubTab}
+          onClickBack={onClickBack}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+        />
+      </div>
+
       <AdminComponentTag name="MbrAccountFeature.tsx" />
 
       {/* Floating Toast Notification */}
@@ -585,8 +602,9 @@ export default function MbrAccountFeature({
           <AccountPageHeaderPanel />
 
           {/* 2. Navigation Menu (My Story Credits, My Voice Credits) */}
-          <div data-coach-mark="account-nav">
+          <div className="hidden lg:block" data-coach-mark="account-nav">
             <AccountNavigationMenu
+              variant="desktop"
               activeSubTab={activeSubTab}
               onSelectTab={setActiveSubTab}
             />
@@ -669,42 +687,46 @@ export default function MbrAccountFeature({
           )}
           </div>
 
-          {/* 4. Promotional Offers Redemption Card (Below Credits Panel) */}
-          <AccountPromoOfferCard
-            isSandbox={isSandbox}
-            memberId={currentMbrId}
-            onRedeemed={async (res) => {
-              if (res.account) {
-                setAccount(res.account);
-                setCachedCreditBalance(res.account.mbrAcctCreditBalance ?? 0);
-              } else if (isSandbox && account) {
-                const nextAcct: MbrAcct = {
-                  ...account,
-                  mbrAcctCreditBalance: (account.mbrAcctCreditBalance ?? 0) + res.storyCreditsGranted,
-                  mbrAcctVoiceCreditBalance: (account.mbrAcctVoiceCreditBalance ?? 0) + res.voiceCreditsGranted,
-                  mbrAcctImageCreditBalance: (account.mbrAcctImageCreditBalance ?? 0) + res.imageCreditsGranted,
-                };
-                setAccount(nextAcct);
-                setCachedCreditBalance(nextAcct.mbrAcctCreditBalance ?? 0);
-              }
-              if (!isSandbox) {
-                await loadAccountData();
-              }
-              showToast(res.message);
-            }}
-          />
+          {/* 4. Promotional Offers Redemption Card (Desktop sidebar; moved to bottom of page on mobile) */}
+          <div className="hidden lg:block">
+            <AccountPromoOfferCard
+              isSandbox={isSandbox}
+              memberId={currentMbrId}
+              onRedeemed={async (res) => {
+                if (res.account) {
+                  setAccount(res.account);
+                  setCachedCreditBalance(res.account.mbrAcctCreditBalance ?? 0);
+                } else if (isSandbox && account) {
+                  const nextAcct: MbrAcct = {
+                    ...account,
+                    mbrAcctCreditBalance: (account.mbrAcctCreditBalance ?? 0) + res.storyCreditsGranted,
+                    mbrAcctVoiceCreditBalance: (account.mbrAcctVoiceCreditBalance ?? 0) + res.voiceCreditsGranted,
+                    mbrAcctImageCreditBalance: (account.mbrAcctImageCreditBalance ?? 0) + res.imageCreditsGranted,
+                  };
+                  setAccount(nextAcct);
+                  setCachedCreditBalance(nextAcct.mbrAcctCreditBalance ?? 0);
+                }
+                if (!isSandbox) {
+                  await loadAccountData();
+                }
+                showToast(res.message);
+              }}
+            />
+          </div>
         </aside>
 
         {/* ========================================================================= */}
         {/* RIGHT COLUMN: MAIN CONTENT AREA & HEADER                                  */}
         {/* ========================================================================= */}
         <main className="lg:col-span-8 xl:col-span-9 min-w-0">
-          <AccountHeader
-            activeSubTab={activeSubTab}
-            onClickBack={onClickBack}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-          />
+          <div className="hidden lg:block">
+            <AccountHeader
+              activeSubTab={activeSubTab}
+              onClickBack={onClickBack}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+            />
+          </div>
 
           {loading ? (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-16 text-center space-y-3">
@@ -753,6 +775,33 @@ export default function MbrAccountFeature({
               )}
             </div>
           )}
+
+          {/* Mobile Bottom Promotional Offers Redemption Card */}
+          <div className="block lg:hidden pt-5">
+            <AccountPromoOfferCard
+              isSandbox={isSandbox}
+              memberId={currentMbrId}
+              onRedeemed={async (res) => {
+                if (res.account) {
+                  setAccount(res.account);
+                  setCachedCreditBalance(res.account.mbrAcctCreditBalance ?? 0);
+                } else if (isSandbox && account) {
+                  const nextAcct: MbrAcct = {
+                    ...account,
+                    mbrAcctCreditBalance: (account.mbrAcctCreditBalance ?? 0) + res.storyCreditsGranted,
+                    mbrAcctVoiceCreditBalance: (account.mbrAcctVoiceCreditBalance ?? 0) + res.voiceCreditsGranted,
+                    mbrAcctImageCreditBalance: (account.mbrAcctImageCreditBalance ?? 0) + res.imageCreditsGranted,
+                  };
+                  setAccount(nextAcct);
+                  setCachedCreditBalance(nextAcct.mbrAcctCreditBalance ?? 0);
+                }
+                if (!isSandbox) {
+                  await loadAccountData();
+                }
+                showToast(res.message);
+              }}
+            />
+          </div>
 
           {/* Administration Component Tag for Traceability */}
           <div className="pt-6 flex justify-center">

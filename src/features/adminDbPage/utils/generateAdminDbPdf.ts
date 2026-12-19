@@ -49,6 +49,7 @@ const TABLE_TITLE_MAP: Record<string, string> = {
   mbrTopicActivity: 'Member Hobbies & Activities (mbrTopicActivity)',
   mbrConnection: 'Member Direct Connections (mbrConnection)',
   mbrContact: 'Member Contact Messages & Inquiries (mbrContact)',
+  mbrContactViaEmail: 'Member Email Connection Invitations (mbrContactViaEmail)',
   mbrMemorialContact: 'Member Memorial Contacts (mbrMemorialContact)',
   mbrConnectionGrp: 'Member Group Connection Mappings (mbrConnectionGrp)',
   mbrTopicCustom: 'Member Custom Story Topics (mbrTopicCustom)',

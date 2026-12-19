@@ -48,6 +48,7 @@ export default function LeftColumn({
         lockedTopicIds={lockedTopicIds}
         showEditControls={false}
         isStoryPage={true}
+        defaultAllCollapsed={true}
       />
 
       <AdminComponentTag name="LeftColumn" />

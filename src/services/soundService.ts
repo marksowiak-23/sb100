@@ -111,6 +111,7 @@ const DEFAULT_FALLBACK_MAP: Record<string, { soundPresetCd: string; volumeAmt: n
   HELP_CHAT_SEND: { soundPresetCd: 'WOODBLOCK_TICK', volumeAmt: 0.12, isEnabled: true },
   HELP_CHAT_REPLY: { soundPresetCd: 'GENTLE_PING', volumeAmt: 0.12, isEnabled: true },
   HELP_CHAT_FEEDBACK: { soundPresetCd: 'SOFT_POP', volumeAmt: 0.10, isEnabled: true },
+  STORYMATE_CHAT_APPEAR: { soundPresetCd: 'WARM_CHIME', volumeAmt: 0.11, isEnabled: true },
   STORYMATE_CHAT_OPEN: { soundPresetCd: 'SPARKLE_BELL', volumeAmt: 0.12, isEnabled: true },
   STORYMATE_CHAT_SEND: { soundPresetCd: 'WOODBLOCK_TICK', volumeAmt: 0.12, isEnabled: true },
   STORYMATE_CHAT_REPLY: { soundPresetCd: 'GENTLE_PING', volumeAmt: 0.12, isEnabled: true },

@@ -14,7 +14,7 @@ export interface AuthorPageHeaderPanelProps {
   className?: string;
 }
 
-export default function AuthorPageHeaderPanel({
+function AuthorPageHeaderPanel({
   title = 'Author',
   tagline = 'Where every life becomes literature',
   className = ''
@@ -36,4 +36,6 @@ export default function AuthorPageHeaderPanel({
   );
 }
 
-export { AuthorPageHeaderPanel as brandHeaderPanel, AuthorPageHeaderPanel as SbBrandHeaderCard };
+const MemoizedAuthorPageHeaderPanel = React.memo(AuthorPageHeaderPanel);
+export default MemoizedAuthorPageHeaderPanel;
+export { MemoizedAuthorPageHeaderPanel as brandHeaderPanel, MemoizedAuthorPageHeaderPanel as SbBrandHeaderCard };

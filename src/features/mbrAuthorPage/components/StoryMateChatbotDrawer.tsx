@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, Sparkles, Minus } from 'lucide-react';
 import StoryMatePanel from './StoryMatePanel';
@@ -47,14 +47,35 @@ export default function StoryMateChatbotDrawer({
 }: StoryMateChatbotDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
+  const [isPulsing, setIsPulsing] = useState(false);
+  const wasEditingRef = useRef(false);
 
-  // Reset chatbot drawer when leaving edit mode or switching to a different story/topic session
+  // Pulse & play an inviting sound when StoryMate AI appears (entering edit mode)
   useEffect(() => {
+    const justAppeared = isEditing && !wasEditingRef.current;
+    wasEditingRef.current = isEditing;
+
     if (!isEditing) {
       setIsOpen(false);
       setHasOpened(false);
+      setIsPulsing(false);
+      return;
+    }
+
+    if (justAppeared) {
+      setIsPulsing(true);
+      playUiSound('STORYMATE_CHAT_APPEAR');
     }
   }, [isEditing]);
+
+  // Guaranteed auto-stop for the pulse after ~2.8 seconds (StrictMode-safe)
+  useEffect(() => {
+    if (!isPulsing) return;
+    const timer = setTimeout(() => {
+      setIsPulsing(false);
+    }, 2800);
+    return () => clearTimeout(timer);
+  }, [isPulsing]);
 
   useEffect(() => {
     setHasOpened(false);
@@ -62,6 +83,7 @@ export default function StoryMateChatbotDrawer({
   }, [sessionKey]);
 
   const handleOpen = useCallback(() => {
+    setIsPulsing(false);
     setIsOpen((prevOpen) => {
       if (!prevOpen) {
         playUiSound('STORYMATE_CHAT_OPEN');
@@ -108,18 +130,43 @@ export default function StoryMateChatbotDrawer({
             id="btn-open-storymate-chatbot"
             data-story-mate-chatbot="true"
             initial={{ scale: 0.85, opacity: 0, y: 12 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
+            animate={
+              isPulsing
+                ? {
+                    scale: [1, 1.08, 1, 1.07, 1],
+                    opacity: 1,
+                    y: 0,
+                    boxShadow: [
+                      '0 10px 25px -5px rgba(245, 158, 11, 0.45)',
+                      '0 0 0 10px rgba(251, 191, 36, 0.35), 0 14px 32px -4px rgba(245, 158, 11, 0.65)',
+                      '0 10px 25px -5px rgba(245, 158, 11, 0.45)',
+                      '0 0 0 10px rgba(251, 191, 36, 0.35), 0 14px 32px -4px rgba(245, 158, 11, 0.65)',
+                      '0 10px 25px -5px rgba(245, 158, 11, 0.45)',
+                    ],
+                  }
+                : { scale: 1, opacity: 1, y: 0 }
+            }
             exit={{ scale: 0.85, opacity: 0, y: 12 }}
-            transition={{ duration: 0.18 }}
+            transition={
+              isPulsing
+                ? { duration: 2.2, ease: 'easeInOut' }
+                : { duration: 0.18 }
+            }
             onClick={handleOpen}
             aria-label="Open StoryMate AI ChatBot"
             className="fixed bottom-20 right-4 sm:right-6 lg:bottom-6 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-amber-600 via-amber-500 to-orange-500 hover:from-amber-700 hover:via-amber-600 hover:to-orange-600 text-white shadow-xl hover:shadow-2xl border border-white/25 cursor-pointer transition-all active:scale-95 group"
           >
+            {isPulsing && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-amber-400/50 animate-ping"
+              />
+            )}
             <span className="relative flex items-center justify-center">
               <MessageCircle className="w-5 h-5" />
               <Sparkles className="w-3 h-3 text-yellow-200 absolute -top-1 -right-1.5" />
             </span>
-            <span className="text-xs sm:text-sm font-bold tracking-tight">StoryMate AI</span>
+            <span className="relative text-xs sm:text-sm font-bold tracking-tight">StoryMate AI</span>
           </motion.button>
         )}
       </AnimatePresence>

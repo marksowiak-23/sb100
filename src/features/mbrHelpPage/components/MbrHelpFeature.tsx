@@ -119,65 +119,82 @@ export default function MbrHelpFeature({ isSandbox = false, onNavigateTab }: Mbr
     </div>
   );
 
+  const handleSelectCategory = (cat: HelpCategoryId) => {
+    setActiveCategory(cat);
+    setShowSupportForm(false);
+    setSearchQuery('');
+  };
+
   return (
-    <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-4 sm:py-6 relative">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-        {/* LEFT COLUMN */}
-        <aside className="lg:col-span-4 xl:col-span-3 space-y-3 sm:space-y-4 lg:space-y-5">
-          <HelpPageHeaderPanel />
-
-          <HelpNavigationMenu
-            activeCategory={activeCategory}
-            onSelectCategory={(cat) => {
-              setActiveCategory(cat);
-              setShowSupportForm(false);
-              setSearchQuery('');
-            }}
-            countsByCategory={countsByCategory}
-          />
-
-          {/* Need More Help Hero Card (Desktop left column) */}
-          <div className="hidden lg:block">{needMoreHelpCard}</div>
-        </aside>
-
-        {/* RIGHT COLUMN */}
-        <main className="lg:col-span-8 xl:col-span-9 min-w-0">
-          {showSupportForm ? (
-            <HelpSupportTicketPanel
-              isSandbox={isSandbox}
-              onBackToHelp={() => setShowSupportForm(false)}
-              onOpenMessaging={onNavigateTab ? () => onNavigateTab('mbrMailPage') : undefined}
-            />
-          ) : (
-            <>
-              <HelpHeader
-                category={activeCategoryMeta}
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                totalMatches={visibleItems.length}
-              />
-
-              <HelpArticleAccordion
-                items={visibleItems}
-                showCategoryBadge={isSearching}
-              />
-            </>
-          )}
-
-          {/* Need More Help Hero Card (Mobile bottom of page) */}
-          <div className="block lg:hidden mt-5">{needMoreHelpCard}</div>
-
-          <div className="pt-6 flex justify-center">
-            <HelpChatbotDrawer
-        isOpen={isChatbotOpen}
-        onOpenChange={setIsChatbotOpen}
-        isSandbox={isSandbox}
-        onOpenSupportTicket={() => setShowSupportForm(true)}
+    <div className="w-full relative space-y-4 lg:space-y-0">
+      {/* Mobile Sticky Help Navigation Menu (pinned to bottom edge of top header) */}
+      <HelpNavigationMenu
+        variant="mobile"
+        activeCategory={activeCategory}
+        showSupportForm={showSupportForm}
+        onSelectCategory={handleSelectCategory}
+        countsByCategory={countsByCategory}
       />
 
-      <AdminComponentTag name="MbrHelpFeature" />
-          </div>
-        </main>
+      <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 sm:py-4 lg:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
+          {/* LEFT COLUMN (Desktop only) */}
+          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-3 sm:space-y-4 lg:space-y-5">
+            <HelpPageHeaderPanel />
+
+            <div className="hidden lg:block">
+              <HelpNavigationMenu
+                variant="desktop"
+                activeCategory={activeCategory}
+                showSupportForm={showSupportForm}
+                onSelectCategory={handleSelectCategory}
+                countsByCategory={countsByCategory}
+              />
+            </div>
+
+            {/* Need More Help Hero Card (Desktop left column) */}
+            <div className="hidden lg:block">{needMoreHelpCard}</div>
+          </aside>
+
+          {/* RIGHT COLUMN */}
+          <main className="lg:col-span-8 xl:col-span-9 min-w-0">
+            {showSupportForm ? (
+              <HelpSupportTicketPanel
+                isSandbox={isSandbox}
+                onBackToHelp={() => setShowSupportForm(false)}
+                onOpenMessaging={onNavigateTab ? () => onNavigateTab('mbrMailPage') : undefined}
+              />
+            ) : (
+              <>
+                <HelpHeader
+                  category={activeCategoryMeta}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  totalMatches={visibleItems.length}
+                />
+
+                <HelpArticleAccordion
+                  items={visibleItems}
+                  showCategoryBadge={isSearching}
+                />
+              </>
+            )}
+
+            {/* Need More Help Hero Card (Mobile bottom of page) */}
+            <div className="block lg:hidden mt-5">{needMoreHelpCard}</div>
+
+            <div className="pt-6 flex justify-center">
+              <HelpChatbotDrawer
+                isOpen={isChatbotOpen}
+                onOpenChange={setIsChatbotOpen}
+                isSandbox={isSandbox}
+                onOpenSupportTicket={() => setShowSupportForm(true)}
+              />
+
+              <AdminComponentTag name="MbrHelpFeature" />
+            </div>
+          </main>
+        </div>
       </div>
     </div>
   );

@@ -64,6 +64,7 @@ export interface MbrStoryIndexPanelProps {
   showEditControls?: boolean;
   isStoryPage?: boolean;
   persistCollapseState?: boolean;
+  defaultAllCollapsed?: boolean;
 }
 
 export type SbStoryIndexPanelProps = MbrStoryIndexPanelProps;
@@ -213,12 +214,12 @@ function getCachedPublicGroupId(): Promise<string> {
   return cachedPublicGrpPromise;
 }
 
-function buildInitialOpenCategories(cats: Partial<Cd>[]): Record<string, boolean> {
+function buildInitialOpenCategories(cats: Partial<Cd>[], defaultOpen: boolean = true): Record<string, boolean> {
   const initialOpen: Record<string, boolean> = {};
   cats.forEach((c) => {
-    if (c.cdValue) initialOpen[c.cdValue] = true;
+    if (c.cdValue) initialOpen[c.cdValue.toUpperCase()] = defaultOpen;
   });
-  initialOpen['OTHER'] = true;
+  initialOpen['OTHER'] = defaultOpen;
   return initialOpen;
 }
 
@@ -389,12 +390,13 @@ export default function MbrStoryIndexPanel({
   lockedTopicIds = [],
   showEditControls = true,
   isStoryPage = false,
-  persistCollapseState = false
+  persistCollapseState = false,
+  defaultAllCollapsed = false
 }: MbrStoryIndexPanelProps) {
   const [dbTopics, setDbTopics] = useState<Topic[]>(() => cachedTopics || DEFAULT_TOPICS_LIST);
   const [categories, setCategories] = useState<Partial<Cd>[]>(() => cachedCategories || DEFAULT_CATEGORIES);
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>(() => {
-    const base = buildInitialOpenCategories(cachedCategories || DEFAULT_CATEGORIES);
+    const base = buildInitialOpenCategories(cachedCategories || DEFAULT_CATEGORIES, !defaultAllCollapsed);
     if (persistCollapseState) {
       try {
         const storedMbr =
@@ -480,6 +482,20 @@ export default function MbrStoryIndexPanel({
         return;
       }
 
+      // Author mode SWR cache: show cached topic story counts immediately on repeat visits
+      const authorIndexCacheKey = `sb_author_index_stories_cache_${resolvedMbrId}`;
+      if (!isStoryPage) {
+        try {
+          const cachedRaw = sessionStorage.getItem(authorIndexCacheKey);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached && typeof cached.ts === 'number' && Date.now() - cached.ts < 60_000 && Array.isArray(cached.stories)) {
+              setStories(cached.stories);
+            }
+          }
+        } catch {}
+      }
+
       const fetched = await taskApi.getStories(resolvedMbrId).catch(() => []);
       let allStories = Array.isArray(fetched) ? fetched : [];
 
@@ -498,6 +514,9 @@ export default function MbrStoryIndexPanel({
           } catch {}
         }
         setStories(allStories);
+        try {
+          sessionStorage.setItem(authorIndexCacheKey, JSON.stringify({ ts: Date.now(), stories: allStories }));
+        } catch {}
         return;
       }
 
@@ -660,7 +679,7 @@ export default function MbrStoryIndexPanel({
           setCategories(finalCds);
           setOpenCategories(prev => {
             if (Object.keys(prev).length > 0) return prev;
-            return buildInitialOpenCategories(finalCds);
+            return buildInitialOpenCategories(finalCds, !defaultAllCollapsed);
           });
         }
       } catch (err) {
@@ -710,6 +729,7 @@ export default function MbrStoryIndexPanel({
     const knownCatCodes = new Set(sortedCategories.map(c => (c.cdValue || '').toUpperCase()));
 
     dbTopics.forEach(topic => {
+      if ((topic.topicName || '').trim().toLowerCase() === 'profile') return;
       const catCode = (topic.topicCategoryCd || 'OTHER').toUpperCase();
       const targetKey = knownCatCodes.has(catCode) ? catCode : 'OTHER';
       const list = map.get(targetKey) || [];
@@ -933,9 +953,9 @@ export default function MbrStoryIndexPanel({
     const activeChanged = prevActiveRef.current !== currentActive;
     prevActiveRef.current = currentActive;
 
-    // On Author Page with persisted collapse state, preserve user's restored collapsed categories on initial mount
-    if (persistCollapseState && isInitialMount) return;
-    if (!activeChanged && persistCollapseState) return;
+    // Preserve initial collapsed state when persistCollapseState or defaultAllCollapsed is enabled
+    if ((persistCollapseState || defaultAllCollapsed) && isInitialMount) return;
+    if (!activeChanged && (persistCollapseState || defaultAllCollapsed)) return;
 
     for (const [catCode, topicList] of topicsByCategory.entries()) {
       const match = topicList.some(t => 
@@ -947,13 +967,19 @@ export default function MbrStoryIndexPanel({
         setOpenCategories(prev => ({ ...prev, [catCode]: true }));
       }
     }
-  }, [currentActive, topicsByCategory, persistCollapseState]);
+  }, [currentActive, topicsByCategory, persistCollapseState, defaultAllCollapsed]);
+
+  // Reset all categories to collapsed when switching to another member in defaultAllCollapsed mode
+  useEffect(() => {
+    if (!defaultAllCollapsed) return;
+    setOpenCategories(buildInitialOpenCategories(categories, false));
+  }, [memberId, defaultAllCollapsed]);
 
   const toggleCategory = (catCode: string) => {
     setOpenCategories(prev => {
       const next = {
         ...prev,
-        [catCode]: !(prev[catCode] ?? true)
+        [catCode]: !(prev[catCode] ?? !defaultAllCollapsed)
       };
       if (persistCollapseState) {
         schedulePersistOpenCategories(next);
@@ -971,8 +997,8 @@ export default function MbrStoryIndexPanel({
   );
 
   const allCategoriesExpanded = useMemo(
-    () => visibleCatCodes.length > 0 && visibleCatCodes.every((code) => openCategories[code] ?? true),
-    [visibleCatCodes, openCategories]
+    () => visibleCatCodes.length > 0 && visibleCatCodes.every((code) => openCategories[code] ?? !defaultAllCollapsed),
+    [visibleCatCodes, openCategories, defaultAllCollapsed]
   );
 
   const handleToggleAllCategories = () => {
@@ -1101,7 +1127,7 @@ export default function MbrStoryIndexPanel({
           const topicsInCat = topicsByCategory.get(catCode) || [];
           if (topicsInCat.length === 0) return null;
 
-          const isOpen = openCategories[catCode] ?? true;
+          const isOpen = openCategories[catCode] ?? !defaultAllCollapsed;
           const categoryLabel = cat.cdLabel || cat.cdValue || 'Topics';
 
           return (

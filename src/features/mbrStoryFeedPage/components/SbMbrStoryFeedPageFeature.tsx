@@ -303,11 +303,23 @@ export default function SbMbrStoryFeedPageFeature({
     return 'move_to_end'; // Default as requested: read stories moved to end
   });
 
+  const [pinnedReturnStoryId, setPinnedReturnStoryId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('sb_feed_pin_unread_story_id');
+    } catch {
+      return null;
+    }
+  });
+  const hasRestoredScrollRef = useRef(false);
+
   const handleReadFilterModeChange = useCallback((mode: ReadFilterMode) => {
     setReadFilterMode(mode);
+    setPinnedReturnStoryId(null);
     try {
       localStorage.setItem('sb_feed_read_mode', mode);
       sessionStorage.setItem('sb_feed_read_mode', mode);
+      sessionStorage.removeItem('sb_feed_return_story_id');
+      sessionStorage.removeItem('sb_feed_pin_unread_story_id');
     } catch {}
   }, []);
   const [loading, setLoading] = useState<boolean>(() => (initialCachedStoriesRef.current?.length || 0) === 0);
@@ -823,19 +835,53 @@ export default function SbMbrStoryFeedPageFeature({
     };
   }, [isSandbox]);
 
-  // Restore scroll position when returning to feed
+  // Restore scroll position & anchor to the story the user left from when returning to feed (StrictMode-safe)
   useEffect(() => {
-    if (!loading && allStories.length > 0) {
-      const savedScroll = sessionStorage.getItem('sb_feed_scroll_pos');
-      if (savedScroll !== null) {
-        const top = parseInt(savedScroll, 10);
-        if (!isNaN(top) && top > 0) {
-          requestAnimationFrame(() => {
-            window.scrollTo({ top, left: 0, behavior: 'instant' });
-          });
+    if (hasRestoredScrollRef.current || loading || allStories.length === 0) return;
+
+    const savedScroll = sessionStorage.getItem('sb_feed_scroll_pos');
+    const savedStoryId = sessionStorage.getItem('sb_feed_return_story_id');
+    if (savedScroll === null && !savedStoryId) return;
+
+    const top = savedScroll !== null ? parseInt(savedScroll, 10) : 0;
+    let cancelled = false;
+    let timer1: ReturnType<typeof setTimeout> | null = null;
+    let timer2: ReturnType<typeof setTimeout> | null = null;
+
+    const restorePosition = () => {
+      if (cancelled) return;
+      if (savedStoryId) {
+        const el = document.querySelector<HTMLElement>(
+          `[data-feed-story-id="${CSS.escape(savedStoryId)}"]`
+        );
+        if (el) {
+          el.scrollIntoView({ behavior: 'instant', block: 'start' });
+          return;
         }
       }
-    }
+      if (!isNaN(top) && top > 0) {
+        window.scrollTo({ top, left: 0, behavior: 'instant' });
+      }
+    };
+
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled) return;
+      restorePosition();
+      hasRestoredScrollRef.current = true;
+      try {
+        sessionStorage.removeItem('sb_feed_scroll_pos');
+        sessionStorage.removeItem('sb_feed_return_story_id');
+        sessionStorage.removeItem('sb_feed_pin_unread_story_id');
+      } catch {}
+      timer1 = setTimeout(restorePosition, 200);
+      timer2 = setTimeout(restorePosition, 480);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      if (timer1) clearTimeout(timer1);
+      if (timer2) clearTimeout(timer2);
+    };
   }, [loading, allStories.length]);
 
   const [connectionsOnly, setConnectionsOnly] = useState<boolean>(() => {
@@ -868,7 +914,9 @@ export default function SbMbrStoryFeedPageFeature({
     const readCount = baseList.filter(s => readStoryIds.has(s.mbrStoryId)).length;
 
     if (readFilterMode === 'hide') {
-      const unreadList = baseList.filter(story => !readStoryIds.has(story.mbrStoryId));
+      const unreadList = baseList.filter(
+        story => !readStoryIds.has(story.mbrStoryId) || story.mbrStoryId === pinnedReturnStoryId
+      );
       return {
         filteredStories: unreadList,
         totalReadCount: readCount,
@@ -877,10 +925,11 @@ export default function SbMbrStoryFeedPageFeature({
     }
 
     if (readFilterMode === 'move_to_end') {
-      // Place unread stories first, and read stories at the end (User default)
+      // Place unread stories first, and read stories at the end (User default).
+      // Keep the story the user just returned from in its original unread position so the feed doesn't jump.
       const sorted = [...baseList].sort((a, b) => {
-        const aRead = readStoryIds.has(a.mbrStoryId) ? 1 : 0;
-        const bRead = readStoryIds.has(b.mbrStoryId) ? 1 : 0;
+        const aRead = readStoryIds.has(a.mbrStoryId) && a.mbrStoryId !== pinnedReturnStoryId ? 1 : 0;
+        const bRead = readStoryIds.has(b.mbrStoryId) && b.mbrStoryId !== pinnedReturnStoryId ? 1 : 0;
         if (aRead !== bRead) {
           return aRead - bRead; // 0 (unread) before 1 (read)
         }
@@ -901,7 +950,7 @@ export default function SbMbrStoryFeedPageFeature({
       totalReadCount: readCount,
       hiddenReadCount: 0
     };
-  }, [allStories, connectionsOnly, readStoryIds, readFilterMode]);
+  }, [allStories, connectionsOnly, readStoryIds, readFilterMode, pinnedReturnStoryId]);
 
   // Sliced top stories based on visibleCount
   const visibleStories = useMemo(() => {
@@ -945,8 +994,15 @@ export default function SbMbrStoryFeedPageFeature({
   // Handle clicking to read story with scroll position saving and persistent read marking
   const handleReadStory = useCallback((storyId: string, memberId: string) => {
     try {
+      const wasUnread = !readStoryIds.has(storyId);
       sessionStorage.setItem('sb_feed_scroll_pos', window.scrollY.toString());
       sessionStorage.setItem('sb_feed_visible_count', visibleCountRef.current.toString());
+      sessionStorage.setItem('sb_feed_return_story_id', storyId);
+      if (wasUnread) {
+        sessionStorage.setItem('sb_feed_pin_unread_story_id', storyId);
+      } else {
+        sessionStorage.removeItem('sb_feed_pin_unread_story_id');
+      }
       const raw = sessionStorage.getItem('sb_read_stories');
       const list: string[] = raw ? JSON.parse(raw) : [];
       if (!list.includes(storyId)) {
@@ -964,7 +1020,7 @@ export default function SbMbrStoryFeedPageFeature({
     }
 
     onClickReadStory?.(storyId, memberId);
-  }, [isSandbox, viewerMbrId, onClickReadStory]);
+  }, [isSandbox, viewerMbrId, readStoryIds, onClickReadStory]);
 
   return (
     <div className="w-full relative">

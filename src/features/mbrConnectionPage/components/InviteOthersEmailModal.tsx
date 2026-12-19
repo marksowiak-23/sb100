@@ -16,10 +16,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Eye
+  Eye,
+  Shield
 } from 'lucide-react';
 import { externalInviteApi } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import type { UnifiedGroupOption } from '../types';
 
 export type InviteTemplateId = 'FAMILY_LEGACY' | 'OLD_FRIENDS' | 'STORY_CIRCLE' | 'QUICK_HELLO';
 
@@ -89,6 +91,7 @@ interface InviteOthersEmailModalProps {
   onClose: () => void;
   isSandbox?: boolean;
   senderName?: string;
+  groups?: UnifiedGroupOption[];
 }
 
 export default function InviteOthersEmailModal({
@@ -96,21 +99,36 @@ export default function InviteOthersEmailModal({
   onClose,
   isSandbox = false,
   senderName = 'A BackStory Member',
+  groups = [],
 }: InviteOthersEmailModalProps) {
   const [selectedTemplate, setSelectedTemplate] = useState<InviteTemplateId>('FAMILY_LEGACY');
+  const [selectedGrpId, setSelectedGrpId] = useState<string>('');
   const [recipients, setRecipients] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState('');
   const [personalMessage, setPersonalMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [resultMsg, setResultMsg] = useState<{ sentCount: number; failedEmails: { email: string; reason: string }[]; text: string } | null>(null);
+  const [resultMsg, setResultMsg] = useState<{
+    sentCount: number;
+    existingMemberCount?: number;
+    existingMemberEmails?: string[];
+    failedEmails: { email: string; reason: string }[];
+    text: string;
+  } | null>(null);
+
+  const assignableGroups = groups.filter(
+    (g) => (g.grpName || '').trim().toLowerCase() !== 'public'
+  );
 
   useEffect(() => {
     if (isOpen) {
       setErrorMsg(null);
       setResultMsg(null);
+      if (assignableGroups.length > 0 && !assignableGroups.some((g) => g.grpId === selectedGrpId)) {
+        setSelectedGrpId(assignableGroups[0].grpId);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, groups]);
 
   if (!isOpen) return null;
 
@@ -188,8 +206,33 @@ export default function InviteOthersEmailModal({
     try {
       if (isSandbox) {
         await new Promise((r) => setTimeout(r, 500));
+        try {
+          const rawMbr = sessionStorage.getItem('sb_current_mbr');
+          const mbrId = rawMbr ? JSON.parse(rawMbr)?.mbrId || 'sandbox' : 'sandbox';
+          const storageKey = `sb_sandbox_contact_via_email_${mbrId}`;
+          const existing = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+          const nowIso = new Date().toISOString();
+          finalRecipients.forEach((email) => {
+            existing.push({
+              mbrContactViaEmailId: `sb-email-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              mbrId,
+              inviteeEmail: email,
+              grpId: selectedGrpId || null,
+              templateId: selectedTemplate,
+              personalMessage: personalMessage.trim() || null,
+              inviteStatusCd: 'PENDING',
+              sentCount: 1,
+              lastSentAt: nowIso,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            });
+          });
+          sessionStorage.setItem(storageKey, JSON.stringify(existing));
+        } catch {}
         setResultMsg({
           sentCount: finalRecipients.length,
+          existingMemberCount: 0,
+          existingMemberEmails: [],
           failedEmails: [],
           text: `Sent ${finalRecipients.length} invitation${finalRecipients.length === 1 ? '' : 's'} (Sandbox mode)!`,
         });
@@ -202,14 +245,17 @@ export default function InviteOthersEmailModal({
         recipients: finalRecipients,
         templateId: selectedTemplate,
         personalMessage: personalMessage.trim() || undefined,
+        grpId: selectedGrpId || undefined,
       });
 
       setResultMsg({
         sentCount: res.sentCount,
+        existingMemberCount: res.existingMemberCount || 0,
+        existingMemberEmails: res.existingMemberEmails || [],
         failedEmails: res.failedEmails || [],
         text: res.message,
       });
-      if (res.sentCount > 0) {
+      if (res.sentCount > 0 || (res.existingMemberCount || 0) > 0) {
         setRecipients([]);
         setPersonalMessage('');
       }
@@ -363,11 +409,43 @@ export default function InviteOthersEmailModal({
                 </p>
               </div>
 
+              {/* Connection Group Selection */}
+              {assignableGroups.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="invite-email-group-select"
+                      className="text-xs font-serif font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5"
+                    >
+                      <Shield className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>3. Assign to a Connection Group</span>
+                    </label>
+                    <span className="text-[10px] text-slate-400">
+                      Applied when they join &amp; accept your invite
+                    </span>
+                  </div>
+                  <select
+                    id="invite-email-group-select"
+                    value={selectedGrpId}
+                    onChange={(e) => setSelectedGrpId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-serif text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 cursor-pointer"
+                  >
+                    {assignableGroups.map((grp) => (
+                      <option key={grp.grpId} value={grp.grpId}>
+                        {grp.grpName}
+                        {grp.isCustom ? ' (Custom)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Personalized Message */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-serif font-bold text-slate-800 dark:text-slate-100">
-                    3. Add a Personalized Message <span className="font-normal text-slate-400">(Optional)</span>
+                    {assignableGroups.length > 0 ? '4.' : '3.'} Add a Personalized Message{' '}
+                    <span className="font-normal text-slate-400">(Optional)</span>
                   </label>
                   <span className="text-[10px] font-mono text-slate-400">
                     {personalMessage.length} / 1000
@@ -443,6 +521,11 @@ export default function InviteOthersEmailModal({
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                 <span>{resultMsg.text}</span>
               </div>
+              {resultMsg.existingMemberEmails && resultMsg.existingMemberEmails.length > 0 && (
+                <div className="text-[11px] text-blue-700 dark:text-blue-300 pl-6">
+                  Already on BackStory (sent direct connection request): {resultMsg.existingMemberEmails.join(', ')}
+                </div>
+              )}
               {resultMsg.failedEmails.length > 0 && (
                 <div className="text-[11px] text-amber-700 dark:text-amber-300 pl-6">
                   Could not deliver to: {resultMsg.failedEmails.map((f) => `${f.email} (${f.reason})`).join(', ')}

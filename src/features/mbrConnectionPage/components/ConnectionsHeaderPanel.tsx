@@ -38,7 +38,7 @@ export default function ConnectionsHeaderPanel({
             </div>
             <div className="min-w-0">
               <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                Connections
+                BackStory Connections
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Build, organize, and grow your trusted circle on BackStory.

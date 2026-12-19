@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Home, Compass, Briefcase, GraduationCap, Calendar, Heart, Loader2, ChevronDown, ChevronUp, BookOpen, Images, ChevronLeft, ChevronRight, X, Edit3, Save, Users, UserCheck, UserPlus, Clock, User } from 'lucide-react';
 import { taskApi, mbrStatApi, mbrSettingsApi, resolveMediaUrl, MbrMedia, MbrStat, MbrSettings, isAudioMedia } from '@/src/services/api';
@@ -28,16 +28,89 @@ export interface MbrProfilePanelProps {
   enableHeaderStoryLink?: boolean;
   defaultCollapseIntro?: boolean;
   defaultCollapseDetails?: boolean;
+  ignoreCollapseStorage?: boolean;
   clampIntroduction?: boolean;
   maxIntroLines?: number;
   /** Short-circuits per-card viewer/connection/privacy lookups on the public feed */
   publicFeedMode?: boolean;
   /** Optional pre-fetched credit exhaustion flag from parent list (avoids N per-card /mbr-accts calls) */
   hasExhaustedCredits?: boolean;
+  /** Optional pre-resolved author->viewer assigned group ID from parent (avoids duplicate connection lookups) */
+  assignedGrpId?: string | null;
 }
 
 export type SbMbrProfilePanelProps = MbrProfilePanelProps;
 export type mbrProfilePanelProps = MbrProfilePanelProps;
+
+const PROFILE_SWR_TTL_MS = 60_000;
+
+interface CachedProfilePanelData {
+  ts: number;
+  profile?: any;
+  mbrStat?: MbrStat | null;
+  settings?: MbrSettings | null;
+}
+
+function readProfilePanelCache(mbrId?: string | null): CachedProfilePanelData | null {
+  if (!mbrId) return null;
+  try {
+    const raw = sessionStorage.getItem(`sb_profile_panel_cache_${mbrId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedProfilePanelData;
+    if (!parsed || Date.now() - (parsed.ts || 0) > PROFILE_SWR_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeProfilePanelCache(mbrId: string, patch: Partial<CachedProfilePanelData>): void {
+  if (!mbrId) return;
+  try {
+    const existing = readProfilePanelCache(mbrId) || { ts: Date.now() };
+    const next: CachedProfilePanelData = {
+      ...existing,
+      ...patch,
+      ts: Date.now()
+    };
+    sessionStorage.setItem(`sb_profile_panel_cache_${mbrId}`, JSON.stringify(next));
+  } catch {}
+}
+
+function readProfilePrivsCache(viewerId?: string | null, targetMbrId?: string | null): boolean | null {
+  if (!targetMbrId) return null;
+  try {
+    const raw = sessionStorage.getItem(`sb_profile_privs_cache_${viewerId || 'anon'}_${targetMbrId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { ts: number; allowed: boolean };
+    if (!parsed || Date.now() - (parsed.ts || 0) > PROFILE_SWR_TTL_MS) return null;
+    return typeof parsed.allowed === 'boolean' ? parsed.allowed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeProfilePrivsCache(viewerId: string | null | undefined, targetMbrId: string, allowed: boolean): void {
+  if (!targetMbrId) return;
+  try {
+    sessionStorage.setItem(
+      `sb_profile_privs_cache_${viewerId || 'anon'}_${targetMbrId}`,
+      JSON.stringify({ ts: Date.now(), allowed })
+    );
+  } catch {}
+}
+
+// Deduplicate concurrent getMemberById requests across parent + MbrProfilePanel
+const inflightMemberById = new Map<string, Promise<any>>();
+function getDeduplicatedMemberById(targetId: string): Promise<any> {
+  const existing = inflightMemberById.get(targetId);
+  if (existing) return existing;
+  const p = taskApi.getMemberById(targetId).finally(() => {
+    inflightMemberById.delete(targetId);
+  });
+  inflightMemberById.set(targetId, p);
+  return p;
+}
 
 let cachedGlobalGroupsPromise: Promise<any[]> | null = null;
 function getCachedGroupsGlobal(): Promise<any[]> {
@@ -67,30 +140,64 @@ function MbrProfilePanelBase({
   enableHeaderStoryLink = false,
   defaultCollapseIntro = false,
   defaultCollapseDetails = false,
+  ignoreCollapseStorage = false,
   clampIntroduction = false,
   maxIntroLines = 8,
   publicFeedMode = false,
   hasExhaustedCredits: propHasExhaustedCredits,
+  assignedGrpId: propAssignedGrpId,
 }: MbrProfilePanelProps) {
 
-  const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<any>(propProfile || null);
+  const initialTargetMbrId = propProfile?.mbrId || memberId || null;
+  const initialSwrCache = useMemo(
+    () => (isSandbox ? null : readProfilePanelCache(initialTargetMbrId)),
+    [isSandbox, initialTargetMbrId]
+  );
+
+  const [loading, setLoading] = useState<boolean>(() => !propProfile && !initialSwrCache?.profile);
+  const [profile, setProfile] = useState<any>(() => {
+    const base = propProfile || initialSwrCache?.profile || null;
+    if (!base) return null;
+    const cachedPic = base.mbrId ? sessionStorage.getItem(`session_pic_${base.mbrId}`) : null;
+    return {
+      ...base,
+      mbrProfilePic: resolveMediaUrl(cachedPic || base.mbrProfilePic || base.avatarUrl)
+    };
+  });
   const [settings, setSettings] = useState<MbrSettings | null>(() => {
-    if (propProfile?.mbrSettings) return propProfile.mbrSettings;
+    if (propProfile?.mbrSettings !== undefined) return propProfile.mbrSettings;
+    if (initialSwrCache?.settings !== undefined) return initialSwrCache.settings;
     return null;
   });
-  const [settingsLoaded, setSettingsLoaded] = useState<boolean>(Boolean(propProfile?.mbrSettings));
+  const [settingsLoaded, setSettingsLoaded] = useState<boolean>(
+    Boolean(propProfile?.mbrSettings !== undefined || initialSwrCache?.settings !== undefined)
+  );
   const [galleryItems, setGalleryItems] = useState<MbrMedia[]>([]);
-  const [mbrStat, setMbrStat] = useState<MbrStat | null>(null);
+  const [mbrStat, setMbrStat] = useState<MbrStat | null>(() => initialSwrCache?.mbrStat ?? null);
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
   const [requestSent, setRequestSent] = useState<boolean>(propIsRequestSent ?? false);
   const [currentGalleryIndex, setCurrentGalleryIndex] = useState(0);
 
-  // Resolved viewer member ID
-  const [resolvedViewerId, setResolvedViewerId] = useState<string | null>(propViewerMbrId || null);
+  // Track which memberId has already initiated stats/settings/gallery fetches to prevent double-fetch when propProfile hydrates
+  const fetchedAuxForMbrIdRef = useRef<string | null>(null);
+  const fetchedGalleryForMbrIdRef = useRef<string | null>(null);
+
+  // Resolved viewer member ID (resolve synchronously from sessionStorage to avoid extra render & effect re-run)
+  const [resolvedViewerId, setResolvedViewerId] = useState<string | null>(() => {
+    if (propViewerMbrId) return propViewerMbrId;
+    try {
+      const storedMbr = sessionStorage.getItem('sb_current_mbr');
+      if (storedMbr) {
+        const parsed = JSON.parse(storedMbr);
+        if (parsed?.mbrId) return parsed.mbrId;
+      }
+    } catch {}
+    return null;
+  });
+  // Skip /mbr-accts credit check when Read Story button is hidden or flag is supplied by parent
   const { isExhausted: hookExhaustedCredits } = useMemberCredits(
-    propHasExhaustedCredits !== undefined ? undefined : (resolvedViewerId || undefined)
+    !showReadStoryButton || propHasExhaustedCredits !== undefined ? undefined : (resolvedViewerId || undefined)
   );
   const hasExhaustedCredits = propHasExhaustedCredits !== undefined ? propHasExhaustedCredits : hookExhaustedCredits;
   const [showExhaustedCreditsModal, setShowExhaustedCreditsModal] = useState(false);
@@ -199,7 +306,8 @@ function MbrProfilePanelBase({
       setRequestSent(propIsRequestSent);
       return;
     }
-    if (!showConnectButton) return;
+    // Skip /mbr-contacts lookup when connect button is hidden or viewer is already connected
+    if (!showConnectButton || resolvedIsConnected || propIsConnected === true) return;
 
     const targetMbrId = profile?.mbrId || memberId;
     if (!targetMbrId || !resolvedViewerId || targetMbrId === resolvedViewerId) return;
@@ -248,7 +356,7 @@ function MbrProfilePanelBase({
     return () => {
       isMounted = false;
     };
-  }, [propIsRequestSent, profile?.mbrId, memberId, resolvedViewerId, isSandbox]);
+  }, [propIsRequestSent, profile?.mbrId, memberId, resolvedViewerId, isSandbox, showConnectButton, resolvedIsConnected, propIsConnected]);
 
   const loggedInUserId = useMemo(() => {
     try {
@@ -270,7 +378,10 @@ function MbrProfilePanelBase({
   }, [memberId, propProfile, resolvedViewerId, profile?.mbrId, profile?.userId, loggedInUserId]);
 
   // Profile group privileges state (governs whether viewer can view this profile)
-  const [profileGroupPrivsAllowed, setProfileGroupPrivsAllowed] = useState<boolean>(true);
+  const [profileGroupPrivsAllowed, setProfileGroupPrivsAllowed] = useState<boolean>(() => {
+    const cached = readProfilePrivsCache(resolvedViewerId, initialTargetMbrId);
+    return cached !== null ? cached : true;
+  });
 
   // Evaluate mbrProfileGroupPrivs for viewer
   useEffect(() => {
@@ -290,56 +401,64 @@ function MbrProfilePanelBase({
       return;
     }
 
+    const cachedPrivs = readProfilePrivsCache(resolvedViewerId, targetMbrId);
+    if (cachedPrivs !== null) {
+      setProfileGroupPrivsAllowed(cachedPrivs);
+    }
+
     let isCancelled = false;
 
     const checkProfilePrivileges = async () => {
       try {
-        let authorPrivs: any[] = [];
-        if (!isSandbox && !targetMbrId.startsWith('sandbox-')) {
-          authorPrivs = await taskApi.getMemberProfileGroupPrivs({ mbrId: targetMbrId }).catch(() => []);
-        } else {
-          const saved = sessionStorage.getItem(`sandbox_profile_privs_${targetMbrId}`);
-          if (saved) {
-            try { authorPrivs = JSON.parse(saved); } catch {}
-          }
-        }
+        // Batch independent lookups in parallel (and reuse parent's assignedGrpId when provided)
+        const needConnLookup = propAssignedGrpId === undefined && Boolean(resolvedViewerId && targetMbrId);
+        const [authorPrivs, globals, authorConns] = await Promise.all([
+          !isSandbox && !targetMbrId.startsWith('sandbox-')
+            ? taskApi.getMemberProfileGroupPrivs({ mbrId: targetMbrId }).catch(() => [])
+            : Promise.resolve((() => {
+                try {
+                  const saved = sessionStorage.getItem(`sandbox_profile_privs_${targetMbrId}`);
+                  return saved ? JSON.parse(saved) : [];
+                } catch {
+                  return [];
+                }
+              })()),
+          getCachedGroupsGlobal().catch(() => []),
+          needConnLookup
+            ? taskApi.getMemberConnections({
+                mbrId: targetMbrId,
+                connectedMbrId: resolvedViewerId!
+              }).catch(() => [])
+            : Promise.resolve([])
+        ]);
 
         if (!authorPrivs || authorPrivs.length === 0) {
-          if (!isCancelled) setProfileGroupPrivsAllowed(false);
+          if (!isCancelled) {
+            setProfileGroupPrivsAllowed(false);
+            writeProfilePrivsCache(resolvedViewerId, targetMbrId, false);
+          }
           return;
         }
 
-        let publicGrpId: string | null = null;
-        try {
-          const globals = await getCachedGroupsGlobal();
-          const pub = globals.find(g => g.grpName?.toLowerCase() === 'public');
-          if (pub) publicGrpId = pub.grpId;
-        } catch {}
-        if (!publicGrpId) publicGrpId = '13efcbad-d840-44ad-9b50-d6d2218e5cac';
+        const pub = globals.find(g => g.grpName?.toLowerCase() === 'public');
+        const publicGrpId = pub?.grpId || '13efcbad-d840-44ad-9b50-d6d2218e5cac';
 
-        let assignedGrpIds: string[] = [];
-        if (resolvedViewerId && targetMbrId) {
-          try {
-            const authorConns = await taskApi.getMemberConnections({
-              mbrId: targetMbrId,
-              connectedMbrId: resolvedViewerId
-            }).catch(() => []);
-
-            if (authorConns && authorConns.length > 0) {
-              for (const conn of authorConns) {
-                const authorConnGrps = await taskApi.getMemberConnectionGrps({
-                  connectionId: conn.mbrConnectionId
-                }).catch(() => []);
-                if (authorConnGrps && authorConnGrps.length > 0) {
-                  for (const cg of authorConnGrps) {
-                    if (cg.grpId && !assignedGrpIds.includes(cg.grpId)) {
-                      assignedGrpIds.push(cg.grpId);
-                    }
-                  }
-                }
+        const assignedGrpIds: string[] = [];
+        if (propAssignedGrpId) {
+          assignedGrpIds.push(propAssignedGrpId);
+        } else if (needConnLookup && authorConns && authorConns.length > 0) {
+          const allConnGrps = await Promise.all(
+            authorConns.map((conn: any) =>
+              taskApi.getMemberConnectionGrps({ connectionId: conn.mbrConnectionId }).catch(() => [])
+            )
+          );
+          for (const grpList of allConnGrps) {
+            for (const cg of grpList || []) {
+              if (cg.grpId && !assignedGrpIds.includes(cg.grpId)) {
+                assignedGrpIds.push(cg.grpId);
               }
             }
-          } catch {}
+          }
         }
 
         let hasAccess = false;
@@ -347,7 +466,7 @@ function MbrProfilePanelBase({
 
         if (assignedGrpIds.length > 0) {
           for (const grpId of assignedGrpIds) {
-            const assignedPriv = authorPrivs.find(p => p.grpId === grpId);
+            const assignedPriv = authorPrivs.find((p: any) => p.grpId === grpId);
             if (assignedPriv) {
               const val = (assignedPriv.privValueCd || '').toUpperCase();
               if (val === 'READ' || val === 'WRITE' || val === 'VIEW' || val.includes('VIEW') || val.includes('COMMENT')) {
@@ -363,7 +482,7 @@ function MbrProfilePanelBase({
         if (!hasAccess && !hasDenial && publicGrpId) {
           const allowPublic = propProfile?.mbrSettingsAllowPublicFlag ?? propProfile?.mbrSettings?.mbrSettingsAllowPublicFlag ?? settings?.mbrSettingsAllowPublicFlag ?? true;
           if (allowPublic) {
-            const pubPriv = authorPrivs.find(p => p.grpId === publicGrpId);
+            const pubPriv = authorPrivs.find((p: any) => p.grpId === publicGrpId);
             if (pubPriv) {
               const val = (pubPriv.privValueCd || '').toUpperCase();
               if (val === 'READ' || val === 'WRITE' || val === 'VIEW' || val.includes('VIEW') || val.includes('COMMENT')) {
@@ -375,6 +494,7 @@ function MbrProfilePanelBase({
 
         if (!isCancelled) {
           setProfileGroupPrivsAllowed(hasAccess);
+          writeProfilePrivsCache(resolvedViewerId, targetMbrId, hasAccess);
         }
       } catch (err) {
         console.warn("Error evaluating profile group privileges in MbrProfilePanel:", err);
@@ -387,7 +507,7 @@ function MbrProfilePanelBase({
     return () => {
       isCancelled = true;
     };
-  }, [profile?.mbrId, memberId, resolvedViewerId, isSelf, isSandbox]);
+  }, [profile?.mbrId, memberId, resolvedViewerId, isSelf, isSandbox, propAssignedGrpId, publicFeedMode]);
 
   // --- PHOTO DESCRIPTION EDIT STATE ---
   const [isEditingDescription, setIsEditingDescription] = useState(false);
@@ -396,6 +516,7 @@ function MbrProfilePanelBase({
 
   // Session storage state for introduction accordion panel collapse persistence
   const [isIntroCollapsed, setIsIntroCollapsed] = useState<boolean>(() => {
+    if (ignoreCollapseStorage) return defaultCollapseIntro;
     const key = (propProfile?.mbrId || memberId) ? `author_intro_collapsed_${propProfile?.mbrId || memberId}` : 'author_intro_collapsed';
     const saved = sessionStorage.getItem(key);
     if (saved !== null) {
@@ -407,14 +528,17 @@ function MbrProfilePanelBase({
   const toggleIntroAccordion = () => {
     setIsIntroCollapsed((prev) => {
       const nextState = !prev;
-      const key = profile?.mbrId ? `author_intro_collapsed_${profile.mbrId}` : 'author_intro_collapsed';
-      sessionStorage.setItem(key, String(nextState));
+      if (!ignoreCollapseStorage) {
+        const key = profile?.mbrId ? `author_intro_collapsed_${profile.mbrId}` : 'author_intro_collapsed';
+        sessionStorage.setItem(key, String(nextState));
+      }
       return nextState;
     });
   };
 
   // Session storage state for profile details accordion panel collapse persistence
   const [isDetailsCollapsed, setIsDetailsCollapsed] = useState<boolean>(() => {
+    if (ignoreCollapseStorage) return defaultCollapseDetails;
     const key = (propProfile?.mbrId || memberId) ? `author_details_collapsed_${propProfile?.mbrId || memberId}` : 'author_details_collapsed';
     const saved = sessionStorage.getItem(key);
     if (saved !== null) {
@@ -426,36 +550,52 @@ function MbrProfilePanelBase({
   const toggleDetailsAccordion = () => {
     setIsDetailsCollapsed((prev) => {
       const nextState = !prev;
-      const key = profile?.mbrId ? `author_details_collapsed_${profile.mbrId}` : 'author_details_collapsed';
-      sessionStorage.setItem(key, String(nextState));
+      if (!ignoreCollapseStorage) {
+        const key = profile?.mbrId ? `author_details_collapsed_${profile.mbrId}` : 'author_details_collapsed';
+        sessionStorage.setItem(key, String(nextState));
+      }
       return nextState;
     });
   };
 
+  // Reset collapse states when switching members with ignoreCollapseStorage enabled
+  useEffect(() => {
+    if (ignoreCollapseStorage) {
+      setIsIntroCollapsed(defaultCollapseIntro);
+      setIsDetailsCollapsed(defaultCollapseDetails);
+    }
+  }, [memberId, ignoreCollapseStorage, defaultCollapseIntro, defaultCollapseDetails]);
+
   useEffect(() => {
     if (propProfile) {
       const cachedPic = sessionStorage.getItem(`session_pic_${propProfile.mbrId}`);
-      setProfile({
+      const mergedProfile = {
         ...propProfile,
         mbrProfilePic: resolveMediaUrl(cachedPic || propProfile.mbrProfilePic || propProfile.avatarUrl)
-      });
+      };
+      setProfile(mergedProfile);
       if (propProfile.mbrId) {
+        if (!isSandbox) {
+          writeProfilePanelCache(propProfile.mbrId, { profile: mergedProfile });
+        }
         if (Array.isArray(propProfile.mbrProfileMedia)) {
           setGalleryItems(propProfile.mbrProfileMedia);
-        } else {
-          fetchGallery(propProfile.mbrId);
+          fetchedGalleryForMbrIdRef.current = propProfile.mbrId;
         }
+        // Only fetch stats & settings once per memberId (avoids double-fetching when propProfile hydrates after memberId mount)
+        const alreadyFetchedAux = fetchedAuxForMbrIdRef.current === propProfile.mbrId;
         if (propProfile.mbrStat !== undefined) {
           setMbrStat(propProfile.mbrStat);
-        } else {
+        } else if (!alreadyFetchedAux) {
           fetchStats(propProfile.mbrId);
         }
         if (propProfile.mbrSettings !== undefined) {
           setSettings(propProfile.mbrSettings);
           setSettingsLoaded(true);
-        } else {
+        } else if (!alreadyFetchedAux) {
           fetchSettings(propProfile.mbrId);
         }
+        fetchedAuxForMbrIdRef.current = propProfile.mbrId;
       } else {
         setSettingsLoaded(true);
       }
@@ -466,6 +606,15 @@ function MbrProfilePanelBase({
       loadAuthorProfile();
     }
   }, [isSandbox, propProfile, memberId]);
+
+  // Lazily fetch gallery items ONLY when the gallery modal is actually opened
+  useEffect(() => {
+    const targetMbrId = profile?.mbrId || memberId;
+    if (!isGalleryModalOpen || !targetMbrId) return;
+    if (fetchedGalleryForMbrIdRef.current === targetMbrId) return;
+    fetchedGalleryForMbrIdRef.current = targetMbrId;
+    fetchGallery(targetMbrId);
+  }, [isGalleryModalOpen, profile?.mbrId, memberId]);
 
   const fetchSettings = async (targetMbrId: string) => {
     if (!targetMbrId) {
@@ -490,6 +639,7 @@ function MbrProfilePanelBase({
       const s = await mbrSettingsApi.getMemberSettings(realMbrId);
       if (s) {
         setSettings(s);
+        writeProfilePanelCache(realMbrId, { settings: s });
       } else {
         setSettings(null);
       }
@@ -517,6 +667,7 @@ function MbrProfilePanelBase({
       const stat = await mbrStatApi.getMemberStatByMbrId(realMbrId);
       if (stat) {
         setMbrStat(stat);
+        writeProfilePanelCache(realMbrId, { mbrStat: stat });
       } else {
         setMbrStat(null);
       }
@@ -536,8 +687,20 @@ function MbrProfilePanelBase({
   };
 
   const loadProfileById = async (targetId: string) => {
-    setProfile((prev: any) => (prev && (prev.mbrId === targetId || prev.id === targetId) ? prev : null));
-    setLoading(true);
+    const cached = isSandbox ? null : readProfilePanelCache(targetId);
+    if (cached?.profile) {
+      setProfile(cached.profile);
+      if (cached.mbrStat !== undefined) setMbrStat(cached.mbrStat);
+      if (cached.settings !== undefined) {
+        setSettings(cached.settings);
+        setSettingsLoaded(true);
+      }
+      setLoading(false);
+    } else {
+      setProfile((prev: any) => (prev && (prev.mbrId === targetId || prev.id === targetId) ? prev : null));
+      setLoading(true);
+    }
+
     try {
       const staticM = MEMBER_STORIES.find((m) => m.id === targetId);
       if (staticM) {
@@ -555,16 +718,24 @@ function MbrProfilePanelBase({
         setLoading(false);
         return;
       }
-      const mbr = await taskApi.getMemberById(targetId);
+
+      // Kick off stats & settings in parallel with getMemberById (instead of waiting serially for getMemberById first)
+      const alreadyFetchedAux = fetchedAuxForMbrIdRef.current === targetId;
+      fetchedAuxForMbrIdRef.current = targetId;
+      if (!alreadyFetchedAux) {
+        fetchStats(targetId);
+        fetchSettings(targetId);
+      }
+
+      const mbr = await getDeduplicatedMemberById(targetId);
       if (mbr) {
         const cachedPic = sessionStorage.getItem(`session_pic_${mbr.mbrId}`);
-        setProfile({
+        const resolved = {
           ...mbr,
           mbrProfilePic: resolveMediaUrl(cachedPic || mbr.mbrProfilePic)
-        });
-        fetchGallery(mbr.mbrId);
-        fetchStats(mbr.mbrId);
-        fetchSettings(mbr.mbrId);
+        };
+        setProfile(resolved);
+        writeProfilePanelCache(mbr.mbrId, { profile: resolved });
       }
     } catch (err) {
       console.error("Error loading member profile by ID:", err);
@@ -645,7 +816,6 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
             ...mbr,
             mbrProfilePic: resolveMediaUrl(cachedPic || mbr.mbrProfilePic)
           });
-          fetchGallery(mbr.mbrId);
           fetchStats(mbr.mbrId);
           fetchSettings(mbr.mbrId);
         }

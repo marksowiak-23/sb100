@@ -25,7 +25,6 @@ interface AdCard {
   category: string;
   description: string;
   whyItFits: string;
-  highlights: string[];
   icon: React.ReactNode;
   iconBg: string;
   cardBg: string;
@@ -50,7 +49,6 @@ export default function SponsorsPanel() {
       category: 'High-Attention Audience',
       description: 'Showcase your brand where readers, authors, and families invest real time reflecting on life journeys.',
       whyItFits: 'High-trust, focused reading with zero endless-feed distraction.',
-      highlights: ['Multi-Page Visibility', '94% Read Engagement', 'Zero Clickbait Noise'],
       icon: <Sparkles className="w-5 h-5 text-amber-600" />,
       iconBg: 'bg-amber-50 border-amber-200/80',
       cardBg: 'bg-gradient-to-br from-amber-50/50 via-white to-amber-50/20',
@@ -69,7 +67,6 @@ export default function SponsorsPanel() {
       category: 'Preservation, Travel & Gifts',
       description: 'Ideal for custom binding, photography, ancestry research, and commemorative heirlooms.',
       whyItFits: 'Members are actively converting digital memories into physical gifts and books.',
-      highlights: ['High Purchasing Intent', 'Keepsake Buyers', 'Exclusive Category Lock'],
       icon: <Gift className="w-5 h-5 text-emerald-600" />,
       iconBg: 'bg-emerald-50 border-emerald-200/80',
       cardBg: 'bg-gradient-to-br from-emerald-50/40 via-white to-teal-50/20',
@@ -88,7 +85,6 @@ export default function SponsorsPanel() {
       category: 'Arts, Education & Non-Profit',
       description: 'Sponsor emerging memoirs, intergenerational oral histories, and community storytelling projects.',
       whyItFits: 'Foster lasting goodwill by championing personal history and creative arts.',
-      highlights: ['Authentic Goodwill', 'Local & National Reach', 'Mission Aligned'],
       icon: <HeartHandshake className="w-5 h-5 text-indigo-600" />,
       iconBg: 'bg-indigo-50 border-indigo-200/80',
       cardBg: 'bg-gradient-to-br from-indigo-50/40 via-white to-violet-50/20',
@@ -148,18 +144,6 @@ export default function SponsorsPanel() {
                   {card.description}
                 </p>
               </div>
-            </div>
-
-            {/* Highlights Chips */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {card.highlights.map((item, idx) => (
-                <span
-                  key={idx}
-                  className="text-[9.5px] font-medium text-slate-600 bg-white/80 border border-slate-200/70 px-2 py-0.5 rounded-full"
-                >
-                  {item}
-                </span>
-              ))}
             </div>
 
             {/* Action CTA Button */}

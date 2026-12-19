@@ -14,6 +14,7 @@ import MbrStoryTripsPanel from '@/src/components/mbrStoryTripsPanel';
 import MbrStoryHealthPanel from '@/src/components/mbrStoryHealthPanel';
 import MbrStorySpecialEventsPanel from '@/src/components/mbrStorySpecialEventsPanel';
 import StoryEditorPanel from '@/src/features/mbrAuthorPage/components/StoryEditorPanel';
+import ConnectedMemberStoriesFeed from './ConnectedMemberStoriesFeed';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { taskApi, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP } from '@/src/services/api';
 
@@ -24,8 +25,10 @@ interface CenterColumnProps {
   lockedTopicIds?: string[];
   lockedPanelIds?: string[];
   onClickBack: () => void;
+  onClickReadStory?: (storyId: string, authorMbrId: string) => void;
   connectionGrpName?: string;
   isConnected?: boolean;
+  assignedGrpId?: string | null;
   viewerMbrId?: string | null;
   storyAuthorMbrId?: string;
   previousTab?: string | null;
@@ -108,8 +111,10 @@ export default function CenterColumn({
   lockedTopicIds = [],
   lockedPanelIds = [],
   onClickBack,
+  onClickReadStory,
   connectionGrpName,
   isConnected,
+  assignedGrpId,
   viewerMbrId,
   storyAuthorMbrId,
   previousTab,
@@ -241,19 +246,37 @@ export default function CenterColumn({
 
       {/* --- PROFILE SUMMARY CARD --- */}
       {topicId === 'profile' ? (
-        <MbrProfilePanel
-          memberId={effectiveMemberId}
-          profile={member}
-          isSandbox={false}
-          readOnly={isReadOnly}
-          defaultCollapseIntro={false}
-          defaultCollapseDetails={false}
-          clampIntroduction={false}
-          connectionGrpName={connectionGrpName}
-          isConnected={isConnected}
-          viewerMbrId={viewerMbrId}
-          showReadStoryButton={false}
-        />
+        <>
+          <MbrProfilePanel
+            key={`profile-panel-${effectiveMemberId}`}
+            memberId={effectiveMemberId}
+            profile={member}
+            isSandbox={false}
+            readOnly={isReadOnly}
+            defaultCollapseIntro={!isOwner}
+            defaultCollapseDetails={!isOwner}
+            ignoreCollapseStorage={!isOwner}
+            clampIntroduction={false}
+            connectionGrpName={connectionGrpName}
+            isConnected={isConnected}
+            assignedGrpId={assignedGrpId}
+            viewerMbrId={viewerMbrId}
+            showConnectButton={false}
+            showReadStoryButton={false}
+          />
+
+          {/* Connected Member's Recent Unread Published Stories Feed (5 at a time with infinite scroll) */}
+          {!isOwner && effectiveMemberId && (
+            <ConnectedMemberStoriesFeed
+              authorMbrId={effectiveMemberId}
+              authorProfile={member}
+              viewerMbrId={viewerMbrId}
+              connectionGrpName={connectionGrpName}
+              isConnected={isConnected}
+              onClickReadStory={onClickReadStory}
+            />
+          )}
+        </>
       ) : (
         <MbrProfileBriefPanel
           memberId={effectiveMemberId}

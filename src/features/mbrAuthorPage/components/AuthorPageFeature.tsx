@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import LeftColumn from './LeftColumn';
 import CenterColumn from './CenterColumn';
 import RightColumn from './RightColumn';
@@ -70,19 +70,37 @@ export default function AuthorPageFeature({ isSandbox, onClickBack, onClickAutho
     return false;
   });
 
-  const handleSetActiveSection = (sec: string) => {
+  const handleSetActiveSection = useCallback((sec: string) => {
     setActiveSection(sec);
     try {
       sessionStorage.setItem('sb_author_active_section', sec);
     } catch {}
     window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-  };
+  }, []);
+
+  const [refreshKey, setRefreshKey] = useState<number>(0);
 
   useEffect(() => {
     const handleNavSection = (e: any) => {
-      const targetSec = e?.detail?.section || sessionStorage.getItem('sb_author_active_section');
-      if (targetSec) {
+      if (e?.detail && typeof e.detail.section === 'string') {
+        const targetSec = e.detail.section;
         setActiveSection(targetSec);
+        if (e.detail.refresh) {
+          setRefreshKey((k) => k + 1);
+        }
+        try {
+          if (targetSec) {
+            sessionStorage.setItem('sb_author_active_section', targetSec);
+          } else {
+            sessionStorage.removeItem('sb_author_active_section');
+          }
+        } catch {}
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        return;
+      }
+      const fallbackSec = sessionStorage.getItem('sb_author_active_section');
+      if (fallbackSec) {
+        setActiveSection(fallbackSec);
         window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
       }
     };
@@ -103,15 +121,15 @@ export default function AuthorPageFeature({ isSandbox, onClickBack, onClickAutho
 
   return (
     <div className="w-full relative space-y-4 lg:space-y-0">
-      {/* Mobile View: How-To Card & Mobile Menu Bar (mounted ONLY on < lg viewports) */}
+      {/* Mobile View: Mobile Menu Bar (snapped to bottom edge of header) & How-To Card (mounted ONLY on < lg viewports) */}
       {!isDesktop && (
         <>
-          <AuthorHowToCard />
-
           <AuthorMobileMenuBar
             activeSection={activeSection}
             setActiveSection={handleSetActiveSection}
           />
+
+          <AuthorHowToCard />
         </>
       )}
 
@@ -146,7 +164,7 @@ export default function AuthorPageFeature({ isSandbox, onClickBack, onClickAutho
         )}
 
         {/* Center Column Content */}
-        <div className="lg:col-span-6 p-1 lg:p-0 rounded-3xl">
+        <div key={refreshKey} className="lg:col-span-6 p-1 lg:p-0 rounded-3xl">
           <CenterColumn
             isSandbox={isSandbox}
             activeSection={activeSection}
@@ -160,7 +178,11 @@ export default function AuthorPageFeature({ isSandbox, onClickBack, onClickAutho
 
         {/* Right Column Sidebar */}
         <div className="lg:col-span-3">
-          <RightColumn onOpenPhotoBook={onOpenPhotoBook} onOpenStoryBookGenerator={onOpenStoryBookGenerator} />
+          <RightColumn
+            isDesktop={isDesktop}
+            onOpenPhotoBook={onOpenPhotoBook}
+            onOpenStoryBookGenerator={onOpenStoryBookGenerator}
+          />
         </div>
 
       </div>

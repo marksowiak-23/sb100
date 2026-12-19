@@ -28,11 +28,15 @@ import {
   Compass,
   Check,
   Globe,
+  IdCard,
+  ChevronRight,
+  Feather,
   NotebookPen,
   Coffee
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import { INFOCARD_MENU_ITEMS } from './InfoCardIndexPanel';
 import { taskApi, Topic, Cd, MbrStory } from '@/src/services/api';
 
 const DEFAULT_CATEGORIES: Partial<Cd>[] = [
@@ -278,6 +282,7 @@ export default function AuthorMobileMenuBar({
 }: AuthorMobileMenuBarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [showChooseTopicOverlay, setShowChooseTopicOverlay] = useState(false);
+  const [isInfoCardOpen, setIsInfoCardOpen] = useState(false);
   const [dbTopics, setDbTopics] = useState<Topic[]>(DEFAULT_TOPICS_LIST);
   const [categories, setCategories] = useState<Partial<Cd>[]>(DEFAULT_CATEGORIES);
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
@@ -412,17 +417,18 @@ export default function AuthorMobileMenuBar({
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+        setIsInfoCardOpen(false);
       }
     }
-    if (isOpen) {
+    if (isOpen || isInfoCardOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isOpen]);
+  }, [isOpen, isInfoCardOpen]);
 
-  // Allow other panels (e.g. AuthorSelectTopicPanel) to scroll to top, expand the mobile Story Index menu, and pulse a Choose your Topic overlay
+  // Allow other panels to scroll to top, expand the mobile Story Index menu, and pulse a Choose your Topic overlay
   useEffect(() => {
     let expandTimer: ReturnType<typeof setTimeout> | null = null;
     let settleScrollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -492,29 +498,6 @@ export default function AuthorMobileMenuBar({
 
   const activeSecStr = (activeSection || '').trim().toLowerCase();
 
-  // Find active topic details
-  const matchedActiveTopic = activeSecStr
-    ? dbTopics.find(t => 
-        (t.topicName && t.topicName.toLowerCase() === activeSecStr) ||
-        (t.topicFullName && t.topicFullName.toLowerCase() === activeSecStr) ||
-        (t.topicId && t.topicId.toLowerCase() === activeSecStr) ||
-        (activeSecStr === 'family' && t.topicName?.toLowerCase() === 'family') ||
-        (activeSecStr === 'profile' && t.topicName?.toLowerCase() === 'profile') ||
-        (activeSecStr === 'residencies' && t.topicName?.toLowerCase() === 'residencies') ||
-        ((activeSecStr === 'hobbies' || activeSecStr === 'activities') && t.topicName?.toLowerCase() === 'activities')
-      )
-    : undefined;
-
-  const activeLabel = activeSecStr
-    ? (matchedActiveTopic?.topicFullName || matchedActiveTopic?.topicName || activeSection)
-    : '';
-  const { icon: ActiveIcon, colorClass: activeColorClass } = activeSecStr
-    ? getTopicIconDetails(
-        matchedActiveTopic?.topicName || activeSection,
-        matchedActiveTopic?.topicFullName
-      )
-    : { icon: BookOpen, colorClass: 'text-blue-600 dark:text-blue-400' };
-
   // Sort categories by cdSortOrder
   const sortedCategories = [...categories].sort((a, b) => {
     const orderA = a.cdSortOrder ?? 999;
@@ -528,6 +511,7 @@ export default function AuthorMobileMenuBar({
   const knownCatCodes = new Set(sortedCategories.map(c => (c.cdValue || '').toUpperCase()));
 
   dbTopics.forEach(topic => {
+    if ((topic.topicName || '').trim().toLowerCase() === 'profile') return;
     const catCode = (topic.topicCategoryCd || 'OTHER').toUpperCase();
     const targetKey = knownCatCodes.has(catCode) ? catCode : 'OTHER';
     const list = topicsByCategory.get(targetKey) || [];
@@ -557,48 +541,107 @@ export default function AuthorMobileMenuBar({
     setActiveSection(topicKey);
     setShowChooseTopicOverlay(false);
     setIsOpen(false);
+    setIsInfoCardOpen(false);
+  };
+
+  const handleSelectInfoCard = (infoCardId: string) => {
+    setActiveSection(infoCardId);
+    setShowChooseTopicOverlay(false);
+    setIsOpen(false);
+    setIsInfoCardOpen(false);
+  };
+
+  const isStoryEditorDisplayed = Boolean(activeSecStr) && !activeSecStr.startsWith('infocard:');
+
+  const handleGoAuthorHome = () => {
+    try {
+      sessionStorage.removeItem('sb_author_active_section');
+    } catch {}
+    setShowChooseTopicOverlay(false);
+    setIsOpen(false);
+    setIsInfoCardOpen(false);
+    setActiveSection('');
   };
 
   return (
-    <div ref={menuRef} className={`block lg:hidden w-full relative z-30 ${className}`}>
-      {/* Mobile Menu Bar Container */}
-      <div className="bg-[#FDFCFB] dark:bg-slate-900 border border-[#EFECE7] dark:border-slate-800 rounded-2xl p-2.5 sm:p-3 shadow-xs relative overflow-hidden group">
+    <div
+      ref={menuRef}
+      className={`block lg:hidden sticky top-16 z-30 -mt-2.5 sm:-mt-6 md:-mt-8 -mx-1.5 sm:-mx-4 md:-mx-12 w-[calc(100%+0.75rem)] sm:w-[calc(100%+2rem)] md:w-[calc(100%+6rem)] ${className}`}
+    >
+      {/* Mobile Menu Bar Container (snapped to bottom edge of sticky header) */}
+      <div className="bg-gradient-to-r from-[#EFECE4] via-[#EEF1F7] to-[#E9EFF8] dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 border-b border-x border-[#DDD6C9] dark:border-slate-700 rounded-b-2xl rounded-t-none px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm relative overflow-hidden group">
         {/* Top Accent Line */}
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-60 group-hover:opacity-100 transition-opacity" />
 
-        <div className="flex items-center justify-between gap-2">
-          {/* Index Menu Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsOpen(!isOpen);
-              if (isOpen) setShowChooseTopicOverlay(false);
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
-              isOpen
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-            }`}
-            aria-expanded={isOpen}
-            aria-label="Story Index Menu"
-          >
-            <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>Index</span>
-            {isOpen ? (
-              <ChevronUp className="w-3.5 h-3.5 ml-0.5 opacity-70" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 ml-0.5 opacity-70" />
-            )}
-          </button>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Story Index Menu Button */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isOpen;
+                setIsOpen(next);
+                if (next) setIsInfoCardOpen(false);
+                if (!next) setShowChooseTopicOverlay(false);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
+                isOpen
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
+                  : 'bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 shadow-2xs'
+              }`}
+              aria-expanded={isOpen}
+              aria-label="Story Index Menu"
+            >
+              <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>Story Index</span>
+              {isOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              )}
+            </button>
 
-          {/* Active Section Indicator (shown only once a topic is selected) */}
-          {activeLabel && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 rounded-xl min-w-0">
-              <ActiveIcon className={`w-3.5 h-3.5 ${activeColorClass} shrink-0`} />
-              <span className="text-xs font-serif font-medium text-slate-700 dark:text-slate-300 truncate max-w-[160px] sm:max-w-none">
-                {activeLabel}
-              </span>
-            </div>
+            {/* InfoCard Index Menu Button */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isInfoCardOpen;
+                setIsInfoCardOpen(next);
+                if (next) {
+                  setIsOpen(false);
+                  setShowChooseTopicOverlay(false);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
+                isInfoCardOpen
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
+                  : 'bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 shadow-2xs'
+              }`}
+              aria-expanded={isInfoCardOpen}
+              aria-label="InfoCard Index Menu"
+            >
+              <IdCard className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>InfoCard Index</span>
+              {isInfoCardOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              )}
+            </button>
+          </div>
+
+          {/* Right-justified Author Home button (displayed when StoryEditorPanel is active) */}
+          {isStoryEditorDisplayed && (
+            <button
+              type="button"
+              onClick={handleGoAuthorHome}
+              title="Back to Author Home"
+              aria-label="Back to Author Home"
+              className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-serif font-bold bg-white/90 dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-all shadow-2xs cursor-pointer active:scale-95 shrink-0"
+            >
+              <Feather className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>Home</span>
+            </button>
           )}
         </div>
 
@@ -773,6 +816,54 @@ export default function AuthorMobileMenuBar({
                       )}
                     </AnimatePresence>
                   </div>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* InfoCard Index Dropdown Menu */}
+        <AnimatePresence>
+          {isInfoCardOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0, marginTop: 0 }}
+              animate={{ opacity: 1, height: 'auto', marginTop: 10 }}
+              exit={{ opacity: 0, height: 0, marginTop: 0 }}
+              transition={{ duration: 0.2, ease: 'easeInOut' }}
+              className="overflow-hidden border-t border-[#DDD6C9] dark:border-slate-700 pt-2.5 max-h-[70vh] overflow-y-auto space-y-1 pr-1"
+            >
+              <div className="flex items-center justify-between px-3 pb-1.5 border-b border-[#DDD6C9]/80 dark:border-slate-700 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span>InfoCard</span>
+              </div>
+
+              {INFOCARD_MENU_ITEMS.map((item) => {
+                const ItemIcon = item.icon;
+                const isActive = activeSecStr === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectInfoCard(item.id)}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-serif transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold shadow-xs'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/80 font-medium'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <ItemIcon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-amber-400 dark:text-amber-600' : item.iconColorClass
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    {isActive ? (
+                      <Check className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    )}
+                  </button>
                 );
               })}
             </motion.div>

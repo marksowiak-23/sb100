@@ -58,7 +58,7 @@ function resolveTopicDescriptor(activeSection: string, currentTopicId?: string):
   key: string;
   renderHeader: (innerClassName: string) => React.ReactNode;
 } {
-  const sec = (activeSection || '').trim().toLowerCase();
+  const sec = (activeSection || '').trim().toLowerCase().replace(/^infocard:/, '');
   const topicId = currentTopicId || sec;
 
   if (!sec) {

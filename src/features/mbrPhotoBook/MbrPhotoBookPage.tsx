@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useDeferredValue, startTransition, lazy, Suspense } from 'react';
 import {
   Camera,
   Plus,
@@ -34,11 +34,24 @@ import {
   ArrowLeft,
   RotateCw,
   Eye,
-  ShieldAlert
+  ShieldAlert,
+  MoreVertical
 } from 'lucide-react';
 import { taskApi, eventApi, mediaApi, MbrMedia, MEDIA_API_BASE_URL, resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import MbrAlbumPrivacyModal from '@/src/components/mbrAlbumPrivacyModal';
+import PhotoBookPageHeaderPanel from './components/PhotoBookPageHeaderPanel';
+import ManagePhotoBookMenu from './components/ManagePhotoBookMenu';
+import PhotoBookQuickActionsCard from './components/PhotoBookQuickActionsCard';
+import PhotoBookMobileMenuBar from './components/PhotoBookMobileMenuBar';
+import PhotoBookHeader from './components/PhotoBookHeader';
+import PhotoBookShareAlbumsBanner from './components/PhotoBookShareAlbumsBanner';
+import PhotoBookSearchToolbar from './components/PhotoBookSearchToolbar';
+import PhotoCard from './components/PhotoCard';
+
+const MbrAlbumPrivacyModal = lazy(() => import('@/src/components/mbrAlbumPrivacyModal'));
+
+const PHOTO_BOOK_CACHE_TTL_MS = 60_000;
+const PHOTO_GRID_BATCH_SIZE = 12;
 
 export interface MbrPhotoBookPageProps {
   isSandbox?: boolean;
@@ -95,6 +108,10 @@ export default function MbrPhotoBookPage({
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [visiblePhotoCount, setVisiblePhotoCount] = useState<number>(PHOTO_GRID_BATCH_SIZE);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const hasLoadedLiveDataRef = useRef<boolean>(false);
   
   // Navigation / view mode: 'albums' | 'albumDetail' | 'allPhotos'
   const [currentView, setCurrentView] = useState<'albums' | 'albumDetail' | 'allPhotos'>('albums');
@@ -103,6 +120,8 @@ export default function MbrPhotoBookPage({
   // Modals
   const [isAlbumModalOpen, setIsAlbumModalOpen] = useState<boolean>(false);
   const [isCoverPickerOpen, setIsCoverPickerOpen] = useState<boolean>(false);
+  const [isAlbumMenuOpen, setIsAlbumMenuOpen] = useState<boolean>(false);
+  const albumHeaderMenuRef = useRef<HTMLDivElement | null>(null);
   const [privacyTargetAlbum, setPrivacyTargetAlbum] = useState<PhotoAlbum | null>(null);
   const [albumPendingDelete, setAlbumPendingDelete] = useState<PhotoAlbum | null>(null);
   const [isDeletingAlbum, setIsDeletingAlbum] = useState<boolean>(false);
@@ -242,10 +261,23 @@ export default function MbrPhotoBookPage({
     return photo.mbrId === effectiveViewer || (viewerId && photo.mbrId === viewerId);
   };
 
-  // Reset multi-select when switching views or albums
+  // Reset multi-select & album header menu when switching views or albums
   useEffect(() => {
     setSelectedPhotoIds(new Set());
+    setIsAlbumMenuOpen(false);
   }, [currentView, selectedAlbumId]);
+
+  // Close album header dot menu when clicking outside
+  useEffect(() => {
+    if (!isAlbumMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (albumHeaderMenuRef.current && !albumHeaderMenuRef.current.contains(event.target as Node)) {
+        setIsAlbumMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isAlbumMenuOpen]);
 
   // --- DATA LOADING ---
   const loadPhotoBookData = async () => {
@@ -281,19 +313,45 @@ export default function MbrPhotoBookPage({
         // Live DB Mode: clear any previous mock albums from sessionStorage
         sessionStorage.removeItem(`sb_photobook_albums_${currentMbrId}`);
         sessionStorage.removeItem(`sb_photobook_photos_${currentMbrId}`);
-        // Live DB Mode: Fetch albums and media concurrently (Zero N+1)
-        const [backendAlbums, allMedia] = await Promise.all([
+
+        // Stale-While-Revalidate cache hydration for instant repeat visits
+        const liveCacheKey = `sb_photobook_live_cache_${currentMbrId}`;
+        let hydratedFromCache = false;
+        try {
+          const cachedRaw = sessionStorage.getItem(liveCacheKey);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (
+              cached &&
+              typeof cached.ts === 'number' &&
+              Date.now() - cached.ts < PHOTO_BOOK_CACHE_TTL_MS &&
+              Array.isArray(cached.albums) &&
+              Array.isArray(cached.photos)
+            ) {
+              setAlbums(cached.albums);
+              setPhotos(cached.photos);
+              hasLoadedLiveDataRef.current = true;
+              hydratedFromCache = true;
+              setLoading(false);
+            }
+          }
+        } catch {}
+
+        // Single-round parallel fetch: albums, ALL album photos in 1 SQL JOIN, and member media
+        const [backendAlbums, allAlbumPhotoRows, allMedia] = await Promise.all([
           taskApi.getMemberAlbums(currentMbrId).catch(() => []),
+          taskApi.getAllMemberAlbumPhotos(currentMbrId).catch(() => null),
           taskApi.getMemberMedia(currentMbrId, { excludeAudio: true }).catch(() => [])
         ]);
 
         const liveAlbums: PhotoAlbum[] = [];
         const livePhotos: PhotoItem[] = [];
+        const albumById = new Map<string, PhotoAlbum>();
 
         // 1. Process relational albums from mbrAlbum
         if (backendAlbums && Array.isArray(backendAlbums) && backendAlbums.length > 0) {
           for (const a of backendAlbums) {
-            liveAlbums.push({
+            const albumObj: PhotoAlbum = {
               id: a.albumId,
               recordId: a.albumId,
               mbrId: a.mbrId,
@@ -302,21 +360,26 @@ export default function MbrPhotoBookPage({
               dateLabel: a.albumDateLabel || '',
               coverPhotoUrl: a.albumCoverPhotoUrl || '',
               createdAt: a.albumCreatedAt || new Date().toISOString()
-            });
+            };
+            liveAlbums.push(albumObj);
+            albumById.set(albumObj.id, albumObj);
           }
         }
 
-        // 2. Fetch album photos concurrently for each album
-        const albumPhotoLinks = await Promise.all(
-          liveAlbums.map((a) => taskApi.getMemberAlbumPhotos(a.id).catch(() => []))
-        );
-
-        // Track media IDs already linked to albums
+        // 2. Process album photos (using batched endpoint result, falling back to per-album only if needed)
         const linkedMediaIds = new Set<string>();
+        let flatAlbumPhotos = allAlbumPhotoRows;
+        if (flatAlbumPhotos === null && liveAlbums.length > 0) {
+          const perAlbum = await Promise.all(
+            liveAlbums.map((a) => taskApi.getMemberAlbumPhotos(a.id).catch(() => []))
+          );
+          flatAlbumPhotos = perAlbum.flat();
+        }
 
-        albumPhotoLinks.forEach((photosInAlbum, idx) => {
-          const album = liveAlbums[idx];
-          for (const ap of photosInAlbum) {
+        if (Array.isArray(flatAlbumPhotos)) {
+          for (const ap of flatAlbumPhotos) {
+            const album = albumById.get(ap.albumId);
+            if (!album) continue;
             linkedMediaIds.add(ap.mbrMediaId);
             livePhotos.push({
               id: ap.albumPhotoId || ap.mbrMediaId,
@@ -335,7 +398,7 @@ export default function MbrPhotoBookPage({
               isCover: ap.isCover || false
             });
           }
-        });
+        }
 
         // 3. Process remaining unlinked media from mbrMedia as general library photos
         for (const m of allMedia) {
@@ -370,12 +433,21 @@ export default function MbrPhotoBookPage({
 
         setAlbums(liveAlbums);
         setPhotos(livePhotos);
+        hasLoadedLiveDataRef.current = true;
+        try {
+          sessionStorage.setItem(
+            liveCacheKey,
+            JSON.stringify({ ts: Date.now(), albums: liveAlbums, photos: livePhotos })
+          );
+        } catch {}
       }
     } catch (err) {
       console.error('Error loading Photo Book data:', err);
-      showToast('Could not load Photo Book data.', 'error');
-      setAlbums([]);
-      setPhotos([]);
+      if (!hasLoadedLiveDataRef.current) {
+        showToast('Could not load Photo Book data.', 'error');
+        setAlbums([]);
+        setPhotos([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -384,6 +456,17 @@ export default function MbrPhotoBookPage({
   useEffect(() => {
     loadPhotoBookData();
   }, [currentMbrId, isSandbox]);
+
+  // Keep SWR live cache synchronized after mutations (create/edit/delete/upload)
+  useEffect(() => {
+    if (isSandbox || !currentMbrId || !hasLoadedLiveDataRef.current) return;
+    try {
+      sessionStorage.setItem(
+        `sb_photobook_live_cache_${currentMbrId}`,
+        JSON.stringify({ ts: Date.now(), albums, photos })
+      );
+    } catch {}
+  }, [albums, photos, isSandbox, currentMbrId]);
 
   // Persist sandbox changes
   const saveSandboxState = (updatedAlbums: PhotoAlbum[], updatedPhotos: PhotoItem[]) => {
@@ -410,8 +493,8 @@ export default function MbrPhotoBookPage({
       list = photos;
     }
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+    if (deferredSearchQuery.trim()) {
+      const q = deferredSearchQuery.toLowerCase();
       list = list.filter(
         (p) =>
           p.title.toLowerCase().includes(q) ||
@@ -422,17 +505,70 @@ export default function MbrPhotoBookPage({
     }
 
     return list;
-  }, [photos, currentView, selectedAlbumId, searchQuery]);
+  }, [photos, currentView, selectedAlbumId, deferredSearchQuery]);
 
-  // Album photo counts & covers
+  // Reset progressive batch window when view, album, or search changes
+  useEffect(() => {
+    setVisiblePhotoCount(PHOTO_GRID_BATCH_SIZE);
+  }, [currentView, selectedAlbumId, deferredSearchQuery]);
+
+  const visibleViewPhotos = useMemo(
+    () => currentViewPhotos.slice(0, visiblePhotoCount),
+    [currentViewPhotos, visiblePhotoCount]
+  );
+
+  // Auto-load next batch of photos incrementally as user scrolls near bottom of the grid
+  useEffect(() => {
+    if (currentView !== 'albumDetail' && currentView !== 'allPhotos') return;
+    if (visiblePhotoCount >= currentViewPhotos.length) return;
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          startTransition(() => {
+            setVisiblePhotoCount((prev) => Math.min(prev + PHOTO_GRID_BATCH_SIZE, currentViewPhotos.length));
+          });
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [currentView, visiblePhotoCount, currentViewPhotos.length]);
+
+  // O(1) album name lookup map for All Photos grid
+  const albumNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of albums) {
+      map.set(a.id, a.name);
+    }
+    return map;
+  }, [albums]);
+
+  // Single-pass O(A + P) album photo counts & covers
   const albumStats = useMemo(() => {
+    const photosByAlbum = new Map<string, { count: number; coverUrl?: string; firstUrl?: string }>();
+    for (const p of photos) {
+      if (!p.albumId) continue;
+      let entry = photosByAlbum.get(p.albumId);
+      if (!entry) {
+        entry = { count: 0, firstUrl: p.url };
+        photosByAlbum.set(p.albumId, entry);
+      }
+      entry.count += 1;
+      if (p.isCover && !entry.coverUrl) {
+        entry.coverUrl = p.url;
+      }
+    }
+
     const stats: Record<string, { count: number; coverUrl?: string }> = {};
     for (const a of albums) {
-      const albumPhotos = photos.filter((p) => p.albumId === a.id);
-      const coverPhoto = albumPhotos.find((p) => p.isCover) || albumPhotos[0];
+      const entry = photosByAlbum.get(a.id);
       stats[a.id] = {
-        count: albumPhotos.length,
-        coverUrl: a.coverPhotoUrl || coverPhoto?.url || '/storybook_book_output.jpg'
+        count: entry?.count || 0,
+        coverUrl: a.coverPhotoUrl || entry?.coverUrl || entry?.firstUrl || '/storybook_book_output.jpg'
       };
     }
     return stats;
@@ -679,17 +815,16 @@ export default function MbrPhotoBookPage({
           albumCoverMediaId: mediaId
         }).catch((err) => console.warn('Failed to update album cover in live DB:', err));
 
-        // Update mbrAlbumPhoto records for this album so isCover is synced in DB
-        const albumPhotos = photos.filter((p) => p.albumId === albumId);
+        // Update only previously covered photo(s) and the newly selected cover photo (at most 2 writes instead of N)
+        const photosToUpdate = photos.filter(
+          (p) => p.albumId === albumId && p.albumPhotoId && (p.isCover || p.id === photo.id)
+        );
         await Promise.all(
-          albumPhotos.map(async (p) => {
-            if (p.albumPhotoId) {
-              const isNowCover = p.id === photo.id;
-              await taskApi.updateMemberAlbumPhoto(p.albumPhotoId, {
-                isCover: isNowCover
-              }).catch(() => {});
-            }
-          })
+          photosToUpdate.map((p) =>
+            taskApi
+              .updateMemberAlbumPhoto(p.albumPhotoId!, { isCover: p.id === photo.id })
+              .catch(() => {})
+          )
         );
       }
 
@@ -1229,11 +1364,11 @@ export default function MbrPhotoBookPage({
 
 
   return (
-    <div className="w-full min-h-screen bg-[#FBF9F5] text-slate-800 pb-24 relative selection:bg-amber-100 selection:text-amber-900">
+    <div className="w-full relative space-y-4 lg:space-y-0 pb-24 selection:bg-amber-100 selection:text-amber-900">
       
       {/* Toast Notification */}
       {toastMsg && (
-        <div className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-serif font-bold transition-all animate-bounce ${
+        <div className={`fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-serif font-bold transition-all animate-bounce ${
           toastMsg.type === 'error'
             ? 'bg-rose-50 border-rose-200 text-rose-800'
             : 'bg-emerald-50 border-emerald-200 text-emerald-900'
@@ -1243,150 +1378,97 @@ export default function MbrPhotoBookPage({
         </div>
       )}
 
-      {/* --- TOP STICKY APP BAR --- */}
-      <header className="sticky top-0 z-30 bg-[#FBF9F5]/90 backdrop-blur-md border-b border-[#EAE5DC] px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-2xs">
-        <div className="flex items-center gap-3">
-          {onClickBack && (
-            <button
-              type="button"
-              onClick={onClickBack}
-              className="p-2 -ml-2 text-slate-500 hover:text-slate-900 hover:bg-slate-200/50 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 text-xs font-serif font-bold"
-              title="Return to Author Page"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back</span>
-            </button>
-          )}
+      {/* --- MOBILE NAVIGATION BAR (Mobile Only, matching Connections Mobile Menu) --- */}
+      <PhotoBookMobileMenuBar
+        currentView={currentView}
+        albumsCount={albums.length}
+        photosCount={photos.length}
+        activeAlbumName={selectedAlbumId && activeAlbum ? activeAlbum.name : undefined}
+        isOwner={isOwner}
+        onSelectAlbums={() => {
+          setCurrentView('albums');
+          setSelectedAlbumId(null);
+        }}
+        onSelectAllPhotos={() => {
+          setCurrentView('allPhotos');
+          setSelectedAlbumId(null);
+        }}
+        onSelectActiveAlbum={() => setCurrentView('albumDetail')}
+        onUploadPhotos={() =>
+          handleOpenUploadModal(currentView === 'albumDetail' && activeAlbum ? activeAlbum.id : undefined)
+        }
+        onCreateAlbum={handleOpenCreateAlbum}
+      />
 
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-amber-800 text-white flex items-center justify-center shadow-xs">
-              <Camera className="w-4 h-4" />
-            </div>
-            <div>
-              <h1 className="font-serif text-base sm:text-lg font-bold text-slate-900 leading-tight">
-                Heirloom Photo Book
-              </h1>
-              <p className="text-[11px] text-slate-500 font-serif hidden sm:block">
-                Preserve, curate, and bind your family's photographic legacy
-              </p>
-            </div>
-          </div>
-        </div>
+      {/* --- 12-COLUMN RESPONSIVE LAYOUT (Matching Connections Page) --- */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
 
-        {/* Header Right Indicator */}
-        {isSandbox && (
-          <div className="flex items-center gap-2">
-            <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-amber-800 bg-amber-100/80 border border-amber-200 px-2.5 py-0.5 rounded-full">
-              Sandbox Mode
-            </span>
-          </div>
-        )}
-      </header>
+        {/* LEFT COLUMN: Brand Header, Navigation Menu & Quick Actions (Desktop Only) */}
+        <aside className="hidden lg:block lg:col-span-3 space-y-6">
+          <PhotoBookPageHeaderPanel />
 
-      {/* --- SUB-NAVIGATION BAR --- */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 pb-2">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[#EAE5DC]">
-          
-          {/* Navigation Pill Tabs */}
-          <div className="flex items-center gap-1 bg-[#F1ECE1] p-1 rounded-2xl border border-[#E3DDD2]">
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentView('albums');
-                setSelectedAlbumId(null);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentView === 'albums'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
-            >
-              <Folder className="w-3.5 h-3.5 text-amber-700" />
-              <span>Albums ({albums.length})</span>
-            </button>
+          <ManagePhotoBookMenu
+            currentView={currentView}
+            selectedAlbumId={selectedAlbumId}
+            albums={albums}
+            photosCount={photos.length}
+            albumStats={albumStats}
+            onSelectAlbums={() => {
+              setCurrentView('albums');
+              setSelectedAlbumId(null);
+            }}
+            onSelectAllPhotos={() => {
+              setCurrentView('allPhotos');
+              setSelectedAlbumId(null);
+            }}
+            onSelectAlbum={(albumId) => {
+              setSelectedAlbumId(albumId);
+              setCurrentView('albumDetail');
+            }}
+          />
 
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentView('allPhotos');
-                setSelectedAlbumId(null);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentView === 'allPhotos'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
-            >
-              <Grid className="w-3.5 h-3.5 text-amber-700" />
-              <span>All Photos ({photos.length})</span>
-            </button>
-
-            {selectedAlbumId && activeAlbum && (
-              <button
-                type="button"
-                onClick={() => setCurrentView('albumDetail')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  currentView === 'albumDetail'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5 text-amber-700" />
-                <span className="truncate max-w-[140px]">{activeAlbum.name}</span>
-              </button>
-            )}
-
-
-          </div>
-
-          {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search photos & stories..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-[#E3DDD2] rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-800/20 font-serif"
+          {isOwner && (
+            <PhotoBookQuickActionsCard
+              isSandbox={isSandbox}
+              onUploadPhotos={() =>
+                handleOpenUploadModal(currentView === 'albumDetail' && activeAlbum ? activeAlbum.id : undefined)
+              }
+              onCreateAlbum={handleOpenCreateAlbum}
             />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+          )}
+        </aside>
 
-      {/* --- MAIN CONTENT AREA --- */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6">
+        {/* RIGHT / MAIN CONTENT AREA */}
+        <main className="lg:col-span-9 min-w-0 space-y-6">
+          <PhotoBookHeader
+            currentView={currentView}
+            photosCount={photos.length}
+            activeAlbumName={activeAlbum?.name}
+            activeAlbumDescription={activeAlbum?.description}
+            onClickBack={onClickBack}
+          />
+
+          {isOwner && currentView !== 'allPhotos' && <PhotoBookShareAlbumsBanner />}
+
+          <PhotoBookSearchToolbar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            currentView={currentView}
+            albumsCount={albums.length}
+            currentPhotosCount={currentViewPhotos.length}
+          />
 
         {loading ? (
           <div className="py-24 text-center space-y-3">
-            <div className="inline-block w-8 h-8 border-3 border-amber-800 border-t-transparent rounded-full animate-spin" />
+            <div className="inline-block w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin" />
             <p className="font-serif text-sm text-slate-500">Retrieving photo albums and heirloom memories...</p>
           </div>
         ) : (
           <>
             {/* VIEW 1: ALBUMS OVERVIEW */}
             {currentView === 'albums' && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="font-serif text-lg font-bold text-slate-900">
-                      Your Photo Albums
-                    </h2>
-                    <p className="font-serif text-xs text-slate-500">
-                      Curated collections arranged by era, journey, or family chapter
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                   {/* Create New Album Action Card */}
                   {isOwner && (
                     <div
@@ -1558,42 +1640,15 @@ export default function MbrPhotoBookPage({
 
                   {/* Album Toolbar Buttons */}
                   <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                    {isOwner && currentViewPhotos.length > 0 && (
+                    {isOwner ? (
                       <button
                         type="button"
-                        onClick={
-                          selectedPhotoIds.size === currentViewPhotos.length
-                            ? deselectAllPhotos
-                            : selectAllCurrentPhotos
-                        }
-                        className="flex-1 md:flex-initial px-3 py-2 bg-[#FAF8F5] hover:bg-[#F2ECE1] text-slate-700 border border-[#E3DDD2] rounded-xl text-xs font-serif font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        onClick={() => handleOpenUploadModal(activeAlbum.id)}
+                        className="flex-1 md:flex-initial px-3.5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-serif font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <CheckSquare className="w-3.5 h-3.5 text-amber-800" />
-                        <span>{selectedPhotoIds.size === currentViewPhotos.length ? 'Deselect All' : 'Select All'}</span>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Add Photos</span>
                       </button>
-                    )}
-
-                    {isOwner ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenUploadModal(activeAlbum.id)}
-                          className="flex-1 md:flex-initial px-3.5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-serif font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>Add Photos</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setIsCoverPickerOpen(true)}
-                          className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-[#E3DDD2] rounded-xl text-xs font-serif font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          title="Replace Album Cover Photo"
-                        >
-                          <Camera className="w-3.5 h-3.5 text-amber-800" />
-                          <span>Change Cover</span>
-                        </button>
-                      </>
                     ) : (
                       <span className="text-[10px] font-serif font-bold text-amber-900 bg-amber-100 border border-amber-200/80 px-2.5 py-1 rounded-xl">
                         Viewing Album
@@ -1616,34 +1671,84 @@ export default function MbrPhotoBookPage({
                     </button>
 
                     {isOwner && (
-                      <>
+                      <div ref={albumHeaderMenuRef} className="relative">
                         <button
                           type="button"
-                          onClick={() => setPrivacyTargetAlbum(activeAlbum)}
-                          className="p-2 text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-xl transition-all cursor-pointer"
-                          title="Album Privacy Settings"
+                          onClick={() => setIsAlbumMenuOpen((prev) => !prev)}
+                          className={`p-2 rounded-xl border transition-all cursor-pointer ${
+                            isAlbumMenuOpen
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                              : 'bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border-[#E3DDD2]'
+                          }`}
+                          aria-expanded={isAlbumMenuOpen}
+                          aria-haspopup="menu"
+                          aria-label="Album options"
+                          title="Album Options"
                         >
-                          <ShieldAlert className="w-4 h-4" />
+                          <MoreVertical className="w-4 h-4" />
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditAlbum(activeAlbum)}
-                          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all cursor-pointer"
-                          title="Edit Album Information"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
+                        {isAlbumMenuOpen && (
+                          <div
+                            role="menu"
+                            className="absolute right-0 mt-2 w-48 bg-white border border-[#E3DDD2] rounded-2xl shadow-xl py-1.5 z-30"
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setIsAlbumMenuOpen(false);
+                                setIsCoverPickerOpen(true);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-serif font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            >
+                              <Camera className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                              <span>Change Cover</span>
+                            </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDeleteAlbumDialog(activeAlbum)}
-                          className="p-2 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-all cursor-pointer"
-                          title="Delete Album"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setIsAlbumMenuOpen(false);
+                                setPrivacyTargetAlbum(activeAlbum);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-serif font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            >
+                              <ShieldAlert className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                              <span>Privacy Settings</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setIsAlbumMenuOpen(false);
+                                handleOpenEditAlbum(activeAlbum);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-serif font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              <span>Edit Album</span>
+                            </button>
+
+                            <div className="my-1 border-t border-[#EFECE7]" />
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setIsAlbumMenuOpen(false);
+                                handleOpenDeleteAlbumDialog(activeAlbum);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-serif font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                              <span>Delete Album</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1674,10 +1779,12 @@ export default function MbrPhotoBookPage({
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {currentViewPhotos.map((photo, idx) => (
+                  <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {visibleViewPhotos.map((photo, idx) => (
                       <PhotoCard
                         key={photo.id}
+                        index={idx}
                         photo={photo}
                         isSelected={isOwner && selectedPhotoIds.has(photo.id)}
                         onToggleSelect={isOwner ? (e) => togglePhotoSelection(photo.id, e) : undefined}
@@ -1689,6 +1796,28 @@ export default function MbrPhotoBookPage({
                       />
                     ))}
                   </div>
+                  {visiblePhotoCount < currentViewPhotos.length && (
+                    <div ref={loadMoreSentinelRef} className="py-5 flex flex-col items-center gap-2.5">
+                      <div className="inline-flex items-center gap-2 text-xs font-serif text-slate-500">
+                        <span className="inline-block w-3.5 h-3.5 border-2 border-amber-700 border-t-transparent rounded-full animate-spin" />
+                        <span>
+                          Showing {visibleViewPhotos.length} of {currentViewPhotos.length} photos...
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startTransition(() => {
+                            setVisiblePhotoCount((prev) => Math.min(prev + PHOTO_GRID_BATCH_SIZE, currentViewPhotos.length));
+                          })
+                        }
+                        className="px-4 py-2 rounded-xl bg-white border border-[#EAE5DC] hover:border-amber-400 text-xs font-serif font-bold text-slate-700 shadow-2xs cursor-pointer"
+                      >
+                        Load More Photos
+                      </button>
+                    </div>
+                  )}
+                  </>
                 )}
               </div>
             )}
@@ -1707,20 +1836,6 @@ export default function MbrPhotoBookPage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {isOwner && currentViewPhotos.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={
-                          selectedPhotoIds.size === currentViewPhotos.length
-                            ? deselectAllPhotos
-                            : selectAllCurrentPhotos
-                        }
-                        className="px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F2ECE1] text-slate-700 border border-[#E3DDD2] rounded-xl text-xs font-serif font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <CheckSquare className="w-3.5 h-3.5 text-amber-800" />
-                        <span>{selectedPhotoIds.size === currentViewPhotos.length ? 'Deselect All' : 'Select All'}</span>
-                      </button>
-                    )}
                     {isOwner && (
                       <button
                         type="button"
@@ -1739,12 +1854,14 @@ export default function MbrPhotoBookPage({
                     <p className="font-serif text-xs text-slate-500">No photos match your search filter.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {currentViewPhotos.map((photo, idx) => (
+                  <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {visibleViewPhotos.map((photo, idx) => (
                       <PhotoCard
                         key={photo.id}
+                        index={idx}
                         photo={photo}
-                        albumName={albums.find((a) => a.id === photo.albumId)?.name}
+                        albumName={photo.albumId ? albumNameById.get(photo.albumId) : undefined}
                         isSelected={isOwner && selectedPhotoIds.has(photo.id)}
                         onToggleSelect={isOwner ? (e) => togglePhotoSelection(photo.id, e) : undefined}
                         onClick={() => openLightbox(idx)}
@@ -1755,13 +1872,36 @@ export default function MbrPhotoBookPage({
                       />
                     ))}
                   </div>
+                  {visiblePhotoCount < currentViewPhotos.length && (
+                    <div ref={loadMoreSentinelRef} className="py-5 flex flex-col items-center gap-2.5">
+                      <div className="inline-flex items-center gap-2 text-xs font-serif text-slate-500">
+                        <span className="inline-block w-3.5 h-3.5 border-2 border-amber-700 border-t-transparent rounded-full animate-spin" />
+                        <span>
+                          Showing {visibleViewPhotos.length} of {currentViewPhotos.length} photos...
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startTransition(() => {
+                            setVisiblePhotoCount((prev) => Math.min(prev + PHOTO_GRID_BATCH_SIZE, currentViewPhotos.length));
+                          })
+                        }
+                        className="px-4 py-2 rounded-xl bg-white border border-[#EAE5DC] hover:border-amber-400 text-xs font-serif font-bold text-slate-700 shadow-2xs cursor-pointer"
+                      >
+                        Load More Photos
+                      </button>
+                    </div>
+                  )}
+                  </>
                 )}
               </div>
             )}
 
           </>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* --- FLOATING BULK SELECTION ACTIONS BAR --- */}
       {isOwner && selectedPhotoIds.size > 0 && (
@@ -2803,219 +2943,22 @@ export default function MbrPhotoBookPage({
       )}
 
       {/* Admin Component Tag per Guidelines */}
-      {/* Album Privacy Settings Modal */}
-      <MbrAlbumPrivacyModal
-        isOpen={Boolean(privacyTargetAlbum)}
-        onClose={() => setPrivacyTargetAlbum(null)}
-        albumId={privacyTargetAlbum?.id || ''}
-        albumName={privacyTargetAlbum?.name || 'Photo Album'}
-        mbrId={currentMbrId}
-        isSandbox={isSandbox}
-      />
+      {/* Album Privacy Settings Modal (lazy-loaded on demand) */}
+      {privacyTargetAlbum && (
+        <Suspense fallback={null}>
+          <MbrAlbumPrivacyModal
+            isOpen={true}
+            onClose={() => setPrivacyTargetAlbum(null)}
+            albumId={privacyTargetAlbum.id}
+            albumName={privacyTargetAlbum.name || 'Photo Album'}
+            mbrId={currentMbrId}
+            isSandbox={isSandbox}
+          />
+        </Suspense>
+      )}
 
       {/* Admin Component Tag per Guidelines */}
       <AdminComponentTag name="mbrPhotoBookFeature" />
-    </div>
-  );
-}
-
-// Subcomponent: Photo Card
-interface PhotoCardProps {
-  key?: React.Key;
-  photo: PhotoItem;
-  albumName?: string;
-  isSelected?: boolean;
-  onToggleSelect?: (e: React.MouseEvent) => void;
-  onClick: () => void;
-  onEdit?: (e: React.MouseEvent) => void;
-  onDelete?: (e: React.MouseEvent) => void;
-  onRemoveFromAlbum?: (e: React.MouseEvent) => void;
-  onSetAsCover?: (e: React.MouseEvent) => void;
-}
-
-function PhotoCard({
-  photo,
-  albumName,
-  isSelected = false,
-  onToggleSelect,
-  onClick,
-  onEdit,
-  onDelete,
-  onRemoveFromAlbum,
-  onSetAsCover
-}: PhotoCardProps) {
-  return (
-    <div
-      onClick={onClick}
-      className={`group bg-white rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col cursor-pointer relative ${
-        isSelected
-          ? 'border-2 border-amber-800 ring-2 ring-amber-800/20 shadow-sm'
-          : 'border border-[#EAE5DC] hover:border-amber-400/80'
-      }`}
-    >
-      <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
-        <img
-          src={photo.url}
-          alt={photo.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          loading="lazy"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-
-        {/* Selection Checkbox Button */}
-        {onToggleSelect && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleSelect(e);
-            }}
-            className={`absolute top-2.5 left-2.5 z-20 w-6 h-6 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
-              isSelected
-                ? 'bg-amber-800 text-white shadow-md ring-2 ring-white opacity-100'
-                : 'bg-black/40 text-white/80 hover:bg-black/60 hover:text-white opacity-0 group-hover:opacity-100 backdrop-blur-xs'
-            }`}
-            title={isSelected ? 'Deselect photo' : 'Select photo'}
-          >
-            <Check className={`w-3.5 h-3.5 ${isSelected ? 'stroke-[3]' : 'stroke-[2]'}`} />
-          </button>
-        )}
-
-        {/* Top Badges */}
-        <div className={`absolute top-2.5 right-2.5 flex items-center justify-between ${onToggleSelect ? 'left-11' : 'left-2.5'}`}>
-          {albumName ? (
-            <span className="text-[10px] font-serif font-bold text-white bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20 truncate max-w-[130px]">
-              {albumName}
-            </span>
-          ) : <span />}
-
-          {photo.isCover && (
-            <span className="text-[10px] font-serif font-bold text-amber-900 bg-amber-200/95 border border-amber-300 px-2 py-0.5 rounded-full shadow-xs shrink-0 flex items-center gap-1">
-              <Camera className="w-2.5 h-2.5" />
-              Cover
-            </span>
-          )}
-        </div>
-
-        {/* Action icons on hover */}
-        {(onSetAsCover || onRemoveFromAlbum || onEdit || onDelete) && (
-          <div className="absolute bottom-2 right-2 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1 z-20">
-            {onSetAsCover && !photo.isCover && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onSetAsCover(e);
-                }}
-                className="p-1.5 bg-white/95 hover:bg-amber-100 text-amber-900 rounded-lg shadow-xs transition-all cursor-pointer hover:scale-105 active:scale-95"
-                title="Set as Album Cover Photo"
-              >
-                <Camera className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onRemoveFromAlbum && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onRemoveFromAlbum(e);
-                }}
-                className="p-1.5 bg-white/95 hover:bg-white text-amber-900 hover:text-amber-950 rounded-lg shadow-xs transition-all cursor-pointer hover:scale-105 active:scale-95"
-                title="Remove from Album (Keep in Collection)"
-              >
-                <FolderMinus className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onEdit && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onEdit(e);
-                }}
-                className="p-1.5 bg-white/95 hover:bg-white text-slate-800 rounded-lg shadow-xs transition-all cursor-pointer hover:scale-105 active:scale-95"
-                title="Edit Photo Details"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onDelete(e);
-                }}
-                className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md transition-all cursor-pointer hover:scale-110 active:scale-95"
-                title="Delete Photo"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1 min-w-0 flex-1">
-            <h4 className="font-serif text-xs font-bold text-slate-900 group-hover:text-amber-950 truncate" title={photo.title}>
-              {photo.title}
-            </h4>
-            {(photo.date || photo.location) && (
-              <p className="text-[10px] font-serif text-slate-500 truncate">
-                {[photo.location, photo.date].filter(Boolean).join(' • ')}
-              </p>
-            )}
-            {photo.description && (
-              <p className="text-[11px] font-serif text-slate-600 line-clamp-2 leading-relaxed">
-                {photo.description}
-              </p>
-            )}
-          </div>
-
-          {/* Direct Card Actions (Direct Delete & Edit in Image List) */}
-          {(onDelete || onEdit) && (
-            <div className="flex items-center gap-1 shrink-0 -mt-0.5">
-              {onEdit && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onEdit(e);
-                  }}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all cursor-pointer hover:scale-105 active:scale-95"
-                  title="Edit Photo Details"
-                  aria-label="Edit Photo Details"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                </button>
-              )}
-              {onDelete && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onDelete(e);
-                  }}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer hover:scale-110 active:scale-95 group/del"
-                  title="Delete Photo"
-                  aria-label="Delete Photo"
-                >
-                  <Trash2 className="w-4 h-4 text-slate-400 group-hover/del:text-rose-600 transition-colors" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

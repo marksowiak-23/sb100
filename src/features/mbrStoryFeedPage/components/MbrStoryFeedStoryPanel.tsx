@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   BookOpen, Calendar, MapPin, Sparkles, ChevronLeft, ChevronRight, ChevronDown, User, Users, UserCheck,
@@ -1563,17 +1564,19 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
       </div>
 
       {/* --- STORY COMMENTS & CONVERSATION DIALOG MODAL --- */}
-      <AnimatePresence>
-        {isCommentModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-            {/* Backdrop overlay */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsCommentModalOpen(false)}
-              className="fixed inset-0 bg-slate-950/70 backdrop-blur-md"
-            />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isCommentModalOpen && (
+              <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+                {/* Backdrop overlay */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setIsCommentModalOpen(false)}
+                  className="fixed inset-0 bg-slate-950/70 backdrop-blur-md"
+                />
 
             {/* Modal Dialog Window */}
             <motion.div
@@ -1756,7 +1759,9 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+        )}
 
       <AdminComponentTag name="mbrStoryFeedStoryPanel" />
     </motion.article>

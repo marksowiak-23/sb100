@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { BookOpen, Coins, ShieldCheck } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { CreditPackage } from './AccountPurchaseModal';
 
@@ -112,35 +112,6 @@ export default function AccountOverviewPanel({
               </div>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* --- SECTION 3: QUICK ASSISTANCE / RATE SUMMARY CARDS --- */}
-      <section className="pt-2">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-serif font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Credit Usage Rates</span>
-              </span>
-            </div>
-            <p className="text-[11px] font-sans text-slate-500 dark:text-slate-400 leading-relaxed">
-              Story Generation uses <strong>50 credits</strong>, High-Res PDF printing uses <strong>15 credits</strong>, and Voice Narration uses <strong>25 credits</strong>.
-            </p>
-          </div>
-
-          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-serif font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>Need Billing Support?</span>
-              </span>
-            </div>
-            <p className="text-[11px] font-sans text-slate-500 dark:text-slate-400 leading-relaxed">
-              If you experience an issue with credit deduction or need courtesy adjustments, contact our support team anytime.
-            </p>
-          </div>
         </div>
       </section>
 

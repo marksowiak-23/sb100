@@ -17,6 +17,7 @@ import PageSeo from '@/src/components/PageSeo';
 interface SbMbrStoryPageFeatureProps {
   memberId: string;
   onClickBack: () => void;
+  onClickReadStory?: (storyId: string, authorMbrId: string) => void;
   previousTab?: string | null;
   backLabel?: string;
   initialSection?: string;
@@ -42,10 +43,24 @@ const STORY_CONTENTS: Record<string, Record<string, string[]>> = {
 export default function SbMbrStoryPageFeature({
   memberId,
   onClickBack,
+  onClickReadStory,
   previousTab,
   backLabel,
   initialSection = 'Profile'
 }: SbMbrStoryPageFeatureProps) {
+  // Match Tailwind 'lg' (1024px) so mobile and desktop Story Index chrome never double-mount or duplicate API calls
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const [activeSection, setActiveSection] = useState(initialSection || 'Profile');
 
   useEffect(() => {
@@ -53,10 +68,11 @@ export default function SbMbrStoryPageFeature({
       setActiveSection(initialSection);
     }
   }, [memberId, initialSection]);
-  const [liveMember, setLiveMember] = useState<MemberStory | null>(null);
-  const [lockedPanelIds, setLockedPanelIds] = useState<string[]>([]);
-  const [connectionGrpName, setConnectionGrpName] = useState<string>('');
-  const [isConnected, setIsConnected] = useState<boolean>(false);
+  // Deterministic story author member ID
+  const storyAuthorMbrId = (!memberId || memberId === 'm1' || memberId === 'sandbox-id-eleanor')
+    ? 'e20986fa-0fb9-4081-ae5d-35bc8f504df0'
+    : memberId;
+
   const [viewerMbrId, setViewerMbrId] = useState<string | null>(() => {
     const storedMbr = sessionStorage.getItem('sb_current_mbr');
     if (storedMbr) {
@@ -75,10 +91,33 @@ export default function SbMbrStoryPageFeature({
     return null;
   });
 
-  // Deterministic story author member ID
-  const storyAuthorMbrId = (!memberId || memberId === 'm1' || memberId === 'sandbox-id-eleanor')
-    ? 'e20986fa-0fb9-4081-ae5d-35bc8f504df0'
-    : memberId;
+  const readCachedConnBadge = (vId?: string | null, aId?: string | null): { isConnected: boolean; connectionGrpName: string } | null => {
+    if (!vId || !aId) return null;
+    try {
+      const raw = sessionStorage.getItem(`sb_conn_badge_${vId}_${aId}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.isConnected === 'boolean') {
+        return {
+          isConnected: parsed.isConnected,
+          connectionGrpName: typeof parsed.connectionGrpName === 'string' ? parsed.connectionGrpName : ''
+        };
+      }
+    } catch {}
+    return null;
+  };
+
+  const [liveMember, setLiveMember] = useState<MemberStory | null>(null);
+  const [lockedPanelIds, setLockedPanelIds] = useState<string[]>([]);
+  const [connectionGrpName, setConnectionGrpName] = useState<string>(() => {
+    const cached = readCachedConnBadge(viewerMbrId, storyAuthorMbrId);
+    return cached?.connectionGrpName || '';
+  });
+  const [isConnected, setIsConnected] = useState<boolean>(() => {
+    const cached = readCachedConnBadge(viewerMbrId, storyAuthorMbrId);
+    return cached?.isConnected || false;
+  });
+  const [assignedGrpIdState, setAssignedGrpIdState] = useState<string | null | undefined>(undefined);
 
   // Single unified effect for fetching author profile and evaluating panel privileges
   useEffect(() => {
@@ -147,6 +186,7 @@ export default function SbMbrStoryPageFeature({
             setLockedPanelIds([]);
             setIsConnected(false);
             setConnectionGrpName('');
+            setAssignedGrpIdState(null);
           }
           return;
         }
@@ -180,55 +220,45 @@ export default function SbMbrStoryPageFeature({
 
         if (resolvedViewerId && storyAuthorMbrId) {
           try {
-            // Check story author's connection to viewer (author is owner, defines author's group for viewer for privacy checks)
-            const authorConns = await taskApi.getMemberConnections({
-              mbrId: storyAuthorMbrId,
-              connectedMbrId: resolvedViewerId
-            }).catch(() => []);
-
-            // Check viewer's connection to story author (viewer is owner, defines badge label)
-            const viewerConns = await taskApi.getMemberConnections({
-              mbrId: resolvedViewerId,
-              connectedMbrId: storyAuthorMbrId
-            }).catch(() => []);
+            // Batch both connection lookups in parallel
+            const [authorConns, viewerConns] = await Promise.all([
+              taskApi.getMemberConnections({
+                mbrId: storyAuthorMbrId,
+                connectedMbrId: resolvedViewerId
+              }).catch(() => []),
+              taskApi.getMemberConnections({
+                mbrId: resolvedViewerId,
+                connectedMbrId: storyAuthorMbrId
+              }).catch(() => [])
+            ]);
 
             if (authorConns.length > 0 || viewerConns.length > 0) {
               isUserConnected = true;
             }
 
-            // Group assigned by author for viewer (governs topic panel permission checks)
-            if (authorConns.length > 0) {
-              const authorConnGrps = await taskApi.getMemberConnectionGrps({
-                connectionId: authorConns[0].mbrConnectionId
-              }).catch(() => []);
-              if (authorConnGrps && authorConnGrps.length > 0) {
-                assignedGrpId = authorConnGrps[0].grpId;
-              }
-            } else if (viewerConns.length > 0) {
-              const viewerConnGrps = await taskApi.getMemberConnectionGrps({
-                connectionId: viewerConns[0].mbrConnectionId
-              }).catch(() => []);
-              if (viewerConnGrps && viewerConnGrps.length > 0) {
-                assignedGrpId = viewerConnGrps[0].grpId;
-              }
+            // Batch connection group lookups in parallel (at most one call per direction)
+            const [authorConnGrps, viewerConnGrps] = await Promise.all([
+              authorConns.length > 0
+                ? taskApi.getMemberConnectionGrps({ connectionId: authorConns[0].mbrConnectionId }).catch(() => [])
+                : Promise.resolve([]),
+              viewerConns.length > 0
+                ? taskApi.getMemberConnectionGrps({ connectionId: viewerConns[0].mbrConnectionId }).catch(() => [])
+                : Promise.resolve([])
+            ]);
+
+            // Group assigned by author for viewer (governs topic & profile panel permission checks)
+            if (authorConnGrps && authorConnGrps.length > 0) {
+              assignedGrpId = authorConnGrps[0].grpId;
+            } else if (viewerConnGrps && viewerConnGrps.length > 0) {
+              assignedGrpId = viewerConnGrps[0].grpId;
             }
 
             // Group assigned by logged-in viewer for this member (displayed on the profile badge)
             let badgeGrpId = '';
-            if (viewerConns.length > 0) {
-              const viewerConnGrps = await taskApi.getMemberConnectionGrps({
-                connectionId: viewerConns[0].mbrConnectionId
-              }).catch(() => []);
-              if (viewerConnGrps && viewerConnGrps.length > 0) {
-                badgeGrpId = viewerConnGrps[0].grpId;
-              }
-            } else if (authorConns.length > 0) {
-              const authorConnGrps = await taskApi.getMemberConnectionGrps({
-                connectionId: authorConns[0].mbrConnectionId
-              }).catch(() => []);
-              if (authorConnGrps && authorConnGrps.length > 0) {
-                badgeGrpId = authorConnGrps[0].grpId;
-              }
+            if (viewerConnGrps && viewerConnGrps.length > 0) {
+              badgeGrpId = viewerConnGrps[0].grpId;
+            } else if (authorConnGrps && authorConnGrps.length > 0) {
+              badgeGrpId = authorConnGrps[0].grpId;
             }
 
             if (badgeGrpId) {
@@ -243,6 +273,19 @@ export default function SbMbrStoryPageFeature({
             }
           } catch (e) {
             console.warn("Could not fetch member connection for permissions:", e);
+          }
+        }
+        if (!isCancelled) {
+          setIsConnected(isUserConnected);
+          setConnectionGrpName(userConnectionGrpName);
+          setAssignedGrpIdState(assignedGrpId);
+          if (resolvedViewerId && storyAuthorMbrId) {
+            try {
+              sessionStorage.setItem(
+                `sb_conn_badge_${resolvedViewerId}_${storyAuthorMbrId}`,
+                JSON.stringify({ isConnected: isUserConnected, connectionGrpName: userConnectionGrpName })
+              );
+            } catch {}
           }
         }
 
@@ -691,31 +734,35 @@ export default function SbMbrStoryPageFeature({
           </div>
         )}
 
-        {/* Mobile Menu Bar: Story Index Dropdown Navigation (All topics unrestricted) */}
-        <StoryMobileMenuBar
-          activeSection={activeSection}
-          setActiveSection={setActiveSection}
-          memberId={storyAuthorMbrId}
-          viewerMbrId={viewerMbrId}
-          lockedPanelIds={lockedPanelIds}
-          lockedTopicIds={[]}
-        />
+        {/* Mobile Menu Bar: Story Index Dropdown Navigation (mounted ONLY on < lg viewports) */}
+        {!isDesktop && (
+          <StoryMobileMenuBar
+            activeSection={activeSection}
+            setActiveSection={setActiveSection}
+            memberId={storyAuthorMbrId}
+            viewerMbrId={viewerMbrId}
+            lockedPanelIds={lockedPanelIds}
+            lockedTopicIds={[]}
+          />
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
           
-          {/* Left Column Sidebar (Desktop only - All topics unrestricted) */}
-          <div className="hidden lg:block lg:col-span-3">
-            <LeftColumn
-              onClickBack={onClickBack}
-              activeSection={activeSection}
-              setActiveSection={setActiveSection}
-              memberName={member?.name || ''}
-              memberId={storyAuthorMbrId}
-              viewerMbrId={viewerMbrId}
-              lockedPanelIds={lockedPanelIds}
-              lockedTopicIds={[]}
-            />
-          </div>
+          {/* Left Column Sidebar (mounted ONLY on Desktop) */}
+          {isDesktop && (
+            <div className="lg:col-span-3">
+              <LeftColumn
+                onClickBack={onClickBack}
+                activeSection={activeSection}
+                setActiveSection={setActiveSection}
+                memberName={member?.name || ''}
+                memberId={storyAuthorMbrId}
+                viewerMbrId={viewerMbrId}
+                lockedPanelIds={lockedPanelIds}
+                lockedTopicIds={[]}
+              />
+            </div>
+          )}
 
           {/* Center Column Main Panel */}
           <div className="lg:col-span-6 p-1 lg:p-0 rounded-3xl">
@@ -726,10 +773,12 @@ export default function SbMbrStoryPageFeature({
               lockedPanelIds={lockedPanelIds}
               lockedTopicIds={[]}
               onClickBack={onClickBack}
+              onClickReadStory={onClickReadStory}
               previousTab={previousTab}
               backLabel={backLabel}
               connectionGrpName={connectionGrpName}
               isConnected={isConnected}
+              assignedGrpId={assignedGrpIdState}
               viewerMbrId={viewerMbrId}
               storyAuthorMbrId={storyAuthorMbrId}
             />

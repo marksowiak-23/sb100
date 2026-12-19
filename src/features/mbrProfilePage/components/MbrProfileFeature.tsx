@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { taskApi, mediaApi, resolveMediaUrl, MbrMedia, API_BASE_URL, MEDIA_API_BASE_URL, isAudioMedia } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import StoryMatePanel from '@/src/features/mbrAuthorPage/components/StoryMatePanel';
+import StoryMateChatbotDrawer from '@/src/features/mbrAuthorPage/components/StoryMateChatbotDrawer';
 import ImageCropModal from './ImageCropModal';
 import MbrProfileDisplaySettingsPanel from './MbrProfileDisplaySettingsPanel';
 import MbrVoiceTranslationPanel from './MbrVoiceTranslationPanel';
@@ -813,7 +813,16 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
   }
 
   return (
-    <div className="w-full relative animate-fade-in">
+    <div className="w-full relative space-y-4 lg:space-y-0">
+      {/* Mobile Sticky Profile Navigation Menu (pinned to bottom edge of top header) */}
+      <ProfileNavigationMenu
+        variant="mobile"
+        activeSubTab={activeSubTab}
+        onSelectTab={handleSelectSubTab}
+        isProfileDirty={isProfileDirty}
+        isSettingsDirty={isSettingsDirty}
+      />
+
       <AdminComponentTag name="MbrProfileFeature.tsx" />
       
       {/* --- UNSAVED CHANGES CONFIRMATION MODAL --- */}
@@ -893,12 +902,13 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
       {/* --- TWO-COLUMN GRID LAYOUT --- */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
         
-        {/* LEFT COLUMN: BRAND HEADER & NAVIGATION MENU */}
-        <aside className="lg:col-span-4 xl:col-span-3 space-y-2.5 sm:space-y-4 lg:space-y-6">
+        {/* LEFT COLUMN: BRAND HEADER & NAVIGATION MENU (Desktop only) */}
+        <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2.5 sm:space-y-4 lg:space-y-6">
           <ProfilePageHeaderPanel />
 
-          <div data-coach-mark="profile-nav">
+          <div className="hidden lg:block" data-coach-mark="profile-nav">
             <ProfileNavigationMenu
+              variant="desktop"
               activeSubTab={activeSubTab}
               onSelectTab={handleSelectSubTab}
               isProfileDirty={isProfileDirty}
@@ -1353,7 +1363,13 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
 
                     <button
                       type="button"
-                      onClick={() => setShowStoryMate((prev) => !prev)}
+                      onClick={() => {
+                        if (!showStoryMate) {
+                          setShowStoryMate(true);
+                        } else {
+                          window.dispatchEvent(new CustomEvent('open-storymate-chatbot'));
+                        }
+                      }}
                       className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 border border-amber-200/80 dark:border-amber-800 text-amber-800 dark:text-amber-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs"
                       title="StoryMate AI Assistant for Profile Introduction"
                     >
@@ -1368,22 +1384,12 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
                       rows={6}
                       placeholder="Write a brief paragraph that introduces yourself to others. Use your StoryMate to help or author it yourself."
                       value={formData.mbrIntroduction}
+                      onFocus={() => setShowStoryMate(true)}
+                      onClick={() => setShowStoryMate(true)}
                       onChange={(e) => setFormData((prev) => ({ ...prev, mbrIntroduction: e.target.value }))}
                       className="w-full text-xs font-serif bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none rounded-2xl px-3.5 py-3 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition-all resize-y leading-relaxed"
                     />
                   </div>
-
-                  {showStoryMate && (
-                    <div className="pt-2">
-                      <StoryMatePanel
-                        memberName={formData.mbrFirstName || 'Member'}
-                        componentName="SbMbrProfile"
-                        storyTitle="Member Profile Introduction"
-                        storyContent={formData.mbrIntroduction}
-                        onClose={() => setShowStoryMate(false)}
-                      />
-                    </div>
-                  )}
                 </div>
 
                 {/* --- BOTTOM ACTION BUTTONS --- */}
@@ -1493,6 +1499,21 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
         imageSrc={cropImageSrc}
         onCropComplete={handleCropComplete}
         onCancel={handleCropCancel}
+      />
+
+      {/* Floating StoryMate AI ChatBot Button & Drawer (appears with sound & pulse when StoryMate AI is clicked or Introduction textarea is focused) */}
+      <StoryMateChatbotDrawer
+        isEditing={activeSubTab === 'profile' && showStoryMate}
+        sessionKey={`mbr_profile_intro_${mbrId || 'default'}`}
+        memberName={formData.mbrFirstName || 'Member'}
+        componentName="SbMbrProfile"
+        storyTitle="Member Profile Introduction"
+        storyContent={formData.mbrIntroduction}
+        onApplyStory={(generatedContent) => {
+          if (generatedContent) {
+            setFormData((prev) => ({ ...prev, mbrIntroduction: generatedContent }));
+          }
+        }}
       />
 
       <AdminComponentTag name="MbrProfileFeature" />

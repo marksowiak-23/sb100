@@ -134,7 +134,12 @@ export default function CenterColumn({
       {!loading && stories.length > 0 && (
         <div className="space-y-3.5">
           {stories.map((story, idx) => (
-            <div key={story.mbrStoryId} data-coach-mark={idx === 0 ? 'feed-story-card' : undefined}>
+            <div
+              key={story.mbrStoryId}
+              data-feed-story-id={story.mbrStoryId}
+              data-coach-mark={idx === 0 ? 'feed-story-card' : undefined}
+              className="scroll-mt-24"
+            >
               <MbrStoryFeedStoryPanel
                 story={story}
                 isFirstCard={idx === 0}

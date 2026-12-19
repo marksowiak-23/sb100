@@ -298,6 +298,26 @@ const TABLES: TableDefinition[] = [
     ]
   },
   {
+    id: 'mbrContactViaEmail',
+    name: 'mbrContactViaEmail',
+    endpoint: '/mbr-contact-via-email',
+    primaryKey: 'mbrContactViaEmailId',
+    searchField: 'inviteeEmail',
+    fields: [
+      { name: 'mbrId', label: 'Inviting Member ID (UUID)', type: 'uuid', required: true },
+      { name: 'inviteeEmail', label: 'Invitee Email', type: 'string', required: true, placeholder: 'e.g. friend@example.com' },
+      { name: 'grpId', label: 'Target Group ID (UUID)', type: 'uuid', required: false },
+      { name: 'templateId', label: 'Template ID', type: 'string', required: false, placeholder: 'FAMILY_LEGACY' },
+      { name: 'personalMessage', label: 'Personal Message', type: 'textarea', required: false, placeholder: 'Optional invite message...' },
+      { name: 'inviteStatusCd', label: 'Status Code', type: 'string', required: false, placeholder: 'PENDING | CONVERTED | CANCELLED' },
+      { name: 'sentCount', label: 'Sent Count', type: 'number', required: false, placeholder: '1' },
+      { name: 'lastSentAt', label: 'Last Sent At', type: 'date', required: false },
+      { name: 'convertedMbrId', label: 'Converted Member ID (UUID)', type: 'uuid', required: false },
+      { name: 'convertedContactId', label: 'Converted Contact ID (UUID)', type: 'uuid', required: false },
+      { name: 'convertedAt', label: 'Converted At', type: 'date', required: false }
+    ]
+  },
+  {
     id: 'mbrMemorialContact',
     name: 'mbrMemorialContact',
     endpoint: '/mbr-memorial-contacts',
@@ -2014,6 +2034,25 @@ const getInitialMockData = (tableId: string): any[] => {
           grpId: null,
           mbrContactCreatedAt: now,
           mbrContactUpdatedAt: now
+        }
+      ];
+    case 'mbrContactViaEmail':
+      return [
+        {
+          mbrContactViaEmailId: 'e1a2b3c4-2222-4318-ba28-7ee82c4fdbd2',
+          mbrId: 'e20986fa-0fb9-4081-ae5d-35bc8f504df0',
+          inviteeEmail: 'family.member@example.com',
+          grpId: '00000000-0000-4000-8000-000000000001',
+          templateId: 'FAMILY_LEGACY',
+          personalMessage: 'Would love to connect and share our family stories on BackStory!',
+          inviteStatusCd: 'PENDING',
+          sentCount: 1,
+          lastSentAt: now,
+          convertedMbrId: null,
+          convertedContactId: null,
+          convertedAt: null,
+          createdAt: now,
+          updatedAt: now
         }
       ];
     case 'event':

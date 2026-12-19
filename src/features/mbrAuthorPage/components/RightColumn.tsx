@@ -13,12 +13,14 @@ import LinksPanel from '@/src/components/linksPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 interface RightColumnProps {
+  isDesktop?: boolean;
   onOpenPhotoBook?: () => void;
   onOpenStoryBookGenerator?: () => void;
   onOpenVoiceTranslation?: () => void;
 }
 
-export default function RightColumn({
+function RightColumn({
+  isDesktop = true,
   onOpenPhotoBook,
   onOpenStoryBookGenerator,
   onOpenVoiceTranslation,
@@ -32,18 +34,24 @@ export default function RightColumn({
   };
 
   return (
-    <div className="space-y-6 flex flex-col justify-between h-full relative">
-      <MbrAuthorPhotoBookPanel onOpenPhotoBook={handleLaunchPhotoBook} />
-      <div data-coach-mark="author-voice-panel">
-        <MbrAuthorVoicePanel onOpenVoiceTranslation={onOpenVoiceTranslation} />
-      </div>
-      <div data-coach-mark="author-ai-photo-panel">
-        <MbrAuthorAiPhotoPanel />
-      </div>
-      <StoryBookGeneratorCard onOpenStoryBookGenerator={onOpenStoryBookGenerator} />
+    <div className="space-y-6 flex flex-col justify-between h-full relative [content-visibility:auto] [contain-intrinsic-size:auto_900px]">
+      {isDesktop && (
+        <>
+          <MbrAuthorPhotoBookPanel onOpenPhotoBook={handleLaunchPhotoBook} />
+          <div data-coach-mark="author-voice-panel">
+            <MbrAuthorVoicePanel onOpenVoiceTranslation={onOpenVoiceTranslation} />
+          </div>
+          <div data-coach-mark="author-ai-photo-panel">
+            <MbrAuthorAiPhotoPanel />
+          </div>
+          <StoryBookGeneratorCard onOpenStoryBookGenerator={onOpenStoryBookGenerator} />
+        </>
+      )}
       <SponsorsPanel />
       <LinksPanel />
       <AdminComponentTag name="RightColumn" />
     </div>
   );
 }
+
+export default React.memo(RightColumn);

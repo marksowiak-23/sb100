@@ -582,24 +582,32 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
 
   return (
     <div className="w-full relative">
-      <AdminComponentTag name="MbrPreferencesFeature.tsx" />
-      
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16 text-slate-400 gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
           <span className="text-xs font-serif font-medium">Loading preferences...</span>
         </div>
       ) : (
-        <div className="w-full">
+        <div className="w-full space-y-4 lg:space-y-0">
+          {/* Mobile Sticky Preferences Navigation Menu (pinned to bottom edge of top header) */}
+          <PreferencesNavigationMenu
+            variant="mobile"
+            activeSubTab={activeSubTab}
+            onSelectTab={setActiveSubTab}
+            isStoryMateDirty={isStoryMateDirty}
+            isWorkspaceDirty={isWorkspaceDirty}
+            isNotificationsDirty={isNotificationsDirty}
+          />
           
           {/* --- TWO-COLUMN GRID LAYOUT --- */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
             
-            {/* LEFT COLUMN: BRAND HEADER & NAVIGATION MENU */}
-            <aside className="lg:col-span-4 xl:col-span-3 space-y-2.5 sm:space-y-4 lg:space-y-6">
+            {/* LEFT COLUMN: BRAND HEADER & NAVIGATION MENU (Desktop only) */}
+            <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2.5 sm:space-y-4 lg:space-y-6">
               <PreferencesPageHeaderPanel />
-              <div data-coach-mark="preferences-nav">
+              <div className="hidden lg:block" data-coach-mark="preferences-nav">
                 <PreferencesNavigationMenu
+                  variant="desktop"
                   activeSubTab={activeSubTab}
                   onSelectTab={setActiveSubTab}
                   isStoryMateDirty={isStoryMateDirty}

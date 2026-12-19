@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
 import {
   BookOpen,
   ArrowLeft,
@@ -55,14 +55,29 @@ import { playUiSound } from '@/src/services/soundService';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
 import ExhaustedCreditsModal from '@/src/components/ExhaustedCreditsModal';
 import {
-  generateStoryBookPdf,
   StoryBookChapterInput,
   TRIM_SPECS,
   COVER_THEME_PALETTES,
   toRoman,
-} from './utils/generateStoryBookPdf';
-import { MbrStoryBookPublishOrderSection } from './components/MbrStoryBookPublishOrderSection';
-import { MbrStoryBookOrdersTrackingSection } from './components/MbrStoryBookOrdersTrackingSection';
+} from './utils/bookStudioConstants';
+import BookStudioPageHeaderPanel from './components/BookStudioPageHeaderPanel';
+import ManageBookMenu from './components/ManageBookMenu';
+import BookSummaryCard from './components/BookSummaryCard';
+import BookStudioMobileMenuBar from './components/BookStudioMobileMenuBar';
+import BookStudioHeader from './components/BookStudioHeader';
+
+const MbrStoryBookPublishOrderSection = lazy(() =>
+  import('./components/MbrStoryBookPublishOrderSection').then((m) => ({
+    default: m.MbrStoryBookPublishOrderSection,
+  }))
+);
+const MbrStoryBookOrdersTrackingSection = lazy(() =>
+  import('./components/MbrStoryBookOrdersTrackingSection').then((m) => ({
+    default: m.MbrStoryBookOrdersTrackingSection,
+  }))
+);
+
+const BOOK_STUDIO_CACHE_TTL_MS = 60_000;
 
 export interface MbrStoryBookGeneratorPageProps {
   isSandbox: boolean;
@@ -352,6 +367,8 @@ export default function MbrStoryBookGeneratorPage({
   const [memberProfile, setMemberProfile] = useState<any>(null);
   const [memberPhotos, setMemberPhotos] = useState<any[]>([]);
   const [memberAlbums, setMemberAlbums] = useState<AlbumOption[]>([]);
+  const [loadingAlbums, setLoadingAlbums] = useState<boolean>(false);
+  const albumsLoadedForMbrRef = useRef<string | null>(null);
   const [isAlbumPickerOpen, setIsAlbumPickerOpen] = useState<boolean>(false);
   const [selectedAlbumIdForCover, setSelectedAlbumIdForCover] = useState<string>('all');
   const [isUploadingCover, setIsUploadingCover] = useState<boolean>(false);
@@ -539,44 +556,49 @@ export default function MbrStoryBookGeneratorPage({
         return;
       }
 
-      // Live DB Mode: Fetch everything concurrently via Promise.all (Zero N+1)
-      const [mbrData, allStories, stdTopics, customTopics, mediaList, existingBooks, liveAlbums] =
+      // Live DB Mode: Stale-While-Revalidate cache hydration for instant repeat visits
+      const cacheKey = `sb_storybook_studio_cache_${mbrId}`;
+      let hydratedFromCache = false;
+      try {
+        const cachedRaw = sessionStorage.getItem(cacheKey);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && typeof cached.ts === 'number' && Date.now() - cached.ts < BOOK_STUDIO_CACHE_TTL_MS) {
+            if (cached.memberProfile) setMemberProfile(cached.memberProfile);
+            if (cached.bookConfig) setBookConfig(cached.bookConfig);
+            if (Array.isArray(cached.storyItems)) setStoryItems(cached.storyItems);
+            if (cached.bookConfig && Array.isArray(cached.storyItems)) {
+              lastSavedPayloadRef.current = serializeSettings(cached.bookConfig, cached.storyItems);
+              isLoadedRef.current = true;
+              hydratedFromCache = true;
+              setLoading(false);
+            }
+          }
+        }
+      } catch {}
+
+      // Fetch core workspace data concurrently & overlap book items with stories/topics.
+      // Member albums & media are deferred until the Cover/Back Matter tab or Album Picker opens.
+      const [mbrData, allStories, stdTopics, customTopics, bookWithItems] =
         await Promise.all([
           resolvedMbr ? Promise.resolve(resolvedMbr) : taskApi.getMemberById(mbrId).catch(() => null),
           taskApi.getStories(mbrId).catch(() => []),
           taskApi.getTopics().catch(() => []),
           taskApi.getCustomTopics(mbrId).catch(() => []),
-          taskApi.getMemberMedia(mbrId, { excludeAudio: true }).catch(() => []),
-          taskApi.getMemberStoryBooks(mbrId).catch(() => []),
-          taskApi.getMemberAlbums(mbrId).catch(() => []),
+          taskApi
+            .getMemberStoryBooks(mbrId)
+            .then(async (books) => {
+              const firstBook = Array.isArray(books) && books.length > 0 ? books[0] : null;
+              const items =
+                firstBook?.bookId
+                  ? await taskApi.getMemberStoryBookItems(firstBook.bookId).catch(() => [])
+                  : [];
+              return { activeBook: firstBook, existingBookItems: items as MbrStoryBookItem[] };
+            })
+            .catch(() => ({ activeBook: null, existingBookItems: [] as MbrStoryBookItem[] })),
         ]);
 
-      // Map member albums and album photo links
-      if (liveAlbums && Array.isArray(liveAlbums) && liveAlbums.length > 0) {
-        const albumPhotoLinks = await Promise.all(
-          liveAlbums.map((a: any) => taskApi.getMemberAlbumPhotos(a.albumId).catch(() => []))
-        );
-        const mappedAlbums: AlbumOption[] = liveAlbums.map((a: any, idx: number) => {
-          const photosInAlbum = (albumPhotoLinks[idx] || []).filter((ap: any) => !isAudioMedia(ap));
-          return {
-            albumId: a.albumId,
-            albumName: a.albumName,
-            coverPhotoUrl: resolveMediaUrl(a.albumCoverPhotoUrl || ''),
-            photos: photosInAlbum.map((ap: any) => ({
-              photoId: ap.albumPhotoId || ap.mbrMediaId,
-              url: resolveMediaUrl(ap.mbrMediaPath || ''),
-              title: ap.photoTitle,
-              caption: ap.photoCaption,
-            }))
-          };
-        });
-        setMemberAlbums(mappedAlbums);
-      } else {
-        setMemberAlbums([]);
-      }
-
       if (mbrData) setMemberProfile(mbrData);
-      setMemberPhotos(Array.isArray(mediaList) ? mediaList : []);
 
       const authorFull = mbrData
         ? [mbrData.mbrFirstName, mbrData.mbrMiddleName, mbrData.mbrLastName]
@@ -610,18 +632,19 @@ export default function MbrStoryBookGeneratorPage({
         return status === 'published' && !s.mbrStoryOriginalId;
       });
 
-      let activeBook = existingBooks && existingBooks.length > 0 ? existingBooks[0] : null;
-      let existingBookItems: MbrStoryBookItem[] = [];
+      const activeBook = bookWithItems.activeBook;
+      const existingBookItems = bookWithItems.existingBookItems;
 
+      let resolvedBookConfig: Partial<MbrStoryBook>;
       if (activeBook && activeBook.bookId) {
-        existingBookItems = await taskApi.getMemberStoryBookItems(activeBook.bookId).catch(() => []);
-        setBookConfig({
+        resolvedBookConfig = {
           ...activeBook,
           bookAuthorDisplayName: activeBook.bookAuthorDisplayName || authorFull,
-        });
+        };
+        setBookConfig(resolvedBookConfig);
       } else {
-        setBookConfig((prev) => ({
-          ...prev,
+        resolvedBookConfig = {
+          ...latestBookConfigRef.current,
           mbrId,
           bookTitle: `The Collected Stories of ${authorFull}`,
           bookSubtitle: 'A Personal Memoir & Family Keepsake',
@@ -631,6 +654,10 @@ export default function MbrStoryBookGeneratorPage({
           bookAboutAuthorPhotoUrl: mbrData?.mbrProfilePic || '',
           bookDedicationText:
             'For my family and loved ones—may these stories preserve the memories, places, and moments that shaped our lives.',
+        };
+        setBookConfig((prev) => ({
+          ...prev,
+          ...resolvedBookConfig,
         }));
       }
 
@@ -672,24 +699,92 @@ export default function MbrStoryBookGeneratorPage({
       });
 
       setStoryItems(enrichedList);
-      const snapshotBook = activeBook || {
+      const snapshotBook = activeBook ? resolvedBookConfig : {
         ...bookConfig,
-        mbrId,
-        bookAuthorDisplayName: authorFull,
+        ...resolvedBookConfig,
       };
       lastSavedPayloadRef.current = serializeSettings(snapshotBook, enrichedList);
       isLoadedRef.current = true;
+
+      try {
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({
+            ts: Date.now(),
+            memberProfile: mbrData || resolvedMbr,
+            bookConfig: snapshotBook,
+            storyItems: enrichedList,
+          })
+        );
+      } catch {}
     } catch (err) {
       console.error('Error loading StoryBook Generator workspace:', err);
-      showToast('error', 'Unable to load all book data. Using available defaults.');
+      if (!isLoadedRef.current) {
+        showToast('error', 'Unable to load all book data. Using available defaults.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [isSandbox]);
+  }, [isSandbox, serializeSettings]);
 
   useEffect(() => {
     loadBookWorkspace();
   }, [loadBookWorkspace]);
+
+  // Lazy-load member photo albums & media only when needed (Album Picker, Cover, or Back Matter tab)
+  useEffect(() => {
+    if (isSandbox) return;
+    if (!isAlbumPickerOpen && activeTab !== 'cover' && activeTab !== 'backMatter') return;
+    const mbrId = memberProfile?.mbrId || bookConfig.mbrId;
+    if (!mbrId || albumsLoadedForMbrRef.current === mbrId) return;
+
+    let cancelled = false;
+    albumsLoadedForMbrRef.current = mbrId;
+    setLoadingAlbums(true);
+
+    Promise.all([
+      taskApi.getMemberMedia(mbrId, { excludeAudio: true }).catch(() => []),
+      taskApi.getMemberAlbums(mbrId).catch(() => []),
+    ])
+      .then(async ([mediaList, liveAlbums]) => {
+        if (cancelled) return;
+        setMemberPhotos(Array.isArray(mediaList) ? mediaList : []);
+        if (liveAlbums && Array.isArray(liveAlbums) && liveAlbums.length > 0) {
+          const albumPhotoLinks = await Promise.all(
+            liveAlbums.map((a: any) => taskApi.getMemberAlbumPhotos(a.albumId).catch(() => []))
+          );
+          if (cancelled) return;
+          const mappedAlbums: AlbumOption[] = liveAlbums.map((a: any, idx: number) => {
+            const photosInAlbum = (albumPhotoLinks[idx] || []).filter((ap: any) => !isAudioMedia(ap));
+            return {
+              albumId: a.albumId,
+              albumName: a.albumName,
+              coverPhotoUrl: resolveMediaUrl(a.albumCoverPhotoUrl || ''),
+              photos: photosInAlbum.map((ap: any) => ({
+                photoId: ap.albumPhotoId || ap.mbrMediaId,
+                url: resolveMediaUrl(ap.mbrMediaPath || ''),
+                title: ap.photoTitle,
+                caption: ap.photoCaption,
+              })),
+            };
+          });
+          setMemberAlbums(mappedAlbums);
+        } else {
+          setMemberAlbums([]);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load member photo albums:', err);
+        albumsLoadedForMbrRef.current = null;
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAlbums(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSandbox, isAlbumPickerOpen, activeTab, memberProfile?.mbrId, bookConfig.mbrId]);
 
   // Group stories into ordered Topic Category Parts
   const groupedParts = useMemo(() => {
@@ -937,6 +1032,17 @@ export default function MbrStoryBookGeneratorPage({
 
       lastSavedPayloadRef.current = serializeSettings(savedBook, storyItems);
       setBookConfig(savedBook);
+      try {
+        sessionStorage.setItem(
+          `sb_storybook_studio_cache_${mbrId}`,
+          JSON.stringify({
+            ts: Date.now(),
+            memberProfile,
+            bookConfig: savedBook,
+            storyItems,
+          })
+        );
+      } catch {}
       setAutoSaveStatus('saved');
       if (!silent) showToast('success', 'BackStory book configuration saved to database!');
       return savedBook;
@@ -1003,6 +1109,7 @@ export default function MbrStoryBookGeneratorPage({
     try {
       const saved = await handleSaveBookConfig(true);
       const activeBook = saved || bookConfig;
+      const { generateStoryBookPdf } = await import('./utils/generateStoryBookPdf');
       await generateStoryBookPdf({
         book: activeBook,
         chapters: includedChapters,
@@ -1249,186 +1356,104 @@ export default function MbrStoryBookGeneratorPage({
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* Top Studio Header Bar */}
-      <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-5 sm:p-6 shadow-xs space-y-1">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onClickBack}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Author Page</span>
-          </button>
-        </div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2.5 pt-1">
-          <BookOpen className="w-7 h-7 text-amber-800 shrink-0" />
-          <span>BackStory Book Studio</span>
-        </h1>
-        <p className="font-serif text-xs sm:text-sm text-slate-600">
-          Curate your published stories by topic category, customize your book cover and front/back matter, and export print-ready PDFs.
-        </p>
-      </div>
+    <div className="w-full relative space-y-4 lg:space-y-0 pb-16">
+      {/* --- MOBILE NAVIGATION BAR (Mobile Only, matching Connections Mobile Menu) --- */}
+      <BookStudioMobileMenuBar
+        mainMode={mainMode}
+        onSelectMainMode={(mode) => {
+          setMainMode(mode);
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        }}
+      />
 
-      {/* Status Toast Banner */}
-      {statusBanner && (
-        <div
-          className={`rounded-2xl px-4 py-3 text-xs font-serif font-semibold flex items-center justify-between border ${
-            statusBanner.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : statusBanner.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <Check className="w-4 h-4 shrink-0" />
-            <span>{statusBanner.message}</span>
+      {/* --- 12-COLUMN RESPONSIVE LAYOUT (Matching Connections Page) --- */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
+
+        {/* LEFT COLUMN: Brand Header, Manage my Book Menu & Summary Card (Desktop Only) */}
+        <aside className="hidden lg:block lg:col-span-3 space-y-6">
+          <BookStudioPageHeaderPanel />
+
+          <ManageBookMenu
+            mainMode={mainMode}
+            activeTab={activeTab}
+            onSelectMainMode={(mode) => {
+              setMainMode(mode);
+              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            }}
+            onSelectConfigTab={setActiveTab}
+          />
+
+          <BookSummaryCard metrics={bookMetrics} />
+        </aside>
+
+        {/* RIGHT / MAIN CONTENT AREA */}
+        <main className="lg:col-span-9 min-w-0 space-y-6">
+          <BookStudioHeader
+            mainMode={mainMode}
+            onClickBack={onClickBack}
+          />
+
+          {/* Status Toast Banner */}
+          {statusBanner && (
+            <div
+              className={`rounded-2xl px-4 py-3 text-xs font-serif font-semibold flex items-center justify-between border ${
+                statusBanner.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : statusBanner.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 shrink-0" />
+                <span>{statusBanner.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStatusBanner(null)}
+                className="text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Book Metrics Summary Strip (Mobile/Tablet only; desktop shown in left sidebar) */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 lg:hidden">
+            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
+              <span className="text-[10px] font-serif text-slate-500">Chapters</span>
+              <span className="text-base font-serif font-black text-slate-800">
+                {bookMetrics.includedCount}{' '}
+                <span className="text-xs font-normal text-slate-400">/ {bookMetrics.totalCount}</span>
+              </span>
+            </div>
+            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
+              <span className="text-[10px] font-serif text-slate-500">Topic Parts</span>
+              <span className="text-base font-serif font-black text-slate-800">{bookMetrics.activePartsCount}</span>
+            </div>
+            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
+              <span className="text-[10px] font-serif text-slate-500">Words</span>
+              <span className="text-base font-serif font-black text-slate-800">
+                {bookMetrics.totalWords.toLocaleString()}
+              </span>
+            </div>
+            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
+              <span className="text-[10px] font-serif text-slate-500">Photos</span>
+              <span className="text-base font-serif font-black text-slate-800">{bookMetrics.photosCount}</span>
+            </div>
+            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col col-span-2 sm:col-span-1">
+              <span className="text-[10px] font-serif text-slate-500">Est. Length</span>
+              <span className="text-base font-serif font-black text-amber-800">
+                ~{bookMetrics.estimatedPages} pages
+              </span>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setStatusBanner(null)}
-            className="text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
-      {/* Book Metrics Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3.5 flex flex-col">
-          <span className="text-[11px] font-serif text-slate-500">Included Chapters</span>
-          <span className="text-lg font-serif font-black text-slate-800">
-            {bookMetrics.includedCount}{' '}
-            <span className="text-xs font-normal text-slate-400">of {bookMetrics.totalCount}</span>
-          </span>
-        </div>
-        <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3.5 flex flex-col">
-          <span className="text-[11px] font-serif text-slate-500">Topic Sections (Parts)</span>
-          <span className="text-lg font-serif font-black text-slate-800">{bookMetrics.activePartsCount}</span>
-        </div>
-        <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3.5 flex flex-col">
-          <span className="text-[11px] font-serif text-slate-500">Total Word Count</span>
-          <span className="text-lg font-serif font-black text-slate-800">
-            {bookMetrics.totalWords.toLocaleString()}
-          </span>
-        </div>
-        <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3.5 flex flex-col">
-          <span className="text-[11px] font-serif text-slate-500">Chapter Photos</span>
-          <span className="text-lg font-serif font-black text-slate-800">{bookMetrics.photosCount}</span>
-        </div>
-        <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3.5 flex flex-col col-span-2 sm:col-span-1">
-          <span className="text-[11px] font-serif text-slate-500">Est. Book Length</span>
-          <span className="text-lg font-serif font-black text-amber-800">
-            ~{bookMetrics.estimatedPages} pages
-          </span>
-        </div>
-      </div>
-
-      {/* Major Mode Switcher Tabs */}
-      <div
-        role="tablist"
-        aria-label="StoryBook Generator Sections"
-        className="flex flex-wrap items-end gap-2 border-b-2 border-amber-800/25 pt-2"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mainMode === 'studio'}
-          onClick={() => {
-            setMainMode('studio');
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-          }}
-          className={`flex items-center gap-2.5 px-5 py-3 rounded-t-2xl font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer -mb-[2px] ${
-            mainMode === 'studio'
-              ? 'bg-amber-800 text-white border-2 border-amber-800 border-b-amber-800 shadow-sm'
-              : 'bg-[#F3ECE2] hover:bg-[#EAE0D2] text-slate-800 border border-[#D4C7B5] border-b-2 border-b-amber-800/25 hover:border-amber-700/40'
-          }`}
-        >
-          <span
-            className={`w-5 h-5 rounded-full text-[11px] font-sans font-black flex items-center justify-center ${
-              mainMode === 'studio'
-                ? 'bg-white text-amber-900'
-                : 'bg-amber-800/15 text-amber-900'
-            }`}
-          >
-            1
-          </span>
-          <BookOpen className={`w-4 h-4 ${mainMode === 'studio' ? 'text-amber-100' : 'text-amber-800'}`} />
-          <span>Configure Book</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mainMode === 'publishOrder'}
-          onClick={() => {
-            setMainMode('publishOrder');
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-          }}
-          className={`flex items-center gap-2.5 px-5 py-3 rounded-t-2xl font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer -mb-[2px] ${
-            mainMode === 'publishOrder'
-              ? 'bg-amber-800 text-white border-2 border-amber-800 border-b-amber-800 shadow-sm'
-              : 'bg-[#F3ECE2] hover:bg-[#EAE0D2] text-slate-800 border border-[#D4C7B5] border-b-2 border-b-amber-800/25 hover:border-amber-700/40'
-          }`}
-        >
-          <span
-            className={`w-5 h-5 rounded-full text-[11px] font-sans font-black flex items-center justify-center ${
-              mainMode === 'publishOrder'
-                ? 'bg-white text-amber-900'
-                : 'bg-amber-800/15 text-amber-900'
-            }`}
-          >
-            2
-          </span>
-          <Printer className={`w-4 h-4 ${mainMode === 'publishOrder' ? 'text-amber-100' : 'text-amber-800'}`} />
-          <span>Order and Ship Book</span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-sans uppercase tracking-wider font-bold ${
-              mainMode === 'publishOrder'
-                ? 'bg-amber-950/60 text-amber-100 border border-amber-500/40'
-                : 'bg-amber-800/15 text-amber-950'
-            }`}
-          >
-            Lulu Direct
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mainMode === 'orderTracking'}
-          onClick={() => {
-            setMainMode('orderTracking');
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-          }}
-          className={`flex items-center gap-2.5 px-5 py-3 rounded-t-2xl font-serif font-bold text-xs sm:text-sm transition-all cursor-pointer -mb-[2px] ${
-            mainMode === 'orderTracking'
-              ? 'bg-amber-800 text-white border-2 border-amber-800 border-b-amber-800 shadow-sm'
-              : 'bg-[#F3ECE2] hover:bg-[#EAE0D2] text-slate-800 border border-[#D4C7B5] border-b-2 border-b-amber-800/25 hover:border-amber-700/40'
-          }`}
-        >
-          <span
-            className={`w-5 h-5 rounded-full text-[11px] font-sans font-black flex items-center justify-center ${
-              mainMode === 'orderTracking'
-                ? 'bg-white text-amber-900'
-                : 'bg-amber-800/15 text-amber-900'
-            }`}
-          >
-            3
-          </span>
-          <Package className={`w-4 h-4 ${mainMode === 'orderTracking' ? 'text-amber-100' : 'text-amber-800'}`} />
-          <span>Order Status and Tracking</span>
-        </button>
-      </div>
-
-      {mainMode === 'studio' ? (
-        /* Main Two-Column Studio Layout */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT 7 COLUMNS: Configuration Tabs & Forms */}
-        <div className="lg:col-span-7 bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-5 sm:p-6 shadow-xs space-y-6">
+          {mainMode === 'studio' ? (
+            /* Main Two-Column Studio Layout */
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* LEFT 7 COLUMNS: Configuration Tabs & Forms */}
+            <div className="xl:col-span-7 bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-5 sm:p-6 shadow-xs space-y-6">
           {/* Step Navigation Pills */}
           <div className="flex flex-wrap gap-1.5 border-b border-[#EFECE7] pb-4">
             {[
@@ -2366,7 +2391,7 @@ export default function MbrStoryBookGeneratorPage({
         </div>
 
         {/* RIGHT 5 COLUMNS: Live Interactive Book Preview Studio */}
-        <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-4">
+        <div className="xl:col-span-5 xl:sticky xl:top-6 space-y-4">
           <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-[#EFECE7] pb-3">
               <div className="flex items-center gap-2">
@@ -2884,25 +2909,45 @@ export default function MbrStoryBookGeneratorPage({
         </div>
       </div>
       ) : mainMode === 'publishOrder' ? (
-        <MbrStoryBookPublishOrderSection
-          bookConfig={bookConfig}
-          includedChapters={includedChapters}
-          pageCount={bookMetrics.estimatedPages}
-          isSandbox={isSandbox}
-          mbrId={memberProfile?.mbrId}
-          onSwitchToStudioTab={() => setMainMode('studio')}
-          onSwitchToOrdersTab={() => setMainMode('orderTracking')}
-          onSaveBook={() => handleSaveBookConfig(true)}
-        />
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#EAE5DC] rounded-3xl p-12 flex flex-col items-center justify-center gap-3 text-slate-500">
+              <Loader2 className="w-7 h-7 text-amber-700 animate-spin" />
+              <p className="font-serif text-sm">Loading Print &amp; Publish Studio…</p>
+            </div>
+          }
+        >
+          <MbrStoryBookPublishOrderSection
+            bookConfig={bookConfig}
+            includedChapters={includedChapters}
+            pageCount={bookMetrics.estimatedPages}
+            isSandbox={isSandbox}
+            mbrId={memberProfile?.mbrId}
+            onSwitchToStudioTab={() => setMainMode('studio')}
+            onSwitchToOrdersTab={() => setMainMode('orderTracking')}
+            onSaveBook={() => handleSaveBookConfig(true)}
+          />
+        </Suspense>
       ) : (
-        <MbrStoryBookOrdersTrackingSection
-          bookConfig={bookConfig}
-          pageCount={bookMetrics.estimatedPages}
-          isSandbox={isSandbox}
-          mbrId={memberProfile?.mbrId}
-          onSwitchToOrderTab={() => setMainMode('publishOrder')}
-        />
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#EAE5DC] rounded-3xl p-12 flex flex-col items-center justify-center gap-3 text-slate-500">
+              <Loader2 className="w-7 h-7 text-amber-700 animate-spin" />
+              <p className="font-serif text-sm">Loading Order Status &amp; Tracking…</p>
+            </div>
+          }
+        >
+          <MbrStoryBookOrdersTrackingSection
+            bookConfig={bookConfig}
+            pageCount={bookMetrics.estimatedPages}
+            isSandbox={isSandbox}
+            mbrId={memberProfile?.mbrId}
+            onSwitchToOrderTab={() => setMainMode('publishOrder')}
+          />
+        </Suspense>
       )}
+        </main>
+      </div>
 
       {/* --- CHOOSE COVER FROM PHOTO ALBUMS MODAL --- */}
       {isAlbumPickerOpen && (
@@ -2963,7 +3008,12 @@ export default function MbrStoryBookGeneratorPage({
             )}
 
             {/* Photos Grid */}
-            {displayedAlbumPhotos.length === 0 ? (
+            {loadingAlbums ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-slate-500">
+                <Loader2 className="w-6 h-6 text-amber-700 animate-spin" />
+                <p className="font-serif text-xs">Loading your photo albums…</p>
+              </div>
+            ) : displayedAlbumPhotos.length === 0 ? (
               <div className="py-12 text-center space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center mx-auto">
                   <ImageIcon className="w-6 h-6" />

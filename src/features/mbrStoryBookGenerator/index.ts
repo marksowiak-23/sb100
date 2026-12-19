@@ -8,5 +8,10 @@ export {
   MbrStoryBookGeneratorFeature,
   SbMbrStoryBookGeneratorFeature,
 } from './MbrStoryBookGeneratorPage';
-export * from './utils/generateStoryBookPdf';
+export { default as BookStudioPageHeaderPanel } from './components/BookStudioPageHeaderPanel';
+export { default as ManageBookMenu } from './components/ManageBookMenu';
+export { default as BookSummaryCard } from './components/BookSummaryCard';
+export { default as BookStudioMobileMenuBar } from './components/BookStudioMobileMenuBar';
+export { default as BookStudioHeader } from './components/BookStudioHeader';
+export * from './utils/bookStudioConstants';
 

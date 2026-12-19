@@ -516,9 +516,9 @@ export default function StoryMobileMenuBar({
 
           const initialOpen: Record<string, boolean> = {};
           finalCds.forEach(c => {
-            if (c.cdValue) initialOpen[c.cdValue] = true;
+            if (c.cdValue) initialOpen[c.cdValue.toUpperCase()] = false;
           });
-          initialOpen['OTHER'] = true;
+          initialOpen['OTHER'] = false;
           setOpenCategories(initialOpen);
         }
       } catch (err) {
@@ -596,7 +596,7 @@ export default function StoryMobileMenuBar({
   const toggleCategory = (catCode: string) => {
     setOpenCategories(prev => ({
       ...prev,
-      [catCode]: !prev[catCode]
+      [catCode]: !(prev[catCode] ?? false)
     }));
   };
 
@@ -665,7 +665,7 @@ export default function StoryMobileMenuBar({
             aria-label="Story Index Menu"
           >
             <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>Index</span>
+            <span>Story Index</span>
             {isOpen ? (
               <ChevronUp className="w-3.5 h-3.5 ml-0.5 opacity-70" />
             ) : (
@@ -704,7 +704,7 @@ export default function StoryMobileMenuBar({
                 const topicsInCat = topicsByCategory.get(catCode) || [];
                 if (topicsInCat.length === 0) return null;
 
-                const isCatOpen = openCategories[catCode] ?? true;
+                const isCatOpen = openCategories[catCode] ?? false;
                 const categoryLabel = cat.cdLabel || cat.cdValue || 'Topics';
 
                 return (

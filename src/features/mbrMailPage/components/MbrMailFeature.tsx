@@ -22,6 +22,7 @@ import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { ComposeMessageModal } from './ComposeMessageModal';
 import { MailPageHeaderPanel } from './MailPageHeaderPanel';
 import { MailFoldersMenu, MailFolderMeta } from './MailFoldersMenu';
+import MailMobileMenuBar from './MailMobileMenuBar';
 import { MailFolderHeader } from './MailFolderHeader';
 import { MailMessageList, SortDir, SortField } from './MailMessageList';
 import { MailMessageReader } from './MailMessageReader';
@@ -508,7 +509,7 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
   }, [latestInThread, selfMbrId]);
 
   return (
-    <div className="max-w-7xl w-full mx-auto relative">
+    <div className="w-full relative space-y-4 lg:space-y-0">
       {/* Toast Notification */}
       {notification && (
         <div
@@ -521,47 +522,16 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
         </div>
       )}
 
-      {/* Mobile Folder Bar (< lg) */}
-      <div className="lg:hidden mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 shadow-xs space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {FOLDERS.map(({ id, label, Icon }) => {
-              const isActive = activeFolder === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => handleSelectFolder(id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-sans font-semibold shrink-0 cursor-pointer transition-colors ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                  {id === 'inbox' && inboxUnreadBadge > 0 && (
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}`}>
-                      {inboxUnreadBadge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={openCompose}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-sans font-bold shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New</span>
-          </button>
-        </div>
-      </div>
+      {/* Mobile Sticky Menu Bar (< lg, pinned to bottom edge of top header) */}
+      <MailMobileMenuBar
+        activeFolder={activeFolder}
+        inboxUnreadBadge={inboxUnreadBadge}
+        onSelectFolder={handleSelectFolder}
+        onCompose={openCompose}
+      />
 
       {/* 3-Column Connections-Style Grid: Left (3) | Center (6) | Right (3) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
         {/* LEFT COLUMN */}
         <aside className="hidden lg:block lg:col-span-3 space-y-6">
           <MailPageHeaderPanel onCompose={openCompose} />

@@ -5,16 +5,16 @@
 
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin } from 'lucide-react';
+import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin } from 'lucide-react';
 import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi, parseHeaderPhotoStyle, formatHeaderPhotoStyle, HEADER_PHOTO_DEFAULTS, DEFAULT_HEADER_PHOTO_BG } from '@/src/services/api';
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import StoryAudioPlayer from '@/src/components/StoryAudioPlayer';
-import StoryMateChatbotDrawer from './StoryMateChatbotDrawer';
 import { playUiSound } from '@/src/services/soundService';
 import { useMemberCredits } from '@/src/services/creditBalanceService';
 
-// Lazy-load heavy editor modals so jsPDF, html2canvas, AI Photo/Voice Studios, Crop, and Privacy chunks load only on demand
+// Lazy-load heavy editor modals & StoryMate ChatBot so jsPDF, html2canvas, AI Photo/Voice Studios, Crop, and Privacy chunks load only on demand
+const StoryMateChatbotDrawer = lazy(() => import('./StoryMateChatbotDrawer'));
 const MbrPhotoGalleryPanel = lazy(() => import('@/src/components/mbrPhotoGalleryPanel'));
 const AiVoiceModal = lazy(() => import('@/src/components/AiVoiceModal'));
 const NoVoiceCreditsModal = lazy(() => import('@/src/components/NoVoiceCreditsModal'));
@@ -1752,11 +1752,47 @@ Output Rules:
     return () => window.removeEventListener('initiate-trivia-story', handleInitiateTriviaStory);
   }, [topicId, topicTitle, componentName, resolvedTopicId, resolvedChIntentId, loading, stories]);
 
+  const loadRequestIdRef = useRef<number>(0);
+
+  const consumePendingCreateNewFlag = (): boolean => {
+    try {
+      const raw = sessionStorage.getItem('sb_pending_create_new_story');
+      if (!raw) return false;
+      if (raw === '1') return true;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.ts === 'number' && Date.now() - parsed.ts < 15_000) {
+        return true;
+      }
+      sessionStorage.removeItem('sb_pending_create_new_story');
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const clearPendingCreateNewFlagSoon = () => {
+    setTimeout(() => {
+      try {
+        const raw = sessionStorage.getItem('sb_pending_create_new_story');
+        if (!raw) return;
+        if (raw === '1') {
+          sessionStorage.removeItem('sb_pending_create_new_story');
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed?.ts || Date.now() - parsed.ts >= 1200) {
+          sessionStorage.removeItem('sb_pending_create_new_story');
+        }
+      } catch {}
+    }, 1500);
+  };
+
   useEffect(() => {
     loadStories();
   }, [topicId, resolvedTopicId, isSandbox, componentName, subordinateId, memberId, readOnly, propViewerMbrId]);
 
   const loadStories = async () => {
+    const currentReqId = ++loadRequestIdRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -1799,19 +1835,41 @@ Output Rules:
           sessionStorage.setItem(key, JSON.stringify(list));
         }
 
+        if (currentReqId !== loadRequestIdRef.current) return;
         if (isOtherOrCustom && pendingTrivia) {
           applyTriviaStory(pendingTrivia, list);
         } else {
+          const pendingCreateNew = consumePendingCreateNewFlag();
+
           setStories(list);
-          if (list.length > 0) {
+          if (pendingCreateNew && !readOnly) {
+            clearPendingCreateNewFlagSoon();
+            handleCreateNew();
+            setTimeout(() => {
+              document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 150);
+          } else if (list.length > 0) {
+            let pendingOpenId: string | null = null;
             let pendingEditId: string | null = null;
             try {
+              pendingOpenId = sessionStorage.getItem('sb_pending_open_story_id');
               pendingEditId = sessionStorage.getItem('sb_pending_edit_story_id');
             } catch {}
+            const pendingOpenStory = pendingOpenId
+              ? list.find((s) => s.mbrStoryId === pendingOpenId)
+              : null;
             const pendingStory = pendingEditId
               ? list.find((s) => s.mbrStoryId === pendingEditId)
               : null;
-            if (pendingStory) {
+            if (pendingOpenStory) {
+              try {
+                sessionStorage.removeItem('sb_pending_open_story_id');
+              } catch {}
+              selectStory(pendingOpenStory);
+              setTimeout(() => {
+                document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 120);
+            } else if (pendingStory) {
               try {
                 sessionStorage.removeItem('sb_pending_edit_story_id');
               } catch {}
@@ -2098,34 +2156,69 @@ Output Rules:
             console.warn("Could not retrieve story stats:", statErr);
           }
 
-          let pendingEditId: string | null = null;
-          try {
-            pendingEditId = sessionStorage.getItem('sb_pending_edit_story_id');
-          } catch {}
-          const pendingStory = pendingEditId
-            ? sorted.find((s) => s.mbrStoryId === pendingEditId)
-            : null;
-          if (pendingStory) {
-            try {
-              sessionStorage.removeItem('sb_pending_edit_story_id');
-            } catch {}
-            selectStory(pendingStory);
-            setIsEditing(true);
-            setSuccessMsg(`Moved story to ${topicTitle} — ready to continue editing.`);
+          if (currentReqId !== loadRequestIdRef.current) return;
+          const pendingCreateNew = consumePendingCreateNewFlag();
+
+          if (pendingCreateNew && !readOnly) {
+            clearPendingCreateNewFlagSoon();
+            handleCreateNew();
             setTimeout(() => {
               document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 120);
+            }, 150);
           } else {
-            const defaultStory = (readOnly ? sorted.find(s => (s.mbrStoryPublishStatusCd || '').toLowerCase() === 'published') : null) || sorted[0];
-            selectStory(defaultStory);
+            let pendingOpenId: string | null = null;
+            let pendingEditId: string | null = null;
+            try {
+              pendingOpenId = sessionStorage.getItem('sb_pending_open_story_id');
+              pendingEditId = sessionStorage.getItem('sb_pending_edit_story_id');
+            } catch {}
+            const pendingOpenStory = pendingOpenId
+              ? sorted.find((s) => s.mbrStoryId === pendingOpenId)
+              : null;
+            const pendingStory = pendingEditId
+              ? sorted.find((s) => s.mbrStoryId === pendingEditId)
+              : null;
+            if (pendingOpenStory) {
+              try {
+                sessionStorage.removeItem('sb_pending_open_story_id');
+              } catch {}
+              selectStory(pendingOpenStory);
+              setTimeout(() => {
+                document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 120);
+            } else if (pendingStory) {
+              try {
+                sessionStorage.removeItem('sb_pending_edit_story_id');
+              } catch {}
+              selectStory(pendingStory);
+              setIsEditing(true);
+              setSuccessMsg(`Moved story to ${topicTitle} — ready to continue editing.`);
+              setTimeout(() => {
+                document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 120);
+            } else {
+              const defaultStory = (readOnly ? sorted.find(s => (s.mbrStoryPublishStatusCd || '').toLowerCase() === 'published') : null) || sorted[0];
+              selectStory(defaultStory);
+            }
           }
         } else {
+          if (currentReqId !== loadRequestIdRef.current) return;
+          const pendingCreateNew = consumePendingCreateNewFlag();
+
           setStories([]);
-          setActiveStoryId(null);
-          setTitle('');
-          setContent('');
-          setStatus('Draft');
           setStoryStatsMap({});
+          if (pendingCreateNew && !readOnly) {
+            clearPendingCreateNewFlagSoon();
+            handleCreateNew();
+            setTimeout(() => {
+              document.getElementById('story-editor-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 150);
+          } else {
+            setActiveStoryId(null);
+            setTitle('');
+            setContent('');
+            setStatus('Draft');
+          }
         }
       }
     } catch (err: any) {
@@ -5613,7 +5706,7 @@ Output Rules:
                     {content}
                   </div>
                 ) : (
-                  <div className="py-6 text-center text-slate-400 font-serif italic text-sm">
+                  <div className="min-h-[380px] flex items-center justify-center py-6 text-center text-slate-400 font-serif italic text-sm">
                     No content written for this story yet. Click the edit icon to start writing.
                   </div>
                 )}
@@ -5634,15 +5727,38 @@ Output Rules:
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={handlePrintToPdf}
-                title="Print story as a paperback book chapter PDF"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-50 hover:bg-amber-50 text-slate-700 hover:text-amber-900 border border-slate-200 hover:border-amber-300 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer shadow-2xs group"
-              >
-                <Printer className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-600 transition-colors" />
-                <span>Print to PDF</span>
-              </button>
+              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        sessionStorage.removeItem('sb_author_active_section');
+                      } catch {}
+                      window.dispatchEvent(
+                        new CustomEvent('author-navigate-section', {
+                          detail: { section: '' },
+                        })
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EFECE4] to-[#E9EFF8] hover:from-blue-100/90 hover:to-indigo-100/90 dark:from-slate-800 dark:to-slate-800/90 dark:hover:from-blue-950/60 dark:hover:to-indigo-950/60 text-slate-800 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-200 border border-[#D8D0C2] dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 text-xs font-serif font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span>Back to Author Home</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handlePrintToPdf}
+                  title="Print story as a paperback book chapter PDF"
+                  aria-label="Print to PDF"
+                  className="ml-auto sm:ml-0 flex items-center justify-center gap-1.5 p-2 sm:px-3.5 sm:py-1.5 bg-slate-50 hover:bg-amber-50 text-slate-700 hover:text-amber-900 border border-slate-200 hover:border-amber-300 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer shadow-2xs group shrink-0"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-600 transition-colors shrink-0" />
+                  <span className="hidden sm:inline">Print to PDF</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -6986,27 +7102,29 @@ Output Rules:
         const finalCustomId = matchedCustom?.topicCustomId || matchedCustom?.mbrCustomTopicId || targetCustomId;
 
         return (
-          <StoryMateChatbotDrawer
-            isEditing={isEditing && !readOnly}
-            sessionKey={`chatbot_${intentToUse || 'default'}_${activeStoryId || 'new'}_${compName}`}
-            memberName="Eleanor"
-            componentName={compName}
-            topicId={resolvedTopicId || topicId}
-            storyTitle={title}
-            storyContent={content}
-            mbrStoryThreadID={activeThreadId}
-            chIntentId={intentToUse}
-            topicCustomName={customName}
-            topicCustomTopicDesc={customDesc}
-            topicCustomId={finalCustomId}
-            subordinateId={subordinateId || finalCustomId}
-            onOpen={() => {
-              logStoryEditorEvent(
-                'STORY_STORYMATE_OPEN',
-                `Member opened StoryMate AI ChatBot for '${title || topicTitle}'`
-              );
-            }}
-          />
+          <Suspense fallback={null}>
+            <StoryMateChatbotDrawer
+              isEditing={isEditing && !readOnly}
+              sessionKey={`chatbot_${intentToUse || 'default'}_${activeStoryId || 'new'}_${compName}`}
+              memberName="Eleanor"
+              componentName={compName}
+              topicId={resolvedTopicId || topicId}
+              storyTitle={title}
+              storyContent={content}
+              mbrStoryThreadID={activeThreadId}
+              chIntentId={intentToUse}
+              topicCustomName={customName}
+              topicCustomTopicDesc={customDesc}
+              topicCustomId={finalCustomId}
+              subordinateId={subordinateId || finalCustomId}
+              onOpen={() => {
+                logStoryEditorEvent(
+                  'STORY_STORYMATE_OPEN',
+                  `Member opened StoryMate AI ChatBot for '${title || topicTitle}'`
+                );
+              }}
+            />
+          </Suspense>
         );
       })()}
 

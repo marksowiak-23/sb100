@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { User, ChevronDown, ChevronUp, BookOpen, BookMarked, Shield, Home, Users, MessageSquare, Bell, CheckCircle2, MessageCircle, Menu, X, LogOut } from 'lucide-react';
+import { User, ChevronDown, ChevronUp, BookOpen, BookMarked, BookText, Shield, Home, Users, Images, MessageSquare, Bell, CheckCircle2, MessageCircle, Menu, X, LogOut } from 'lucide-react';
 import { taskApi, resolveMediaUrl, mbrMessageApi, MbrMessageView, mbrNotificationApi } from '@/src/services/api';
 import { userManager } from '@/src/services/userManager';
 import { getAdminImpersonationInfo, AdminImpersonationInfo } from '@/src/services/adminSsoAuth';
@@ -53,6 +53,8 @@ type TabType =
   | 'mbrPhotoBook'
   | 'sbMbrPhotoBook'
   | 'photoBook'
+  | 'mbrStoryBookGenerator'
+  | 'sbMbrStoryBookGenerator'
   | 'mbrLogonPage'
   | 'sbMbrLogon'
   | 'mbrRegistrationPage'
@@ -636,7 +638,18 @@ export default function MainLayout({
               type="button"
               data-coach-mark="nav-author"
               onClick={() => {
+                try {
+                  sessionStorage.removeItem('sb_author_active_section');
+                  Object.keys(sessionStorage).forEach((k) => {
+                    if (k.startsWith('sb_author_index_stories_cache_') || k.startsWith('sb_mbr_stats_cache_')) {
+                      sessionStorage.removeItem(k);
+                    }
+                  });
+                } catch {}
                 setActiveTab('mbrAuthorPage');
+                window.dispatchEvent(new CustomEvent('author-navigate-section', { detail: { section: '', refresh: true } }));
+                window.dispatchEvent(new CustomEvent('stories-updated'));
+                window.dispatchEvent(new CustomEvent('stats-updated'));
                 setDropdownOpen(false);
                 setIsNotificationsOpen(false);
               }}
@@ -651,7 +664,47 @@ export default function MainLayout({
               <span className="text-[11px] font-sans tracking-tight leading-none">Author</span>
             </button>
 
-            {/* 3. Connections */}
+            {/* 3. Photos */}
+            <button
+              type="button"
+              data-coach-mark="nav-photos"
+              onClick={() => {
+                setActiveTab('mbrPhotoBook');
+                setDropdownOpen(false);
+                setIsNotificationsOpen(false);
+              }}
+              className={`h-full flex flex-col items-center justify-center min-w-[52px] sm:min-w-[64px] px-2 relative transition-all cursor-pointer group ${
+                activeTab === 'mbrPhotoBook' || activeTab === 'sbMbrPhotoBook' || activeTab === 'photoBook'
+                  ? 'text-white border-b-2 border-white font-bold'
+                  : 'text-slate-200 hover:text-white border-b-2 border-transparent font-medium'
+              }`}
+              title="My Photo Book"
+            >
+              <Images className="w-5 h-5 mb-0.5 group-hover:scale-105 transition-transform" />
+              <span className="text-[11px] font-sans tracking-tight leading-none">Photos</span>
+            </button>
+
+            {/* 4. Book */}
+            <button
+              type="button"
+              data-coach-mark="nav-book"
+              onClick={() => {
+                setActiveTab('mbrStoryBookGenerator');
+                setDropdownOpen(false);
+                setIsNotificationsOpen(false);
+              }}
+              className={`h-full flex flex-col items-center justify-center min-w-[52px] sm:min-w-[64px] px-2 relative transition-all cursor-pointer group ${
+                activeTab === 'mbrStoryBookGenerator' || activeTab === 'sbMbrStoryBookGenerator'
+                  ? 'text-white border-b-2 border-white font-bold'
+                  : 'text-slate-200 hover:text-white border-b-2 border-transparent font-medium'
+              }`}
+              title="Story Book Generator"
+            >
+              <BookText className="w-5 h-5 mb-0.5 group-hover:scale-105 transition-transform" />
+              <span className="text-[11px] font-sans tracking-tight leading-none">Book</span>
+            </button>
+
+            {/* 5. Connections */}
             <button
               type="button"
               data-coach-mark="nav-connections"
@@ -783,7 +836,7 @@ export default function MainLayout({
                   setIsNotificationsOpen(false);
                 }}
                 className={`h-full flex flex-col items-center justify-center min-w-[52px] sm:min-w-[58px] px-2 relative transition-all cursor-pointer group ${
-                  isDropdownOpen || ['mbrProfilePage', 'mbrProfile', 'mbrPhotoBook', 'sbMbrPhotoBook', 'photoBook', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrHelpPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrConnectionPage', 'mbrConnections'].includes(activeTab)
+                  isDropdownOpen || ['mbrProfilePage', 'mbrProfile', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrHelpPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrConnectionPage', 'mbrConnections'].includes(activeTab)
                     ? 'text-white border-b-2 border-white font-bold'
                     : 'text-slate-200 hover:text-white border-b-2 border-transparent font-medium'
                 }`}
@@ -848,19 +901,6 @@ export default function MainLayout({
                       }`}
                     >
                       My Profile
-                    </div>
-                    <div
-                      onClick={() => {
-                        setActiveTab('mbrPhotoBook');
-                        setDropdownOpen(false);
-                      }}
-                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
-                        activeTab === 'mbrPhotoBook' || activeTab === 'sbMbrPhotoBook' || activeTab === 'photoBook'
-                          ? 'bg-white/10 text-white font-bold'
-                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                      }`}
-                    >
-                      My Photo Book
                     </div>
                     <div
                       onClick={() => {
@@ -1133,21 +1173,6 @@ export default function MainLayout({
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('mbrProfilePage');
-                  setIsMobileMenuOpen(false);
-                }}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
-                  activeTab === 'mbrProfilePage' || activeTab === 'mbrProfile'
-                    ? 'bg-white/10 text-white font-bold'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span>My Profile</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
                   setActiveTab('mbrPhotoBook');
                   setIsMobileMenuOpen(false);
                 }}
@@ -1157,67 +1182,22 @@ export default function MainLayout({
                     : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span>My Photo Book</span>
+                <span>My Photos</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('mbrAccountPage');
+                  setActiveTab('mbrStoryBookGenerator');
                   setIsMobileMenuOpen(false);
                 }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
-                  activeTab === 'mbrAccountPage' || activeTab === 'mbrAccount'
+                  activeTab === 'mbrStoryBookGenerator' || activeTab === 'sbMbrStoryBookGenerator'
                     ? 'bg-white/10 text-white font-bold'
                     : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span>My Credits</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('mbrSecurityPage');
-                  setIsMobileMenuOpen(false);
-                }}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
-                  activeTab === 'mbrSecurityPage'
-                    ? 'bg-white/10 text-white font-bold'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span>My Security</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('mbrPreferencesPage');
-                  setIsMobileMenuOpen(false);
-                }}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
-                  activeTab === 'mbrPreferencesPage' || activeTab === 'mbrPreferences'
-                    ? 'bg-white/10 text-white font-bold'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span>My Preferences</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('mbrPrivacySettingsPage');
-                  setIsMobileMenuOpen(false);
-                }}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
-                  activeTab === 'mbrPrivacySettingsPage' || activeTab === 'mbrPrivacy'
-                    ? 'bg-white/10 text-white font-bold'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span>My Privacy</span>
+                <span>My Book</span>
               </button>
 
               <button
@@ -1499,7 +1479,18 @@ export default function MainLayout({
               type="button"
               data-coach-mark="nav-author"
               onClick={() => {
+                try {
+                  sessionStorage.removeItem('sb_author_active_section');
+                  Object.keys(sessionStorage).forEach((k) => {
+                    if (k.startsWith('sb_author_index_stories_cache_') || k.startsWith('sb_mbr_stats_cache_')) {
+                      sessionStorage.removeItem(k);
+                    }
+                  });
+                } catch {}
                 setActiveTab('mbrAuthorPage');
+                window.dispatchEvent(new CustomEvent('author-navigate-section', { detail: { section: '', refresh: true } }));
+                window.dispatchEvent(new CustomEvent('stories-updated'));
+                window.dispatchEvent(new CustomEvent('stats-updated'));
                 setIsMobileAccountOpen(false);
                 setIsMobileMenuOpen(false);
               }}
@@ -1654,24 +1645,6 @@ export default function MainLayout({
               <div className="space-y-1">
                 <div
                   onClick={() => {
-                    setActiveTab('mbrMailPage');
-                    setIsMobileAccountOpen(false);
-                  }}
-                  className={`px-3.5 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors flex items-center justify-between ${
-                    activeTab === 'mbrMailPage'
-                      ? 'bg-white/10 text-white font-bold'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <span>My Messaging</span>
-                  {mailUnreadCount > 0 && (
-                    <span className="px-1.5 py-0.5 text-[9.5px] font-mono font-bold bg-amber-400 text-slate-950 rounded-full">
-                      {mailUnreadCount > 99 ? '99+' : mailUnreadCount}
-                    </span>
-                  )}
-                </div>
-                <div
-                  onClick={() => {
                     setActiveTab('mbrProfilePage');
                     setIsMobileAccountOpen(false);
                   }}
@@ -1682,19 +1655,6 @@ export default function MainLayout({
                   }`}
                 >
                   My Profile
-                </div>
-                <div
-                  onClick={() => {
-                    setActiveTab('mbrPhotoBook');
-                    setIsMobileAccountOpen(false);
-                  }}
-                  className={`px-3.5 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
-                    activeTab === 'mbrPhotoBook' || activeTab === 'sbMbrPhotoBook' || activeTab === 'photoBook'
-                      ? 'bg-white/10 text-white font-bold'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  My Photo Book
                 </div>
                 <div
                   onClick={() => {

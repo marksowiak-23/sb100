@@ -27,12 +27,13 @@ const formatPublishedDate = (dateStr?: string | null) => {
   return dateStr;
 };
 
-export default function SbMbrStats() {
+const MBR_STATS_CACHE_TTL_MS = 60_000;
+
+function SbMbrStats() {
   const [stat, setStat] = useState<MbrStat | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const loadStats = useCallback(async () => {
-    setLoading(true);
+  const loadStats = useCallback(async (forceRefresh = false) => {
     try {
       // 1. Resolve logged-in member ID
       let resolvedMbrId: string | null = null;
@@ -63,12 +64,42 @@ export default function SbMbrStats() {
         resolvedMbrId = 'e20986fa-0fb9-4081-ae5d-35bc8f504df0'; // Eleanor Hartwell fallback
       }
 
+      // Hydrate from 60s SWR cache immediately on repeat visits
+      const cacheKey = `sb_mbr_stats_cache_${resolvedMbrId}`;
+      let hydrated = false;
+      if (!forceRefresh) {
+        try {
+          const raw = sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.ts === 'number' && Date.now() - parsed.ts < MBR_STATS_CACHE_TTL_MS && parsed.stat) {
+              setStat(parsed.stat);
+              setLoading(false);
+              hydrated = true;
+            }
+          }
+        } catch {}
+      }
+      if (!hydrated) {
+        setLoading(true);
+      }
+
       // 2. Fetch member stat record
       try {
         const memberStat = await mbrStatApi.getMemberStatByMbrId(resolvedMbrId);
-        if (memberStat) {
-          setStat(memberStat);
-        } else {
+        const resolvedStat: MbrStat = memberStat || {
+          statId: 'default-stat',
+          mbrId: resolvedMbrId,
+          statStoriesPublishedCnt: 0,
+          statStoriesViewedCnt: 0,
+          statLastPublishedDt: null
+        };
+        setStat(resolvedStat);
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), stat: resolvedStat }));
+        } catch {}
+      } catch (err: any) {
+        if (!hydrated) {
           setStat({
             statId: 'default-stat',
             mbrId: resolvedMbrId,
@@ -77,15 +108,6 @@ export default function SbMbrStats() {
             statLastPublishedDt: null
           });
         }
-      } catch (err: any) {
-        // Fallback default state
-        setStat({
-          statId: 'default-stat',
-          mbrId: resolvedMbrId,
-          statStoriesPublishedCnt: 0,
-          statStoriesViewedCnt: 0,
-          statLastPublishedDt: null
-        });
       }
     } catch (err) {
       console.error("Failed to load member stats in SbMbrStats:", err);
@@ -95,10 +117,10 @@ export default function SbMbrStats() {
   }, []);
 
   useEffect(() => {
-    loadStats();
+    loadStats(false);
 
     const handleUpdate = () => {
-      loadStats();
+      loadStats(true);
     };
 
     window.addEventListener('stats-updated', handleUpdate);
@@ -193,4 +215,6 @@ export default function SbMbrStats() {
   );
 }
 
-export { SbMbrStats as mbrstats, SbMbrStats as MbrStatsCard };
+const MemoizedSbMbrStats = React.memo(SbMbrStats);
+export default MemoizedSbMbrStats;
+export { MemoizedSbMbrStats as mbrstats, MemoizedSbMbrStats as MbrStatsCard };

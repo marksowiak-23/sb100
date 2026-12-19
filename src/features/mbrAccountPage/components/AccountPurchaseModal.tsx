@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useModalA11y } from '@/src/hooks/useModalA11y';
 import { 
@@ -24,7 +25,12 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
-import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
+import {
+  Elements,
+  PaymentElement,
+  useStripe,
+  useElements
+} from '@stripe/react-stripe-js';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { playUiSound } from '@/src/services/soundService';
 import { taskApi } from '@/src/services/api';
@@ -52,6 +58,115 @@ interface AccountPurchaseModalProps {
   onSuccess?: (pkg: CreditPackage, newBalance: number) => void;
 }
 
+interface PaymentElementFormProps {
+  price: number;
+  credits: number;
+  isVoicePackage: boolean;
+  isImagePackage: boolean;
+  onPaymentSucceeded: (paymentIntentId: string) => Promise<void>;
+}
+
+function StripePaymentElementForm({
+  price,
+  credits,
+  isVoicePackage,
+  isImagePackage,
+  onPaymentSucceeded,
+}: PaymentElementFormProps) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [submitting, setSubmitting] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stripe || !elements || submitting) return;
+
+    setSubmitting(true);
+    setFormError(null);
+
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: `${window.location.origin}/?tab=mbrAccountPage&payment=success`,
+        },
+        redirect: 'if_required',
+      });
+
+      if (error) {
+        setFormError(error.message || 'Payment could not be processed. Please check your details and try again.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (paymentIntent && paymentIntent.status === 'succeeded') {
+        await onPaymentSucceeded(paymentIntent.id);
+      } else if (paymentIntent && paymentIntent.status === 'processing') {
+        setFormError('Your payment is processing. Credits will appear shortly.');
+        setSubmitting(false);
+      } else {
+        setFormError('Payment requires additional confirmation. Please try again.');
+        setSubmitting(false);
+      }
+    } catch (err: any) {
+      setFormError(err?.message || 'Unexpected error confirming payment.');
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {formError && (
+        <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          <p className="text-xs font-sans text-rose-800 dark:text-rose-200">{formError}</p>
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-3 sm:p-4">
+        <PaymentElement
+          onReady={() => setReady(true)}
+          options={{
+            layout: 'tabs',
+            wallets: {
+              applePay: 'auto',
+              googlePay: 'auto',
+            },
+          }}
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={!stripe || !elements || !ready || submitting}
+        className={`w-full py-3.5 px-4 rounded-2xl text-sm font-serif font-bold text-white shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${
+          isVoicePackage
+            ? 'bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800'
+            : isImagePackage
+            ? 'bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800'
+            : 'bg-gradient-to-r from-[#13547A] to-blue-700 hover:from-[#0E3E5B] hover:to-blue-800'
+        }`}
+      >
+        {submitting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Processing Payment...</span>
+          </>
+        ) : (
+          <>
+            <Lock className="w-4 h-4" />
+            <span>
+              Pay ${price.toFixed(2)} (+{credits.toLocaleString()} Credits)
+            </span>
+          </>
+        )}
+      </button>
+    </form>
+  );
+}
+
 export default function AccountPurchaseModal({
   isOpen,
   pkg,
@@ -64,20 +179,56 @@ export default function AccountPurchaseModal({
   onSuccess
 }: AccountPurchaseModalProps) {
   const [clientSecret, setClientSecret] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
   const [loadingSession, setLoadingSession] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [sandboxProcessing, setSandboxProcessing] = useState(false);
   const [redirectingHosted, setRedirectingHosted] = useState(false);
+  const intentRequestIdRef = useRef<number>(0);
   const { dialogProps } = useModalA11y({ isOpen, onClose });
 
-  // Initialize or reset session when modal opens or package changes
+  const initiatePaymentIntent = useCallback(async () => {
+    if (!pkg) return;
+    const reqId = ++intentRequestIdRef.current;
+    try {
+      setLoadingSession(true);
+      setSessionError(null);
+      setPaymentCompleted(false);
+      setClientSecret(null);
+
+      const targetMbrId = memberId || 'sandbox-mbr-001';
+
+      const res = await taskApi.createStripePaymentIntent({
+        mbr_id: targetMbrId,
+        credits: pkg.credits,
+        credit_type: pkg.creditType || 'story',
+        customer_email: memberEmail || undefined,
+      });
+
+      if (reqId !== intentRequestIdRef.current) return;
+
+      if (res && res.clientSecret) {
+        setClientSecret(res.clientSecret);
+      } else {
+        throw new Error('Failed to initialize Stripe payment form from backend');
+      }
+    } catch (err: any) {
+      if (reqId !== intentRequestIdRef.current) return;
+      console.error('Error initiating Stripe PaymentIntent:', err);
+      setSessionError(err?.message || 'Could not connect to payment gateway. Please try again.');
+    } finally {
+      if (reqId === intentRequestIdRef.current) {
+        setLoadingSession(false);
+      }
+    }
+  }, [pkg?.credits, pkg?.creditType, memberId, memberEmail]);
+
+  // Initialize or reset PaymentIntent when modal opens or package changes (StrictMode-safe)
   useEffect(() => {
     if (!isOpen || !pkg) {
+      intentRequestIdRef.current += 1;
       setClientSecret(null);
-      setSessionId(null);
       setLoadingSession(false);
       setSessionError(null);
       setPaymentCompleted(false);
@@ -87,40 +238,14 @@ export default function AccountPurchaseModal({
     }
 
     if (!isSandbox) {
-      initiateEmbeddedCheckout();
+      void initiatePaymentIntent();
     }
-  }, [isOpen, pkg?.credits, pkg?.creditType, isSandbox, memberId]);
 
-  const initiateEmbeddedCheckout = async () => {
-    if (!pkg) return;
-    try {
-      setLoadingSession(true);
-      setSessionError(null);
-      setPaymentCompleted(false);
-
-      const targetMbrId = memberId || 'sandbox-mbr-001';
-
-      const session = await taskApi.createStripeCheckoutSession({
-        mbr_id: targetMbrId,
-        credits: pkg.credits,
-        credit_type: pkg.creditType || 'story',
-        customer_email: memberEmail || undefined,
-        ui_mode: 'embedded_page'
-      });
-
-      if (session && session.clientSecret) {
-        setClientSecret(session.clientSecret);
-        setSessionId(session.sessionId);
-      } else {
-        throw new Error('Failed to obtain Stripe checkout secret from backend');
-      }
-    } catch (err: any) {
-      console.error('Error initiating embedded Stripe checkout:', err);
-      setSessionError(err?.message || 'Could not connect to payment gateway. Please try again.');
-    } finally {
-      setLoadingSession(false);
-    }
-  };
+    return () => {
+      // Cancel in-flight request on unmount / StrictMode remount so <Elements> never receives a second clientSecret
+      intentRequestIdRef.current += 1;
+    };
+  }, [isOpen, pkg?.credits, pkg?.creditType, isSandbox, memberId, initiatePaymentIntent]);
 
   const handleHostedCheckout = async () => {
     if (!pkg) return;
@@ -162,17 +287,17 @@ export default function AccountPurchaseModal({
     }
   };
 
-  const handleStripeComplete = useCallback(async () => {
+  const handlePaymentIntentSucceeded = useCallback(async (paymentIntentId: string) => {
     if (!pkg) return;
     try {
       setPaymentCompleted(true);
       setVerifyingPayment(true);
 
-      if (sessionId) {
+      if (paymentIntentId) {
         try {
-          await taskApi.verifyStripeSession(sessionId);
+          await taskApi.verifyStripePaymentIntent(paymentIntentId);
         } catch (verifyErr) {
-          console.warn('Session verification fallback notice:', verifyErr);
+          console.warn('PaymentIntent verification fallback notice:', verifyErr);
         }
       }
 
@@ -186,15 +311,22 @@ export default function AccountPurchaseModal({
     } finally {
       setVerifyingPayment(false);
     }
-  }, [pkg, sessionId, currentBalance, onSuccess]);
+  }, [pkg, currentBalance, onSuccess]);
 
-  const embeddedCheckoutOptions = useMemo(() => {
+  const elementsOptions = useMemo(() => {
     if (!clientSecret) return null;
     return {
       clientSecret,
-      onComplete: handleStripeComplete
+      appearance: {
+        theme: 'stripe' as const,
+        variables: {
+          colorPrimary: '#13547A',
+          borderRadius: '12px',
+          fontFamily: 'Inter, system-ui, sans-serif',
+        },
+      },
     };
-  }, [clientSecret, handleStripeComplete]);
+  }, [clientSecret]);
 
   const handleSandboxPurchase = async () => {
     if (!pkg) return;
@@ -211,25 +343,25 @@ export default function AccountPurchaseModal({
     }
   };
 
-  if (!isOpen || !pkg) return null;
+  if (!isOpen || !pkg || typeof document === 'undefined') return null;
 
   const isVoicePackage = pkg.creditType === 'voice';
   const isImagePackage = pkg.creditType === 'image';
   const newBalance = currentBalance + pkg.credits;
 
-  return (
-    <AnimatePresence>
-      <div {...dialogProps} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden relative max-h-[92vh] flex flex-col"
+  return createPortal(
+    <div
+      {...dialogProps}
+      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/70"
+    >
+      <div className="min-h-full flex items-start sm:items-center justify-center p-0 sm:p-4">
+        <div
+          className="bg-white dark:bg-slate-900 rounded-none sm:rounded-3xl w-full sm:max-w-2xl shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-800 relative flex flex-col min-h-[100dvh] sm:min-h-0"
         >
           <AdminComponentTag name="AccountPurchaseModal.tsx" />
 
           {/* Modal Header */}
-          <div className="px-5 sm:px-6 pt-5 pb-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <div className="px-4 sm:px-6 pt-4 pb-3 sm:pt-5 sm:pb-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 shrink-0">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
                 isVoicePackage
@@ -264,10 +396,10 @@ export default function AccountPurchaseModal({
             </button>
           </div>
 
-          {/* Modal Body (Scrollable) */}
-          <div className="p-5 sm:p-6 space-y-4 flex-1 overflow-y-auto">
+          {/* Modal Body (No nested overflow-y-auto so Stripe's cross-origin iframe never clips inside a nested scroller) */}
+          <div className="p-3 sm:p-6 space-y-3 sm:space-y-4 flex-1">
             {/* Top Order Summary Card */}
-            <div className={`p-4 rounded-2xl text-white shadow-md relative overflow-hidden ${
+            <div className={`p-3 sm:p-4 rounded-2xl text-white shadow-md relative overflow-hidden ${
               isVoicePackage
                 ? 'bg-gradient-to-br from-purple-950 via-indigo-950 to-slate-900'
                 : isImagePackage
@@ -396,7 +528,7 @@ export default function AccountPurchaseModal({
                 </button>
               </div>
             ) : (
-              /* --- STATE 3: LIVE EMBEDDED STRIPE CHECKOUT --- */
+              /* --- STATE 3: IN-PAGE MOBILE-OPTIMIZED STRIPE PAYMENT ELEMENT --- */
               <div className="space-y-3">
                 {/* Error Banner */}
                 {sessionError && (
@@ -409,7 +541,7 @@ export default function AccountPurchaseModal({
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={initiateEmbeddedCheckout}
+                          onClick={initiatePaymentIntent}
                           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-serif font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
                         >
                           <RefreshCw className="w-3 h-3" />
@@ -437,47 +569,23 @@ export default function AccountPurchaseModal({
                       Initializing secure Stripe checkout...
                     </span>
                     <span className="text-[10px] font-sans text-slate-400">
-                      Loading cards, Apple Pay, and Google Pay options
+                      Loading cards, Apple Pay, Google Pay &amp; Link
                     </span>
                   </div>
                 )}
 
-                {/* Embedded Stripe Checkout Component */}
-                {!loadingSession && embeddedCheckoutOptions && (
-                  <div className="stripe-embedded-container rounded-2xl border border-slate-200 dark:border-slate-800 p-2 sm:p-3 bg-white dark:bg-slate-900 shadow-inner">
-                    <EmbeddedCheckoutProvider
-                      stripe={stripePromise}
-                      options={embeddedCheckoutOptions}
-                    >
-                      <EmbeddedCheckout className="w-full min-h-[360px]" />
-                    </EmbeddedCheckoutProvider>
-                  </div>
+                {/* In-Page Stripe Payment Element */}
+                {!loadingSession && clientSecret && elementsOptions && (
+                  <Elements key={clientSecret} stripe={stripePromise} options={elementsOptions}>
+                    <StripePaymentElementForm
+                      price={pkg.price}
+                      credits={pkg.credits}
+                      isVoicePackage={isVoicePackage}
+                      isImagePackage={isImagePackage}
+                      onPaymentSucceeded={handlePaymentIntentSucceeded}
+                    />
+                  </Elements>
                 )}
-
-                {/* Hosted Stripe Checkout Fallback */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-                  <span className="text-[11px] font-serif text-slate-600 dark:text-slate-300">
-                    Having trouble loading embedded checkout?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleHostedCheckout}
-                    disabled={redirectingHosted}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-serif font-bold bg-[#13547A] hover:bg-[#0E3E5B] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
-                  >
-                    {redirectingHosted ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Redirecting to Stripe...</span>
-                      </>
-                    ) : (
-                      <>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open Stripe Checkout Page</span>
-                      </>
-                    )}
-                  </button>
-                </div>
 
                 {/* Security Guarantee */}
                 <div className="flex items-center justify-center gap-1.5 text-[11px] font-serif text-slate-500 dark:text-slate-400 pt-1">
@@ -504,8 +612,9 @@ export default function AccountPurchaseModal({
               Cancel
             </button>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </AnimatePresence>
+    </div>,
+    document.body
   );
 }

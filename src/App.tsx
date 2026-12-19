@@ -1224,6 +1224,12 @@ export default function App() {
               memberId={selectedMemberId}
               previousTab={previousTab}
               initialSection="Profile"
+              onClickReadStory={(storyId, authorMbrId) => {
+                navigateTo('storyPage', {
+                  selectedStoryId: storyId,
+                  selectedMemberId: authorMbrId
+                });
+              }}
               onClickBack={() => {
                 if (previousTab && previousTab !== 'mbrStoryPage' && previousTab !== 'sbMbrStoryPage') {
                   navigateTo(previousTab);

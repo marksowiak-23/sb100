@@ -93,7 +93,14 @@ export default function MbrSecurityFeature({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-4 sm:py-6 relative">
+    <div className="w-full relative space-y-4 lg:space-y-0">
+      {/* Mobile Sticky Security Navigation Menu (pinned to bottom edge of top header) */}
+      <SecurityNavigationMenu
+        variant="mobile"
+        activeSubTab={activeSubTab}
+        onSelectTab={setActiveSubTab}
+      />
+
       {/* Floating Toast */}
       {toastMessage && (
         <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 border border-slate-700">
@@ -102,18 +109,22 @@ export default function MbrSecurityFeature({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-        {/* LEFT COLUMN */}
-        <aside className="lg:col-span-4 xl:col-span-3 space-y-3 sm:space-y-4 lg:space-y-5">
-          <SecurityPageHeaderPanel />
+      <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 sm:py-4 lg:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
+          {/* LEFT COLUMN (Desktop only) */}
+          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-3 sm:space-y-4 lg:space-y-5">
+            <SecurityPageHeaderPanel />
 
-          <SecurityNavigationMenu
-            activeSubTab={activeSubTab}
-            onSelectTab={setActiveSubTab}
-          />
+            <div className="hidden lg:block">
+              <SecurityNavigationMenu
+                variant="desktop"
+                activeSubTab={activeSubTab}
+                onSelectTab={setActiveSubTab}
+              />
+            </div>
 
-          {/* Security Status Hero Card */}
-          <div className="bg-gradient-to-br from-[#1E293B] via-indigo-950 to-[#0F172A] rounded-2xl p-4 sm:p-5 text-white shadow-md relative overflow-hidden border border-indigo-700/50 space-y-2.5">
+          {/* Security Status Hero Card (Desktop only) */}
+          <div className="hidden lg:block bg-gradient-to-br from-[#1E293B] via-indigo-950 to-[#0F172A] rounded-2xl p-4 sm:p-5 text-white shadow-md relative overflow-hidden border border-indigo-700/50 space-y-2.5">
             <div className="absolute -right-3 -bottom-3 opacity-10 text-indigo-300 pointer-events-none">
               <ShieldCheck className="w-24 h-24 sm:w-28 sm:h-28" />
             </div>
@@ -194,6 +205,7 @@ export default function MbrSecurityFeature({
             <AdminComponentTag name="MbrSecurityFeature" />
           </div>
         </main>
+        </div>
       </div>
     </div>
   );
