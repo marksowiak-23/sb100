@@ -1280,8 +1280,8 @@ export default function MbrStoryBookGeneratorPage({
       return;
     }
 
-    if (file.size > 15 * 1024 * 1024) {
-      showToast('error', 'Image size exceeds maximum limit of 15MB.');
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('error', 'Image size exceeds maximum limit of 20MB.');
       return;
     }
 

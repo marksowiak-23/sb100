@@ -435,8 +435,8 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Please choose an image file under 10MB.");
+    if (file.size > 20 * 1024 * 1024) {
+      setError("Please choose an image file under 20MB.");
       e.target.value = '';
       return;
     }
@@ -553,8 +553,8 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Please choose an image file under 10MB.");
+    if (file.size > 20 * 1024 * 1024) {
+      setError("Please choose an image file under 20MB.");
       e.target.value = '';
       return;
     }

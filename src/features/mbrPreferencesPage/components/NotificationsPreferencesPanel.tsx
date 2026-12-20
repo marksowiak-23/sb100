@@ -148,22 +148,24 @@ export default function NotificationsPreferencesPanel({
 
   return (
     <div className="space-y-4 sm:space-y-6 relative">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-800/70 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-serif font-bold text-slate-900 dark:text-white">
-                Notification Preferences
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Choose which member activity notifications appear in your Notifications menu.
-              </p>
-            </div>
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs overflow-hidden">
+        {/* Shaded Panel Header */}
+        <div className="relative px-5 py-4 sm:px-6 sm:py-5 bg-gradient-to-r from-[#EFECE4] via-[#EEF1F7] to-[#E9EFF8] dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 border-b border-[#DDD6C9] dark:border-slate-700 flex items-center gap-3">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-80" />
+          <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-2xs shrink-0">
+            <Bell className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-serif font-bold text-slate-900 dark:text-white leading-tight">
+              Notification Preferences
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-serif leading-snug mt-0.5">
+              Choose which member activity notifications appear in your Notifications menu.
+            </p>
           </div>
         </div>
+
+        <div className="p-5 sm:p-6 space-y-5">
 
         {/* Master Switch */}
         <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60">
@@ -321,6 +323,7 @@ export default function NotificationsPreferencesPanel({
               </>
             )}
           </button>
+        </div>
         </div>
       </div>
 

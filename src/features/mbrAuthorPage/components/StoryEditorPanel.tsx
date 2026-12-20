@@ -4228,8 +4228,8 @@ Output Rules:
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError('File size exceeds 10MB limit.');
+    if (file.size > 20 * 1024 * 1024) {
+      setError('File size exceeds 20MB limit.');
       e.target.value = '';
       return;
     }

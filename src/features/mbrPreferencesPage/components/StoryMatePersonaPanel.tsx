@@ -29,21 +29,24 @@ export default function StoryMatePersonaPanel({
   onCancel
 }: StoryMatePersonaPanelProps) {
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xs space-y-6">
-      <AdminComponentTag name="StoryMatePersonaPanel.tsx" />
-
-      {/* Panel Header */}
-      <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-        <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xs overflow-hidden">
+      {/* Shaded Panel Header */}
+      <div className="relative px-6 py-4 md:px-8 md:py-5 bg-gradient-to-r from-[#EFECE4] via-[#EEF1F7] to-[#E9EFF8] dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 border-b border-[#DDD6C9] dark:border-slate-700 flex items-center gap-3">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-80" />
+        <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-2xs shrink-0">
           <Feather className="w-4 h-4" />
         </div>
-        <div>
-          <h3 className="font-serif text-sm font-bold text-slate-900 dark:text-white">Story Craft Assistant Persona</h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-serif leading-snug">
+        <div className="min-w-0">
+          <h3 className="font-serif text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+            Story Craft Assistant Persona
+          </h3>
+          <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-serif leading-snug mt-0.5">
             Select your preferred writing persona to guide AI co-authoring tone, vocabulary, and narrative style.
           </p>
         </div>
       </div>
+
+      <div className="p-6 md:p-8 space-y-6">
 
       {/* Persona Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -141,6 +144,9 @@ export default function StoryMatePersonaPanel({
             </>
           )}
         </button>
+      </div>
+
+      <AdminComponentTag name="StoryMatePersonaPanel" />
       </div>
     </div>
   );

@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { sysConfigApi } from '@/src/services/api';
+import { sysConfigApi, refreshActiveSessionToken } from '@/src/services/api';
 
 interface UseSessionTimeoutOptions {
   isLoggedIn: boolean;
@@ -20,6 +20,28 @@ interface UseSessionTimeoutReturn {
 }
 
 const WARNING_DURATION_SECONDS = 60;
+const JWT_REFRESH_THRESHOLD_SECONDS = 15 * 60; // Silently refresh active sessions when < 15 min remain
+const JWT_REFRESH_MIN_INTERVAL_MS = 60_000;
+
+interface DecodedJwtMeta {
+  exp?: number;
+  is_impersonation?: boolean;
+}
+
+function decodeStoredJwt(): DecodedJwtMeta | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const token = sessionStorage.getItem('sb_token');
+    if (!token) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    return JSON.parse(atob(padded)) as DecodedJwtMeta;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Decode a JWT payload's `exp` claim (in seconds) without external dependencies.
@@ -36,11 +58,7 @@ function isStoredJwtExpired(): boolean {
     }
     const token = sessionStorage.getItem('sb_token');
     if (!token) return true;
-    const parts = token.split('.');
-    if (parts.length !== 3) return false;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-    const payload = JSON.parse(atob(padded));
+    const payload = decodeStoredJwt();
     if (typeof payload?.exp === 'number') {
       return Math.floor(Date.now() / 1000) >= payload.exp;
     }
@@ -48,6 +66,14 @@ function isStoredJwtExpired(): boolean {
     // Ignore malformed/non-JWT tokens
   }
   return false;
+}
+
+function shouldProactivelyRefreshJwt(): boolean {
+  const payload = decodeStoredJwt();
+  if (!payload || typeof payload.exp !== 'number') return false;
+  if (payload.is_impersonation === true) return false;
+  const remaining = payload.exp - Math.floor(Date.now() / 1000);
+  return remaining > 0 && remaining <= JWT_REFRESH_THRESHOLD_SECONDS;
 }
 
 /**
@@ -68,6 +94,7 @@ export function useSessionTimeout({
   const [remainingSeconds, setRemainingSeconds] = useState<number>(WARNING_DURATION_SECONDS);
 
   const lastActivityRef = useRef<number>(Date.now());
+  const lastJwtRefreshAttemptRef = useRef<number>(0);
   const isWarningOpenRef = useRef<boolean>(false);
   const timeoutMinutesRef = useRef<number>(timeoutMinutes);
   const hasTimedOutRef = useRef<boolean>(false);
@@ -98,10 +125,27 @@ export function useSessionTimeout({
       hasTimedOutRef.current = false;
       fetchTimeoutConfig();
     }
+
+    const handleSysConfigChanged = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      if (customEvent.detail?.configTag === 'SESSION_TIMEOUT_MINUTES') {
+        if (customEvent.detail.deleted) {
+          setTimeoutMinutes(defaultTimeoutMinutes);
+        } else {
+          const parsed = parseInt(String(customEvent.detail.configValue ?? ''), 10);
+          if (!isNaN(parsed) && parsed > 0) {
+            setTimeoutMinutes(parsed);
+          }
+        }
+      }
+    };
+    window.addEventListener('sysconfig:changed', handleSysConfigChanged);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('sysconfig:changed', handleSysConfigChanged);
     };
-  }, [isLoggedIn]);
+  }, [isLoggedIn, defaultTimeoutMinutes]);
 
   // Shared expiration evaluator (returns true if already expired)
   const evaluateSessionState = useCallback((): boolean => {
@@ -137,7 +181,15 @@ export function useSessionTimeout({
     // Only reset automatically if the warning modal is not currently showing.
     // When the warning modal is active, the user must explicitly click "Stay Signed In".
     if (!isWarningOpenRef.current) {
-      lastActivityRef.current = Date.now();
+      const now = Date.now();
+      lastActivityRef.current = now;
+      if (
+        shouldProactivelyRefreshJwt() &&
+        now - lastJwtRefreshAttemptRef.current > JWT_REFRESH_MIN_INTERVAL_MS
+      ) {
+        lastJwtRefreshAttemptRef.current = now;
+        void refreshActiveSessionToken();
+      }
     }
   }, [evaluateSessionState]);
 
@@ -212,9 +264,14 @@ export function useSessionTimeout({
       onTimeoutRef.current();
       return;
     }
-    lastActivityRef.current = Date.now();
+    const now = Date.now();
+    lastActivityRef.current = now;
     setIsWarningOpen(false);
     setRemainingSeconds(WARNING_DURATION_SECONDS);
+    if (now - lastJwtRefreshAttemptRef.current > 10_000) {
+      lastJwtRefreshAttemptRef.current = now;
+      void refreshActiveSessionToken();
+    }
   }, []);
 
   return {

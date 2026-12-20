@@ -234,8 +234,8 @@ export default function MbrPhotoGalleryPanel({
         skippedReasons.push(`${file.name} (unsupported format)`);
         continue;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        skippedReasons.push(`${file.name} (exceeds 10MB)`);
+      if (file.size > 20 * 1024 * 1024) {
+        skippedReasons.push(`${file.name} (exceeds 20MB)`);
         continue;
       }
       validFiles.push(file);

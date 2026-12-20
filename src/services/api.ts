@@ -1316,6 +1316,42 @@ async function ensureSessionToken(forceRefresh = false): Promise<string | null> 
   }
 }
 
+let _activeJwtRefreshPromise: Promise<string | null> | null = null;
+
+/**
+ * Proactively refreshes an active, still-valid JWT via POST /users/refresh
+ * so active users are not abruptly logged out at the hard token TTL.
+ */
+export async function refreshActiveSessionToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  const token = sessionStorage.getItem('sb_token');
+  if (!token) return null;
+  if (_activeJwtRefreshPromise) return await _activeJwtRefreshPromise;
+
+  _activeJwtRefreshPromise = _nativeFetch(`${API_BASE_URL}/users/refresh`, {
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    },
+  })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data?.access_token) {
+        sessionStorage.setItem('sb_token', data.access_token);
+        return data.access_token as string;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      _activeJwtRefreshPromise = null;
+    });
+
+  return await _activeJwtRefreshPromise;
+}
+
 const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const headers = new Headers(init?.headers);
   const urlStr = typeof input === 'string' ? input : input.toString();

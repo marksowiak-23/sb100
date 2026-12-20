@@ -32,6 +32,9 @@ import {
   EnrichedStoryItem
 } from '../types';
 import PrivacyHeader from './PrivacyHeader';
+import PrivacyPageHeaderPanel from './PrivacyPageHeaderPanel';
+import PrivacyNavigationMenu from './PrivacyNavigationMenu';
+import PrivacyGuidancePanel from './PrivacyGuidancePanel';
 import PrivacyByGroupView from './PrivacyByGroupView';
 import PrivacyByMemberView from './PrivacyByMemberView';
 import PrivacyByStoryView from './PrivacyByStoryView';
@@ -726,69 +729,100 @@ export default function MbrPrivacyFeature({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-1 sm:px-4 pb-8 relative">
-      <AdminComponentTag name="MbrPrivacyFeature.tsx" />
+    <div className="w-full relative">
+      <div className="w-full space-y-4 lg:space-y-0">
+        {/* Mobile Sticky Privacy Navigation Menu (pinned to bottom edge of top header) */}
+        <PrivacyNavigationMenu
+          variant="mobile"
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          totalActiveGroups={totalActiveGroups}
+          totalActiveMembers={totalActiveMembers}
+          totalAccessibleStories={totalAccessibleStories}
+        />
 
-      {/* Integrated Header & Tab Navigation */}
-      <PrivacyHeader
-        loading={loading}
-        error={error}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        totalAccessibleStories={totalAccessibleStories}
-        totalActiveGroups={totalActiveGroups}
-        totalActiveMembers={totalActiveMembers}
-        onRefresh={loadAccessData}
-        onPrintPdf={handlePrintPdf}
-      />
+        {/* --- TWO-COLUMN GRID LAYOUT (Matching Preferences Page) --- */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start pb-8">
+          {/* LEFT COLUMN: BRAND HEADER, NAVIGATION MENU & GUIDANCE (Desktop only) */}
+          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2.5 sm:space-y-4 lg:space-y-6">
+            <PrivacyPageHeaderPanel />
+            <div className="hidden lg:block">
+              <PrivacyNavigationMenu
+                variant="desktop"
+                activeTab={activeTab}
+                onSelectTab={setActiveTab}
+                totalActiveGroups={totalActiveGroups}
+                totalActiveMembers={totalActiveMembers}
+                totalAccessibleStories={totalAccessibleStories}
+              />
+            </div>
+            <PrivacyGuidancePanel />
+          </aside>
 
-      {/* Main Content Area */}
-      {loading || codesLoading ? (
-        <div className="w-full h-72 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
-          <span className="text-sm font-medium text-slate-500 dark:text-slate-400 font-serif">
-            Loading story access permissions for your groups and connected members...
-          </span>
+          {/* RIGHT COLUMN: MAIN CONTENT AREA & HEADER */}
+          <main className="lg:col-span-8 xl:col-span-9 min-w-0">
+            <PrivacyHeader
+              loading={loading}
+              error={error}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              totalAccessibleStories={totalAccessibleStories}
+              totalActiveGroups={totalActiveGroups}
+              totalActiveMembers={totalActiveMembers}
+              onRefresh={loadAccessData}
+              onPrintPdf={handlePrintPdf}
+            />
+
+            {/* Main Content Area */}
+            {loading || codesLoading ? (
+              <div className="w-full h-72 flex flex-col items-center justify-center gap-3">
+                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+                <span className="text-sm font-medium text-slate-500 dark:text-slate-400 font-serif">
+                  Loading story access permissions for your groups and connected members...
+                </span>
+              </div>
+            ) : (
+              <div data-coach-mark="privacy-content">
+                {activeTab === 'by-group' && (
+                  <PrivacyByGroupView
+                    groups={groups}
+                    groupAccessMap={groupAccessMap}
+                    membersByGroupMap={membersByGroupMap}
+                    selectedGroupId={selectedGroupId}
+                    onSelectGroup={setSelectedGroupId}
+                    onEditStoryPrivacy={(storyId, storyTitle) =>
+                      setEditingStory({ storyId, storyTitle })
+                    }
+                  />
+                )}
+
+                {activeTab === 'by-member' && (
+                  <PrivacyByMemberView
+                    connectedMembers={connectedMembers}
+                    memberAccessMap={memberAccessMap}
+                    selectedMemberId={selectedMemberId}
+                    onSelectMember={setSelectedMemberId}
+                    onEditStoryPrivacy={(storyId, storyTitle) =>
+                      setEditingStory({ storyId, storyTitle })
+                    }
+                  />
+                )}
+
+                {activeTab === 'by-story' && (
+                  <PrivacyByStoryView
+                    enrichedStories={enrichedStories}
+                    selectedStoryId={selectedStoryId}
+                    onSelectStory={setSelectedStoryId}
+                    onEditStoryPrivacy={(storyId, storyTitle) =>
+                      setEditingStory({ storyId, storyTitle })
+                    }
+                  />
+                )}
+              </div>
+            )}
+          </main>
         </div>
-      ) : (
-        <div data-coach-mark="privacy-content">
-          {activeTab === 'by-group' && (
-            <PrivacyByGroupView
-              groups={groups}
-              groupAccessMap={groupAccessMap}
-              membersByGroupMap={membersByGroupMap}
-              selectedGroupId={selectedGroupId}
-              onSelectGroup={setSelectedGroupId}
-              onEditStoryPrivacy={(storyId, storyTitle) =>
-                setEditingStory({ storyId, storyTitle })
-              }
-            />
-          )}
-
-          {activeTab === 'by-member' && (
-            <PrivacyByMemberView
-              connectedMembers={connectedMembers}
-              memberAccessMap={memberAccessMap}
-              selectedMemberId={selectedMemberId}
-              onSelectMember={setSelectedMemberId}
-              onEditStoryPrivacy={(storyId, storyTitle) =>
-                setEditingStory({ storyId, storyTitle })
-              }
-            />
-          )}
-
-          {activeTab === 'by-story' && (
-            <PrivacyByStoryView
-              enrichedStories={enrichedStories}
-              selectedStoryId={selectedStoryId}
-              onSelectStory={setSelectedStoryId}
-              onEditStoryPrivacy={(storyId, storyTitle) =>
-                setEditingStory({ storyId, storyTitle })
-              }
-            />
-          )}
-        </div>
-      )}
+      </div>
 
       {/* In-Place Story Privacy Editor Modal */}
       <MbrStoryPrivacyModal
@@ -802,6 +836,8 @@ export default function MbrPrivacyFeature({
           loadAccessData();
         }}
       />
+
+      <AdminComponentTag name="MbrPrivacyFeature" />
     </div>
   );
 }
