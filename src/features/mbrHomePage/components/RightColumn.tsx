@@ -5,13 +5,19 @@
 
 import React from 'react';
 import SponsorsPanel from '@/src/components/SponsorsPanel';
+import HelpCenterPanel from './HelpCenterPanel';
 import LinksPanel from './linksPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
-export default function RightColumn() {
+interface RightColumnProps {
+  onNavigate?: (tab: string) => void;
+}
+
+export default function RightColumn({ onNavigate }: RightColumnProps) {
   return (
     <div className="space-y-8 flex flex-col justify-between h-full relative">
       <SponsorsPanel />
+      <HelpCenterPanel onNavigate={onNavigate} />
       <LinksPanel />
       <AdminComponentTag name="RightColumn" />
     </div>

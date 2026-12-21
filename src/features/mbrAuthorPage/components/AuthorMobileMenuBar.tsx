@@ -573,8 +573,8 @@ export default function AuthorMobileMenuBar({
         {/* Top Accent Line */}
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-60 group-hover:opacity-100 transition-opacity" />
 
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Story Index Menu Button */}
             <button
               type="button"
@@ -584,7 +584,7 @@ export default function AuthorMobileMenuBar({
                 if (next) setIsInfoCardOpen(false);
                 if (!next) setShowChooseTopicOverlay(false);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-serif font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 isOpen
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
                   : 'bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 shadow-2xs'
@@ -592,12 +592,12 @@ export default function AuthorMobileMenuBar({
               aria-expanded={isOpen}
               aria-label="Story Index Menu"
             >
-              <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>Story Index</span>
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
+              <span>Topics<span className="hidden xs:inline"> Index</span></span>
               {isOpen ? (
-                <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+                <ChevronUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-70" />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-70" />
               )}
             </button>
 
@@ -612,7 +612,7 @@ export default function AuthorMobileMenuBar({
                   setShowChooseTopicOverlay(false);
                 }
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-serif font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 isInfoCardOpen
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
                   : 'bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 shadow-2xs'
@@ -620,12 +620,12 @@ export default function AuthorMobileMenuBar({
               aria-expanded={isInfoCardOpen}
               aria-label="InfoCard Index Menu"
             >
-              <IdCard className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>InfoCard Index</span>
+              <IdCard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>InfoCards</span>
               {isInfoCardOpen ? (
-                <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+                <ChevronUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-70" />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-70" />
               )}
             </button>
           </div>
@@ -637,7 +637,7 @@ export default function AuthorMobileMenuBar({
               onClick={handleGoAuthorHome}
               title="Back to Author Home"
               aria-label="Back to Author Home"
-              className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-serif font-bold bg-white/90 dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-all shadow-2xs cursor-pointer active:scale-95 shrink-0"
+              className="ml-auto inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-serif font-bold bg-white/90 dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-all shadow-2xs cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
             >
               <Feather className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
               <span>Home</span>

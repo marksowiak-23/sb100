@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   PartyPopper, Trash2, Edit3, Save, X, Plus, Loader2, 
@@ -203,6 +204,12 @@ export default function MbrStorySpecialEventsPanel({
   // --- HEADER & ROW DROPDOWN MENUS ---
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
+
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
 
   // --- MEDIA / BADGE MAPS ---
   const [eventPhotosMap, setEventPhotosMap] = useState<Record<string, number>>({});
@@ -263,23 +270,32 @@ export default function MbrStorySpecialEventsPanel({
     }
   };
 
-  // Close menus on outer click (only attached while a menu is open)
+  // Close menus on outer click, scroll, or resize (only attached while a menu is open)
   useEffect(() => {
     if (!activeActionMenuId && !showHeaderMenu) return;
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('.event-action-menu-container') && !target.closest('.event-header-menu-container')) {
-        setActiveActionMenuId(null);
+      if (!target.closest('.event-action-menu-container')) {
+        closeActionMenu();
+      }
+      if (!target.closest('.event-header-menu-container')) {
         setShowHeaderMenu(false);
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('touchstart', handleOutsideClick);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('touchstart', handleOutsideClick);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [activeActionMenuId, showHeaderMenu]);
+  }, [activeActionMenuId, showHeaderMenu, closeActionMenu]);
 
   const computeEventCountsFromData = useCallback((mediaList: any[], stories: any[]) => {
     const photoMap: Record<string, number> = {};
@@ -1032,15 +1048,28 @@ export default function MbrStorySpecialEventsPanel({
                           )}
                         </div>
 
-                        {/* Mobile 3-Dots Dropdown Menu */}
+                        {/* Mobile 3-Dots Dropdown Menu Trigger (portaled to document.body to prevent clipping) */}
                         <div className="sm:hidden relative inline-flex items-center justify-end event-action-menu-container">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveActionMenuId(activeActionMenuId === item.mbrSpecialEventId ? null : item.mbrSpecialEventId);
+                              if (activeActionMenuId === item.mbrSpecialEventId) {
+                                closeActionMenu();
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = readOnly ? 52 : 140;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                setActionMenuPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUp
+                                });
+                                setActiveActionMenuId(item.mbrSpecialEventId);
+                              }
                             }}
-                            className={`relative p-1 rounded-md transition-colors cursor-pointer ${
+                            className={`relative p-1.5 rounded-md transition-colors cursor-pointer ${
                               activeActionMenuId === item.mbrSpecialEventId
                                 ? 'bg-amber-100 text-amber-700'
                                 : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
@@ -1052,69 +1081,6 @@ export default function MbrStorySpecialEventsPanel({
                               <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-600 ring-2 ring-white" />
                             )}
                           </button>
-
-                          <AnimatePresence>
-                            {activeActionMenuId === item.mbrSpecialEventId && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.92, y: idx >= sortedEventsList.length - 2 && sortedEventsList.length > 2 ? 6 : -6 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92 }}
-                                transition={{ duration: 0.12 }}
-                                className={`absolute right-0 z-40 bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[145px] text-left divide-y divide-slate-100 ${
-                                  idx >= sortedEventsList.length - 2 && sortedEventsList.length > 2 ? 'bottom-full mb-1' : 'top-full mt-1'
-                                }`}
-                              >
-                                <div className="py-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenEventGallery(item);
-                                    }}
-                                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors cursor-pointer text-left"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <Images className="w-3.5 h-3.5 text-amber-600" />
-                                      <span>Photos</span>
-                                    </div>
-                                    {photoCount > 0 && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">
-                                        {photoCount}
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {!readOnly && (
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(item);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-                                      <span>Edit Event</span>
-                                    </button>
-
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        promptDeleteEvent(item);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                      <span>Delete Event</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       </td>
                     </tr>
@@ -1126,15 +1092,95 @@ export default function MbrStorySpecialEventsPanel({
         </div>
       )}
 
+      {/* --- PORTALED MOBILE ROW ACTION MENU --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeItem = sortedEventsList.find((ev) => ev.mbrSpecialEventId === activeActionMenuId);
+            if (!activeItem) return null;
+            const activePhotoCount = eventPhotosMap[activeItem.mbrSpecialEventId] || 0;
+            return (
+              <div
+                key={`event-row-menu-${activeItem.mbrSpecialEventId}`}
+                className="event-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100"
+                >
+                  <div className="py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionMenu();
+                        handleOpenEventGallery(activeItem);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Images className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>Photos</span>
+                      </div>
+                      {activePhotoCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">
+                          {activePhotoCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeItem);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Edit Event</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          promptDeleteEvent(activeItem);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Delete Event</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
+
       {/* --- ADD / EDIT SPECIAL EVENT MODAL --- */}
       <AnimatePresence>
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] overflow-hidden"
+              className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90dvh] overflow-hidden"
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">

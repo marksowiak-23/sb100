@@ -136,9 +136,12 @@ export const MailMessageReader: React.FC<MailMessageReaderProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  onUpdateFlag(selectedMessage, { isPurgedFlag: true }, 'Deleted permanently')
-                }
+                onClick={() => {
+                  if (!window.confirm('Permanently delete this message? This action cannot be undone.')) {
+                    return;
+                  }
+                  onUpdateFlag(selectedMessage, { isPurgedFlag: true }, 'Deleted permanently');
+                }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-sans font-semibold text-white cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />

@@ -17,6 +17,7 @@ interface ConnectionMobileMenuBarProps {
   requestsCount: number;
   hasUnsavedInvitations?: boolean;
   hasUnsavedRequests?: boolean;
+  onOpenInviteEmail?: () => void;
   className?: string;
 }
 
@@ -37,6 +38,7 @@ export default function ConnectionMobileMenuBar({
   requestsCount,
   hasUnsavedInvitations = false,
   hasUnsavedRequests = false,
+  onOpenInviteEmail,
   className = ''
 }: ConnectionMobileMenuBarProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -273,6 +275,22 @@ export default function ConnectionMobileMenuBar({
                         <Check className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600 shrink-0" />
                       )}
                     </button>
+
+                    {onOpenInviteEmail && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          onOpenInviteEmail();
+                        }}
+                        className="w-full mt-1.5 flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left text-xs font-sans font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/80 dark:hover:bg-amber-950/50 border border-amber-200/70 dark:border-amber-800/60 transition-all cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Mail className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span className="truncate">Invite Others via Email</span>
+                        </div>
+                      </button>
+                    )}
                   </div>
                 );
               })()}

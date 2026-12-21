@@ -120,7 +120,7 @@ export function StoryBookCheckoutModal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-6 overflow-y-auto"
           onClick={handleClose}
         >
           <motion.div
@@ -130,10 +130,10 @@ export function StoryBookCheckoutModal({
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.18 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
+            className="relative w-full max-w-2xl bg-[#FDFCFB] border-0 sm:border sm:border-[#EFECE7] rounded-none sm:rounded-3xl shadow-2xl overflow-hidden sm:my-auto min-h-[100dvh] sm:min-h-0 sm:max-h-[92dvh] flex flex-col"
           >
             {/* Header */}
-            <div className="px-6 py-4 bg-gradient-to-r from-amber-900 to-amber-800 text-white flex items-center justify-between gap-4 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-amber-900 to-amber-800 text-white flex items-center justify-between gap-3 sm:gap-4 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-amber-700/60 flex items-center justify-center shrink-0">
                   <BookOpen className="w-5 h-5 text-amber-100" />
@@ -160,7 +160,7 @@ export function StoryBookCheckoutModal({
             </div>
 
             {/* Order Total Strip */}
-            <div className="px-6 py-3 bg-amber-50/80 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2 text-xs font-serif shrink-0">
+            <div className="px-4 sm:px-6 py-2.5 sm:py-3 bg-amber-50/80 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2 text-xs font-serif shrink-0">
               <span className="text-slate-600 truncate">
                 Shipping to: <strong className="text-slate-800">{recipientSummary}</strong>
               </span>
@@ -170,7 +170,7 @@ export function StoryBookCheckoutModal({
             </div>
 
             {/* Body */}
-            <div className="p-6 overflow-y-auto flex-1 space-y-4">
+            <div className="p-2 sm:p-6 sm:overflow-y-auto flex-1 space-y-4">
               {verifying ? (
                 <div className="py-12 text-center space-y-3">
                   <Loader2 className="w-8 h-8 animate-spin text-amber-800 mx-auto" />

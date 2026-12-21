@@ -101,10 +101,10 @@ function PhotoCard({
               e.stopPropagation();
               onToggleSelect(e);
             }}
-            className={`absolute top-2.5 left-2.5 z-20 w-6 h-6 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
+            className={`absolute top-2.5 left-2.5 z-20 w-7 h-7 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
               isSelected
                 ? 'bg-amber-800 text-white shadow-md ring-2 ring-white opacity-100'
-                : 'bg-black/40 text-white/80 hover:bg-black/60 hover:text-white opacity-0 group-hover:opacity-100 backdrop-blur-xs'
+                : 'bg-black/45 text-white/90 hover:bg-black/60 hover:text-white opacity-85 sm:opacity-0 sm:group-hover:opacity-100 backdrop-blur-xs'
             }`}
             title={isSelected ? 'Deselect photo' : 'Select photo'}
           >
@@ -130,9 +130,9 @@ function PhotoCard({
           )}
         </div>
 
-        {/* Action icons on hover */}
+        {/* Action icons on hover (desktop only; mobile uses card footer to avoid duplicate edit/delete icons) */}
         {(onSetAsCover || onRemoveFromAlbum || onEdit || onDelete) && (
-          <div className="absolute bottom-2 right-2 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1 z-20">
+          <div className="hidden sm:flex absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity items-center gap-1 z-20">
             {onSetAsCover && !photo.isCover && (
               <button
                 type="button"
@@ -211,9 +211,9 @@ function PhotoCard({
             )}
           </div>
 
-          {/* Direct Card Actions */}
+          {/* Direct Card Actions (mobile only; desktop uses image hover overlay to avoid duplicate buttons) */}
           {(onDelete || onEdit) && (
-            <div className="flex items-center gap-1 shrink-0 -mt-0.5">
+            <div className="flex sm:hidden items-center gap-1 shrink-0 -mt-0.5">
               {onEdit && (
                 <button
                   type="button"

@@ -9,6 +9,7 @@ import {
   Printer,
   Package,
   Sparkles,
+  Home,
   Layers,
   Palette,
   BookMarked,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
-export type BookMainMode = 'studio' | 'publishOrder' | 'orderTracking';
+export type BookMainMode = 'intro' | 'studio' | 'publishOrder' | 'orderTracking';
 export type BookConfigTab = 'curator' | 'cover' | 'frontMatter' | 'backMatter' | 'printFormat';
 
 export interface ManageBookMenuProps {
@@ -42,6 +43,19 @@ function ManageBookMenu({
           <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           <span>Manage my Book</span>
         </h2>
+        <button
+          type="button"
+          onClick={() => onSelectMainMode('intro')}
+          title="Book Studio Overview"
+          aria-label="Book Studio Overview"
+          className={`p-1.5 rounded-xl transition-all cursor-pointer ${
+            mainMode === 'intro'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-500 hover:text-blue-600 hover:bg-blue-50'
+          }`}
+        >
+          <Home className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       <nav role="tablist" aria-label="StoryBook Generator Sections" className="space-y-1.5">

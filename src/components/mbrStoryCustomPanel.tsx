@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
@@ -121,21 +122,37 @@ export default function MbrStoryCustomPanel({
   // Mobile Top Menu & Row Actions Menu State
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
 
-  // Close menus on outside click
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
+
+  // Close menus on outside click, scroll, or resize
   useEffect(() => {
+    if (!showHeaderMenu && !activeActionMenuId) return;
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       if (!target.closest('.custom-header-menu-container')) {
         setShowHeaderMenu(false);
       }
       if (!target.closest('.custom-action-menu-container')) {
-        setActiveActionMenuId(null);
+        closeActionMenu();
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
+    };
+  }, [showHeaderMenu, activeActionMenuId, closeActionMenu]);
 
   // Check if Add/Edit form has unsaved edits
   const hasModalUnsavedChanges = useMemo(() => {
@@ -790,72 +807,32 @@ export default function MbrStoryCustomPanel({
                             )}
                           </div>
 
-                          {/* Mobile Row Action Dropdown Menu */}
+                          {/* Mobile Row Action Dropdown Menu Trigger (portaled to document.body) */}
                           <div className="sm:hidden relative custom-action-menu-container">
                             <button
                               type="button"
-                              onClick={() =>
-                                setActiveActionMenuId(
-                                  activeActionMenuId === topicId ? null : topicId
-                                )
-                              }
-                              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (activeActionMenuId === topicId) {
+                                  closeActionMenu();
+                                } else {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const estimatedHeight = readOnly ? 84 : 165;
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                  setActionMenuPos({
+                                    top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                    right: Math.max(8, window.innerWidth - rect.right),
+                                    openUp
+                                  });
+                                  setActiveActionMenuId(topicId);
+                                }
+                              }}
+                              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              aria-label="Actions"
                             >
                               <MoreVertical className="w-3.5 h-3.5" />
                             </button>
-
-                            {activeActionMenuId === topicId && (
-                              <div className="absolute right-0 mt-1 w-36 bg-white border border-[#EFECE7] rounded-xl shadow-lg z-20 py-1 font-serif text-xs">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveActionMenuId(null);
-                                    handleWriteStory(topic);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-indigo-50 text-indigo-700 font-semibold"
-                                >
-                                  <BookOpen className="w-3 h-3" />
-                                  <span>Story Editor</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveActionMenuId(null);
-                                    handleOpenGallery(topicId, `${topicName} Photos`);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-slate-50 text-slate-700"
-                                >
-                                  <Images className="w-3.5 h-3.5 text-indigo-500" />
-                                  <span>Photos ({photoCount})</span>
-                                </button>
-                                {!readOnly && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(topic);
-                                      }}
-                                      className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-slate-50 text-slate-700"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-blue-500" />
-                                      <span>Edit</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenDeleteConfirm(topic);
-                                      }}
-                                      className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-red-50 text-red-600 font-semibold"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                      <span>Delete</span>
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -878,17 +855,99 @@ export default function MbrStoryCustomPanel({
         )}
       </div>
 
+      {/* --- PORTALED MOBILE ROW ACTION MENU --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeTopic = sortedTopics.find((t) => (t.topicCustomId || t.mbrCustomTopicId || '') === activeActionMenuId);
+            if (!activeTopic) return null;
+            const activeTopicId = activeTopic.topicCustomId || activeTopic.mbrCustomTopicId || '';
+            const activeTopicName = activeTopic.topicCustomName || activeTopic.mbrCustomTopicName || '';
+            const activePhotoCount = topicPhotosMap[activeTopicId] || 0;
+            return (
+              <div
+                key={`custom-row-menu-${activeTopicId}`}
+                className="custom-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="w-40 bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 font-serif text-xs text-left"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeActionMenu();
+                      handleWriteStory(activeTopic);
+                    }}
+                    className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-indigo-50 text-indigo-700 font-semibold cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                    <span>Story Editor</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeActionMenu();
+                      handleOpenGallery(activeTopicId, `${activeTopicName} Photos`);
+                    }}
+                    className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                  >
+                    <Images className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>Photos ({activePhotoCount})</span>
+                  </button>
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeTopic);
+                        }}
+                        className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenDeleteConfirm(activeTopic);
+                        }}
+                        className="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-red-50 text-red-600 font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Delete</span>
+                      </button>
+                    </>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
+
       {/* ========================================================================= */}
       {/* ADD / EDIT TOPIC MODAL                                                    */}
       {/* ========================================================================= */}
       <AnimatePresence>
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-6 shadow-2xl max-w-lg w-full relative"
+              className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-4 sm:p-6 shadow-2xl max-w-lg w-full relative max-h-[90dvh] overflow-y-auto"
             >
               {/* Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">

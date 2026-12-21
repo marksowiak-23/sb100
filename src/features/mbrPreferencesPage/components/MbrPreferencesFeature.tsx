@@ -57,6 +57,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const [supportReplyNotifyInd, setSupportReplyNotifyInd] = useState<boolean>(true);
   const [accountActivityNotifyInd, setAccountActivityNotifyInd] = useState<boolean>(true);
   const [hideGettingStartedCard, setHideGettingStartedCard] = useState<boolean>(false);
+  const [hideSiteNavigationIntroCard, setHideSiteNavigationIntroCard] = useState<boolean>(false);
   const [hideHowToAuthorCard, setHideHowToAuthorCard] = useState<boolean>(false);
   const [hideStorySparkCard, setHideStorySparkCard] = useState<boolean>(false);
   const [coachMarksDisabled, setCoachMarksDisabled] = useState<boolean>(false);
@@ -83,6 +84,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     supportReplyNotifyInd: true,
     accountActivityNotifyInd: true,
     hideGettingStartedCard: false,
+    hideSiteNavigationIntroCard: false,
     hideHowToAuthorCard: false,
     hideStorySparkCard: false,
     coachMarksDisabled: false,
@@ -100,13 +102,14 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       selectedTheme !== initialPrefs.selectedTheme ||
       autoSaveInd !== initialPrefs.autoSaveInd ||
       hideGettingStartedCard !== initialPrefs.hideGettingStartedCard ||
+      hideSiteNavigationIntroCard !== initialPrefs.hideSiteNavigationIntroCard ||
       hideHowToAuthorCard !== initialPrefs.hideHowToAuthorCard ||
       hideStorySparkCard !== initialPrefs.hideStorySparkCard ||
       coachMarksDisabled !== initialPrefs.coachMarksDisabled ||
       resetCoachToursPending ||
       fontScale !== initialPrefs.fontScale
     );
-  }, [selectedTheme, autoSaveInd, hideGettingStartedCard, hideHowToAuthorCard, hideStorySparkCard, coachMarksDisabled, resetCoachToursPending, fontScale, initialPrefs]);
+  }, [selectedTheme, autoSaveInd, hideGettingStartedCard, hideSiteNavigationIntroCard, hideHowToAuthorCard, hideStorySparkCard, coachMarksDisabled, resetCoachToursPending, fontScale, initialPrefs]);
 
   const isNotificationsDirty = useMemo(() => {
     return (
@@ -240,6 +243,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         }
       }
       const defaultHideGettingStarted = Boolean(parsedJson?.hideGettingStartedCard);
+      const defaultHideSiteNavigationIntro = Boolean(parsedJson?.hideSiteNavigationIntroCard);
       const defaultHideHowToAuthor = Boolean(parsedJson?.hideHowToAuthorCard);
       const defaultHideStorySpark = Boolean(parsedJson?.hideStorySparkCard);
       const defaultCoachMarksDisabled = Boolean(parsedJson?.coachMarksDisabled);
@@ -256,6 +260,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
 
       sessionStorage.setItem(`sb_pref_json_${currentMbrId}`, JSON.stringify(parsedJson || {}));
       sessionStorage.setItem(`sb_hide_getting_started_${currentMbrId}`, JSON.stringify(defaultHideGettingStarted));
+      sessionStorage.setItem(`sb_hide_site_nav_intro_${currentMbrId}`, JSON.stringify(defaultHideSiteNavigationIntro));
       sessionStorage.setItem(`sb_hide_howto_author_${currentMbrId}`, JSON.stringify(defaultHideHowToAuthor));
       sessionStorage.setItem(`sb_hide_story_spark_${currentMbrId}`, JSON.stringify(defaultHideStorySpark));
       sessionStorage.setItem(`sb_coach_marks_disabled_${currentMbrId}`, JSON.stringify(defaultCoachMarksDisabled));
@@ -275,6 +280,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       setSupportReplyNotifyInd(defaultSupportReplyNotify);
       setAccountActivityNotifyInd(defaultAccountActivityNotify);
       setHideGettingStartedCard(defaultHideGettingStarted);
+      setHideSiteNavigationIntroCard(defaultHideSiteNavigationIntro);
       setHideHowToAuthorCard(defaultHideHowToAuthor);
       setHideStorySparkCard(defaultHideStorySpark);
       setCoachMarksDisabled(defaultCoachMarksDisabled);
@@ -294,6 +300,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         supportReplyNotifyInd: defaultSupportReplyNotify,
         accountActivityNotifyInd: defaultAccountActivityNotify,
         hideGettingStartedCard: defaultHideGettingStarted,
+        hideSiteNavigationIntroCard: defaultHideSiteNavigationIntro,
         hideHowToAuthorCard: defaultHideHowToAuthor,
         hideStorySparkCard: defaultHideStorySpark,
         coachMarksDisabled: defaultCoachMarksDisabled,
@@ -321,6 +328,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     supportReplyNotifyInd?: boolean;
     accountActivityNotifyInd?: boolean;
     hideGettingStartedCard?: boolean;
+    hideSiteNavigationIntroCard?: boolean;
     hideHowToAuthorCard?: boolean;
     hideStorySparkCard?: boolean;
     coachMarksDisabled?: boolean;
@@ -342,6 +350,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     const newSupportReplyNotify = updates.supportReplyNotifyInd !== undefined ? updates.supportReplyNotifyInd : supportReplyNotifyInd;
     const newAccountActivityNotify = updates.accountActivityNotifyInd !== undefined ? updates.accountActivityNotifyInd : accountActivityNotifyInd;
     const newHideGettingStarted = updates.hideGettingStartedCard !== undefined ? updates.hideGettingStartedCard : hideGettingStartedCard;
+    const newHideSiteNavigationIntro = updates.hideSiteNavigationIntroCard !== undefined ? updates.hideSiteNavigationIntroCard : hideSiteNavigationIntroCard;
     const newHideHowToAuthor = updates.hideHowToAuthorCard !== undefined ? updates.hideHowToAuthorCard : hideHowToAuthorCard;
     const newHideStorySpark = updates.hideStorySparkCard !== undefined ? updates.hideStorySparkCard : hideStorySparkCard;
     const newCoachMarksDisabled = updates.coachMarksDisabled !== undefined ? updates.coachMarksDisabled : coachMarksDisabled;
@@ -359,6 +368,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         } catch {}
       }
       currentJsonObj.hideGettingStartedCard = newHideGettingStarted;
+      currentJsonObj.hideSiteNavigationIntroCard = newHideSiteNavigationIntro;
       currentJsonObj.hideHowToAuthorCard = newHideHowToAuthor;
       currentJsonObj.hideStorySparkCard = newHideStorySpark;
       currentJsonObj.coachMarksDisabled = newCoachMarksDisabled;
@@ -394,6 +404,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
 
       sessionStorage.setItem(`sb_pref_json_${targetMbrId}`, JSON.stringify(currentJsonObj));
       sessionStorage.setItem(`sb_hide_getting_started_${targetMbrId}`, JSON.stringify(newHideGettingStarted));
+      sessionStorage.setItem(`sb_hide_site_nav_intro_${targetMbrId}`, JSON.stringify(newHideSiteNavigationIntro));
       sessionStorage.setItem(`sb_hide_howto_author_${targetMbrId}`, JSON.stringify(newHideHowToAuthor));
       sessionStorage.setItem(`sb_hide_story_spark_${targetMbrId}`, JSON.stringify(newHideStorySpark));
       sessionStorage.setItem(`sb_coach_marks_disabled_${targetMbrId}`, JSON.stringify(newCoachMarksDisabled));
@@ -401,6 +412,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         detail: {
           mbrId: targetMbrId,
           hideGettingStartedCard: newHideGettingStarted,
+          hideSiteNavigationIntroCard: newHideSiteNavigationIntro,
           hideHowToAuthorCard: newHideHowToAuthor,
           hideStorySparkCard: newHideStorySpark,
           coachMarksDisabled: newCoachMarksDisabled,
@@ -441,6 +453,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         supportReplyNotifyInd: newSupportReplyNotify,
         accountActivityNotifyInd: newAccountActivityNotify,
         hideGettingStartedCard: newHideGettingStarted,
+        hideSiteNavigationIntroCard: newHideSiteNavigationIntro,
         hideHowToAuthorCard: newHideHowToAuthor,
         hideStorySparkCard: newHideStorySpark,
         coachMarksDisabled: newCoachMarksDisabled,
@@ -481,10 +494,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   };
 
   const handleSave = async () => {
-    const ok = await savePreferencesChange();
-    if (ok && onClickBack) {
-      onClickBack();
-    }
+    await savePreferencesChange();
   };
 
   const handleCancel = () => {
@@ -500,6 +510,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     setSupportReplyNotifyInd(initialPrefs.supportReplyNotifyInd);
     setAccountActivityNotifyInd(initialPrefs.accountActivityNotifyInd);
     setHideGettingStartedCard(initialPrefs.hideGettingStartedCard);
+    setHideSiteNavigationIntroCard(initialPrefs.hideSiteNavigationIntroCard);
     setHideHowToAuthorCard(initialPrefs.hideHowToAuthorCard);
     setHideStorySparkCard(initialPrefs.hideStorySparkCard);
     setCoachMarksDisabled(initialPrefs.coachMarksDisabled);
@@ -527,6 +538,10 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
 
   const handleToggleHideGettingStartedCard = (hide: boolean) => {
     setHideGettingStartedCard(hide);
+  };
+
+  const handleToggleHideSiteNavigationIntroCard = (hide: boolean) => {
+    setHideSiteNavigationIntroCard(hide);
   };
 
   const handleToggleHideHowToAuthorCard = (hide: boolean) => {
@@ -602,8 +617,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
           {/* --- TWO-COLUMN GRID LAYOUT --- */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
             
-            {/* LEFT COLUMN: BRAND HEADER & NAVIGATION MENU (Desktop only) */}
-            <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2.5 sm:space-y-4 lg:space-y-6">
+            {/* LEFT COLUMN: BRAND HEADER & NAVIGATION MENU (Desktop only, sticky on scroll) */}
+            <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 lg:self-start space-y-2.5 sm:space-y-4 lg:space-y-6">
               <PreferencesPageHeaderPanel />
               <div className="hidden lg:block" data-coach-mark="preferences-nav">
                 <PreferencesNavigationMenu
@@ -652,6 +667,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   onSelectTheme={handleSelectTheme}
                   hideGettingStartedCard={hideGettingStartedCard}
                   onToggleHideGettingStartedCard={handleToggleHideGettingStartedCard}
+                  hideSiteNavigationIntroCard={hideSiteNavigationIntroCard}
+                  onToggleHideSiteNavigationIntroCard={handleToggleHideSiteNavigationIntroCard}
                   hideHowToAuthorCard={hideHowToAuthorCard}
                   onToggleHideHowToAuthorCard={handleToggleHideHowToAuthorCard}
                   hideStorySparkCard={hideStorySparkCard}

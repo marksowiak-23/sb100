@@ -175,6 +175,31 @@ export default function MainLayout({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Lock background scroll & support Escape when mobile drawer or account sheet is open
+  React.useEffect(() => {
+    if (!isMobileMenuOpen && !isMobileAccountOpen && !isDropdownOpen && !isNotificationsOpen) return;
+    const isModalSheetOpen = isMobileMenuOpen || isMobileAccountOpen;
+    const prevOverflow = document.body.style.overflow;
+    if (isModalSheetOpen) {
+      document.body.style.overflow = 'hidden';
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        setIsMobileAccountOpen(false);
+        setDropdownOpen(false);
+        setIsNotificationsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      if (isModalSheetOpen) {
+        document.body.style.overflow = prevOverflow;
+      }
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMobileMenuOpen, isMobileAccountOpen, isDropdownOpen, isNotificationsOpen]);
+
   const isPublicView =
     activeTab === 'publicPage' ||
     activeTab === 'sbPublicPage' ||
@@ -530,11 +555,13 @@ export default function MainLayout({
         Skip to main content
       </a>
 
+      {/* Sticky Top Chrome Wrapper (stacks simulation banner cleanly above header without overlap) */}
+      <div className="sticky top-0 z-40 w-full">
       {/* Persistent Operations Member Simulation Banner */}
       {impersonationInfo && (
         <div
           role="status"
-          className="sticky top-0 z-[60] w-full bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white px-3 sm:px-6 py-2 shadow-md border-b border-amber-400/40 flex flex-wrap items-center justify-between gap-2 text-xs"
+          className="surface-dark w-full bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white px-3 sm:px-6 py-2 shadow-md border-b border-amber-400/40 flex flex-wrap items-center justify-between gap-2 text-xs"
         >
           <div className="flex items-center gap-2 min-w-0">
             <Shield className="w-4 h-4 shrink-0 text-amber-100" />
@@ -571,13 +598,14 @@ export default function MainLayout({
       {/* --- HEADER SECTION --- */}
       <header
         id="app-header"
-        className="sticky top-0 h-16 px-3 sm:px-6 md:px-8 flex items-center justify-between bg-[#0F1B35] border-b border-slate-900 shadow-md z-50"
+        className="surface-dark h-16 px-3 sm:px-4 lg:px-6 xl:px-8 bg-[#0F1B35] border-b border-slate-900 shadow-md"
       >
+        <div className="max-w-7xl w-full h-full mx-auto flex items-center justify-between gap-2">
         {/* Logo and branding */}
         <button
           type="button"
           onClick={handleLogoClick}
-          className="flex items-center gap-2 sm:gap-3 text-left bg-transparent border-0 p-0 cursor-pointer group focus:outline-none shrink-0 mr-2 sm:mr-4"
+          className="flex items-center gap-2 sm:gap-2.5 text-left bg-transparent border-0 p-0 cursor-pointer group focus:outline-none shrink-0 mr-1 xl:mr-4"
           title={isMemberLoggedIn ? "Go to Member Home" : "Go to Home"}
         >
           <div className={`w-8 h-8 bg-gradient-to-tr ${mobileBranding.gradient} rounded-xl flex items-center justify-center border border-blue-400/20 shadow-md shadow-blue-500/10 group-hover:scale-105 transition-transform shrink-0`}>
@@ -595,8 +623,8 @@ export default function MainLayout({
               back<span className="text-blue-400 font-sans font-light">story</span>
               <span className="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1"></span>
             </span>
-            {/* Desktop Tagline */}
-            <span className="hidden lg:block text-[10px] font-sans font-semibold text-amber-400 tracking-wide mt-0.5 whitespace-nowrap leading-tight">
+            {/* Desktop Tagline (hidden at 1024-1279px to prevent nav crowding) */}
+            <span className="hidden xl:block text-[10px] font-sans font-semibold text-amber-400 tracking-wide mt-0.5 whitespace-nowrap leading-tight">
               Live it. Write it. Share it.
             </span>
             {/* Mobile Tagline / Current Page Name */}
@@ -613,7 +641,7 @@ export default function MainLayout({
           {isMemberLoggedIn ? (
             <>
               {/* Desktop Navigation (>= lg screens: 1024px+) */}
-              <nav className="hidden lg:flex items-center h-full gap-0.5 sm:gap-2 md:gap-4">
+              <nav className="hidden lg:flex items-center h-full gap-0.5 lg:gap-1 xl:gap-3">
             {/* 1. Home */}
             <button
               type="button"
@@ -831,11 +859,13 @@ export default function MainLayout({
             <div className="relative h-full flex items-center pl-1 sm:pl-2 border-l border-slate-800/80" data-coach-mark="nav-me">
               <button
                 type="button"
+                aria-expanded={isDropdownOpen}
+                aria-haspopup="menu"
                 onClick={() => {
                   setDropdownOpen(!isDropdownOpen);
                   setIsNotificationsOpen(false);
                 }}
-                className={`h-full flex flex-col items-center justify-center min-w-[52px] sm:min-w-[58px] px-2 relative transition-all cursor-pointer group ${
+                className={`h-full flex flex-col items-center justify-center min-w-[48px] xl:min-w-[58px] px-1.5 xl:px-2 relative transition-all cursor-pointer group ${
                   isDropdownOpen || ['mbrProfilePage', 'mbrProfile', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrHelpPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrConnectionPage', 'mbrConnections'].includes(activeTab)
                     ? 'text-white border-b-2 border-white font-bold'
                     : 'text-slate-200 hover:text-white border-b-2 border-transparent font-medium'
@@ -865,14 +895,16 @@ export default function MainLayout({
                     className="fixed inset-0 z-40 cursor-default"
                     onClick={() => setDropdownOpen(false)}
                   />
-                  <div className="absolute right-0 top-16 w-52 bg-[#0F1B35] border border-slate-800 rounded-2xl shadow-2xl z-50 py-2 overflow-hidden">
+                  <div role="menu" aria-label="Account menu" className="surface-dark absolute right-0 top-16 w-52 bg-[#0F1B35] border border-slate-800 rounded-2xl shadow-2xl z-50 py-2 overflow-hidden">
                     {/* User Mini Card */}
-                    <div
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrProfilePage');
                         setDropdownOpen(false);
                       }}
-                      className="px-4 py-2.5 border-b border-slate-800 mb-1 hover:bg-white/5 transition-colors cursor-pointer group"
+                      className="w-full text-left px-4 py-2.5 border-b border-slate-800 mb-1 hover:bg-white/5 transition-colors cursor-pointer group"
                     >
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full overflow-hidden border border-slate-700 bg-slate-900 shrink-0 flex items-center justify-center">
@@ -887,98 +919,114 @@ export default function MainLayout({
                           <p className="text-[10px] text-blue-400 group-hover:text-blue-300 transition-colors">View & Edit Profile →</p>
                         </div>
                       </div>
-                    </div>
+                    </button>
 
-                    <div
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrProfilePage');
                         setDropdownOpen(false);
                       }}
-                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full text-left px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         activeTab === 'mbrProfilePage' || activeTab === 'mbrProfile'
                           ? 'bg-white/10 text-white font-bold'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       My Profile
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrAccountPage');
                         setDropdownOpen(false);
                       }}
-                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full text-left px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         activeTab === 'mbrAccountPage' || activeTab === 'mbrAccount'
                           ? 'bg-white/10 text-white font-bold'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       My Credits
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrSecurityPage');
                         setDropdownOpen(false);
                       }}
-                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full text-left px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         activeTab === 'mbrSecurityPage'
                           ? 'bg-white/10 text-white font-bold'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       My Security
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrPreferencesPage');
                         setDropdownOpen(false);
                       }}
-                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full text-left px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         activeTab === 'mbrPreferencesPage' || activeTab === 'mbrPreferences'
                           ? 'bg-white/10 text-white font-bold'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       My Preferences
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrPrivacySettingsPage');
                         setDropdownOpen(false);
                       }}
-                      className={`px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full text-left px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         activeTab === 'mbrPrivacySettingsPage' || activeTab === 'mbrPrivacy'
                           ? 'bg-white/10 text-white font-bold'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       My Privacy
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setActiveTab('mbrHelpPage');
                         setDropdownOpen(false);
                       }}
-                      className={`border-t border-slate-800 mt-1 px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
+                      className={`w-full text-left border-t border-slate-800 mt-1 px-4 py-2 text-xs font-medium cursor-pointer transition-colors ${
                         activeTab === 'mbrHelpPage'
                           ? 'bg-white/10 text-white font-bold'
                           : 'text-slate-300 hover:bg-white/5 hover:text-white'
                       }`}
                     >
                       Help
-                    </div>
-                    <div
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setIsAboutOpen(true);
                         setDropdownOpen(false);
                       }}
-                      className="px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white cursor-pointer transition-colors"
+                      className="w-full text-left px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white cursor-pointer transition-colors"
                     >
                       About
-                    </div>
+                    </button>
                     
                     {/* Logout Action Option */}
-                    <div
+                    <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         userManager.userLogout();
                         setProfilePic(null);
@@ -986,10 +1034,10 @@ export default function MainLayout({
                         setActiveTab('publicPage');
                         setDropdownOpen(false);
                       }}
-                      className="border-t border-slate-800 mt-1 px-4 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-950/20 hover:text-rose-300 cursor-pointer transition-colors"
+                      className="w-full text-left border-t border-slate-800 mt-1 px-4 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-950/20 hover:text-rose-300 cursor-pointer transition-colors"
                     >
                       Logout
-                    </div>
+                    </button>
                   </div>
                 </>
               )}
@@ -1013,14 +1061,17 @@ export default function MainLayout({
             ) : (
               <Menu className="w-6 h-6 text-slate-200" />
             )}
-            {invitationCount > 0 && !isMobileMenuOpen && (
-              <span
-                className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 bg-rose-600 text-white font-mono text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-[#0F1B35]"
-                title={`${invitationCount} pending invitations`}
-              >
-                {invitationCount > 9 ? '9+' : invitationCount}
-              </span>
-            )}
+            {(() => {
+              const totalMobileUnread = invitationCount + notifUnreadCount + mailUnreadCount;
+              return totalMobileUnread > 0 && !isMobileMenuOpen ? (
+                <span
+                  className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 bg-rose-600 text-white font-mono text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-[#0F1B35]"
+                  title={`${totalMobileUnread} unread alerts, messages, or invitations`}
+                >
+                  {totalMobileUnread > 99 ? '99+' : totalMobileUnread}
+                </span>
+              ) : null;
+            })()}
           </button>
         </>
         ) : (
@@ -1043,7 +1094,9 @@ export default function MainLayout({
           </div>
         )}
         </div>
+        </div>
       </header>
+      </div>
 
       {/* --- MOBILE DROPDOWN HAMBURGER MENU --- */}
       {isMemberLoggedIn && isMobileMenuOpen && (
@@ -1055,7 +1108,7 @@ export default function MainLayout({
           />
 
           {/* Dropdown Menu Container */}
-          <div className="fixed top-16 left-0 right-0 max-h-[calc(100vh-4rem)] overflow-y-auto bg-[#0F1B35] border-b border-slate-800 shadow-2xl z-50 p-4 lg:hidden flex flex-col gap-3">
+          <div className="fixed top-16 left-0 right-0 max-h-[calc(100dvh-4rem)] overflow-y-auto bg-[#0F1B35] border-b border-slate-800 shadow-2xl z-50 p-4 pb-24 lg:hidden flex flex-col gap-3">
             {/* User Profile Banner Card */}
             <div
               onClick={() => {
@@ -1148,27 +1201,6 @@ export default function MainLayout({
             {/* Account Settings Section */}
             <div className="space-y-1 pt-1">
               <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-2 py-1 font-semibold">Account & Settings</div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('mbrMailPage');
-                  setIsMobileMenuOpen(false);
-                  setIsMobileNotificationsOpen(false);
-                }}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
-                  activeTab === 'mbrMailPage'
-                    ? 'bg-white/10 text-white font-bold'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span>My Messaging</span>
-                {mailUnreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 text-[9.5px] font-mono font-bold bg-amber-400 text-slate-950 rounded-full">
-                    {mailUnreadCount > 99 ? '99+' : mailUnreadCount}
-                  </span>
-                )}
-              </button>
 
               <button
                 type="button"
@@ -1391,31 +1423,32 @@ export default function MainLayout({
 
       {/* --- MAIN PORTVIEW (Content Injection Area) --- */}
       {/* We render {children} here. React inserts whatever children elements were nested within the layout container. */}
-      <main id="main-content" tabIndex={-1} className={`flex-grow flex flex-col items-center justify-start pt-2.5 sm:pt-6 md:pt-8 ${isMemberLoggedIn ? 'pb-24 lg:pb-16' : 'pb-16'} px-1.5 sm:px-4 md:px-12 max-w-7xl w-full mx-auto focus:outline-none`}>
+      <main id="main-content" tabIndex={-1} className={`flex-grow flex flex-col items-center justify-start pt-2.5 sm:pt-6 md:pt-8 ${isMemberLoggedIn ? 'pb-28 lg:pb-16' : 'pb-16'} px-1.5 sm:px-4 md:px-12 max-w-7xl w-full mx-auto focus:outline-none`}>
         {children}
       </main>
 
       {/* --- FOOTER STATUS BAR --- */}
       <footer
         id="app-footer"
-        className={`h-12 bg-[#2E2C2A] text-slate-400 px-6 md:px-8 items-center justify-between text-xs font-medium border-t border-[#3E3C3A] ${
+        className={`surface-dark min-h-12 py-2.5 sm:py-0 bg-[#2E2C2A] text-slate-300 px-4 sm:px-6 md:px-8 border-t border-[#3E3C3A] ${
           isMemberLoggedIn ? 'hidden lg:flex' : 'flex'
         }`}
       >
-        <div className="flex items-center gap-4">
+        <div className="max-w-7xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-medium">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1">
           <span
             onClick={handleFooterSecretTap}
-            className="cursor-default select-none"
+            className="cursor-default select-none text-center sm:text-left"
             title={`BackStory — Developed by ${companyName}`}
           >
             &copy; {new Date().getFullYear()} BackStory &bull; Developed by {companyName}
           </span>
-          <div className="flex items-center gap-3 border-l border-slate-700 pl-4 text-[11px]">
+          <div className="flex items-center gap-3 sm:border-l sm:border-slate-700 sm:pl-4 text-[11px]">
             <button
               type="button"
               id="footer-terms-btn"
               onClick={() => setIsTermsOpen(true)}
-              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               Terms
             </button>
@@ -1423,7 +1456,7 @@ export default function MainLayout({
               type="button"
               id="footer-privacy-btn"
               onClick={() => setIsPrivacyOpen(true)}
-              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               Privacy
             </button>
@@ -1431,17 +1464,20 @@ export default function MainLayout({
               type="button"
               id="footer-about-btn"
               onClick={() => setIsAboutOpen(true)}
-              className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               About
             </button>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span>localhost:3000</span>
-          <div className="w-3 h-3 bg-blue-500/20 rounded-full flex items-center justify-center">
-            <div className="w-1 h-1 bg-slate-400 rounded-full animate-ping"></div>
+        {import.meta.env.DEV && (
+          <div className="hidden sm:flex items-center gap-2 text-slate-400">
+            <span>dev</span>
+            <div className="w-2.5 h-2.5 bg-blue-500/20 rounded-full flex items-center justify-center">
+              <div className="w-1 h-1 bg-blue-400 rounded-full"></div>
+            </div>
           </div>
+        )}
         </div>
       </footer>
 
@@ -1593,14 +1629,14 @@ export default function MainLayout({
 
       {/* Mobile Account Bottom Sheet Modal */}
       {isMemberLoggedIn && isMobileAccountOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end">
+        <div className="fixed inset-0 z-[60] lg:hidden flex flex-col justify-end">
           {/* Backdrop */}
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
             onClick={() => setIsMobileAccountOpen(false)}
           />
           {/* Sheet Content */}
-          <div className="relative z-10 bg-[#0F1B35] border-t border-slate-800 rounded-t-3xl shadow-2xl p-4 max-h-[80vh] flex flex-col mb-16 animate-in slide-in-from-bottom duration-200">
+          <div className="relative z-10 bg-[#0F1B35] border-t border-slate-800 rounded-t-3xl shadow-2xl p-4 pb-[max(env(safe-area-inset-bottom),1rem)] max-h-[82dvh] flex flex-col animate-in slide-in-from-bottom duration-200">
             <div className="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-3" />
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
@@ -1610,7 +1646,8 @@ export default function MainLayout({
               <button
                 type="button"
                 onClick={() => setIsMobileAccountOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Close Account menu"
+                className="p-2 -mr-1 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

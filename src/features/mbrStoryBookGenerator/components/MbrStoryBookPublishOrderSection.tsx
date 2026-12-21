@@ -197,6 +197,16 @@ export function MbrStoryBookPublishOrderSection({
 
   // Core Lulu quote fetcher given a resolved shipping address
   const fetchLuluQuote = async (targetAddress: typeof address) => {
+    const minRequiredPages = bindingType === 'HARDCOVER' ? 24 : 32;
+    const bindingLabel = bindingType === 'HARDCOVER' ? 'Hardcover' : 'Paperback';
+    if (evenPageCount < minRequiredPages) {
+      setQuote(null);
+      setQuoteError(
+        `You don't have enough content yet to generate a printed ${bindingLabel} book (${minRequiredPages} pages minimum; your book is currently ~${evenPageCount} pages). Please publish more stories on your Author page and include them in your book.`
+      );
+      return;
+    }
+
     setCalculatingQuote(true);
     setQuoteError(null);
     try {
@@ -242,7 +252,20 @@ export function MbrStoryBookPublishOrderSection({
       }
     } catch (err: any) {
       console.error('Error fetching Lulu quote:', err);
-      setQuoteError(err.message || 'Unable to fetch shipping quote. Please verify your address.');
+      const rawMsg = String(err?.message || '');
+      if (/page_count/i.test(rawMsg) && /range/i.test(rawMsg)) {
+        if (evenPageCount > 800) {
+          setQuoteError(
+            'Your book currently exceeds the 800-page maximum for a single printed volume. Please exclude a few stories or split your memoir into two volumes.'
+          );
+        } else {
+          setQuoteError(
+            `You don't have enough content yet to generate a printed ${bindingLabel} book (${minRequiredPages} pages minimum). Please publish more stories on your Author page and include them in your book.`
+          );
+        }
+      } else {
+        setQuoteError(rawMsg || 'Unable to fetch shipping quote. Please verify your address.');
+      }
     } finally {
       setCalculatingQuote(false);
     }
@@ -775,12 +798,12 @@ export function MbrStoryBookPublishOrderSection({
             </div>
 
             {/* Quantity */}
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
               <div>
                 <label className="text-xs font-serif font-bold text-slate-700">Number of Copies</label>
                 <p className="text-[11px] font-serif text-slate-500">Order copies for children, siblings, or archives</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {[1, 2, 3, 5, 10].map((num) => (
                   <button
                     key={num}
@@ -795,13 +818,27 @@ export function MbrStoryBookPublishOrderSection({
                     {num}
                   </button>
                 ))}
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={quantity}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(parsed)) {
+                      setQuantity(Math.max(1, Math.min(100, parsed)));
+                    }
+                  }}
+                  aria-label="Custom number of copies"
+                  className="w-16 h-9 px-2 rounded-xl border border-slate-300 bg-white text-center text-xs font-serif font-bold text-slate-800"
+                />
               </div>
             </div>
           </div>
 
           {/* STEP 2: Shipping Destination Address */}
-          <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between gap-2.5 border-b border-[#EFECE7] pb-3">
+          <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-4 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#EFECE7] pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-6 h-6 rounded-full bg-amber-800 text-white text-xs font-serif font-bold flex items-center justify-center">
                   2

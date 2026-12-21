@@ -574,10 +574,15 @@ export default function MbrPhotoBookPage({
     return stats;
   }, [albums, photos]);
 
-  // --- KEYBOARD LIGHTBOX LISTENER ---
+  // --- KEYBOARD LIGHTBOX LISTENER (guarded when child modals or text inputs are active) ---
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (lightboxIndex === null) return;
+      if (editingPhoto || photoActionPending || isAlbumModalOpen || isUploadModalOpen || isCoverPickerOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+        return;
+      }
       if (e.key === 'ArrowRight') {
         handleNextLightbox();
       } else if (e.key === 'ArrowLeft') {
@@ -588,7 +593,7 @@ export default function MbrPhotoBookPage({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxIndex, currentViewPhotos]);
+  }, [lightboxIndex, currentViewPhotos, editingPhoto, photoActionPending, isAlbumModalOpen, isUploadModalOpen, isCoverPickerOpen]);
 
   // Slideshow auto-advance
   useEffect(() => {
@@ -895,8 +900,7 @@ export default function MbrPhotoBookPage({
     setIsUploadModalOpen(true);
   };
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
+  const stageFileList = (files: FileList | null) => {
     if (!files || files.length === 0) return;
 
     const newStaged: typeof stagedFiles = [];
@@ -917,8 +921,26 @@ export default function MbrPhotoBookPage({
       });
     }
 
-    setStagedFiles((prev) => [...prev, ...newStaged]);
+    if (newStaged.length > 0) {
+      setStagedFiles((prev) => [...prev, ...newStaged]);
+    }
+  };
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    stageFileList(e.target.files);
     e.target.value = '';
+  };
+
+  const handleDropzoneDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDropzoneDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isUploading) return;
+    stageFileList(e.dataTransfer.files);
   };
 
   const handleRemoveStagedFile = (index: number) => {
@@ -1489,8 +1511,18 @@ export default function MbrPhotoBookPage({
                     </div>
                   )}
 
-                  {/* Album Cards */}
-                  {albums.map((album) => {
+                  {/* Album Cards (filtered by search query) */}
+                  {albums
+                    .filter((album) => {
+                      const q = deferredSearchQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        (album.name || '').toLowerCase().includes(q) ||
+                        (album.description || '').toLowerCase().includes(q) ||
+                        (album.dateLabel || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((album) => {
                     const stats = albumStats[album.id] || { count: 0, coverUrl: album.coverPhotoUrl };
                     return (
                       <div
@@ -1905,15 +1937,15 @@ export default function MbrPhotoBookPage({
 
       {/* --- FLOATING BULK SELECTION ACTIONS BAR --- */}
       {isOwner && selectedPhotoIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-4 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <div className="flex items-center gap-2 pr-3 border-r border-slate-700 text-xs font-serif font-bold">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-1.5rem)] sm:w-auto max-w-xl bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl shadow-2xl flex flex-wrap items-center justify-between gap-2 sm:gap-4 animate-in fade-in slide-in-from-bottom-4 duration-200">
+          <div className="flex items-center gap-2 pr-2 sm:pr-3 sm:border-r sm:border-slate-700 text-xs font-serif font-bold">
             <span className="w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[11px] font-extrabold">
               {selectedPhotoIds.size}
             </span>
             <span>Selected</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={
@@ -2353,8 +2385,8 @@ export default function MbrPhotoBookPage({
 
       {/* --- UPLOAD PHOTOS MODAL --- */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-[#EAE5DC] rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
+        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+          <div className="bg-white border border-[#EAE5DC] rounded-2xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl space-y-4 my-2 sm:my-8 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#F2EEE9]">
               <div className="flex items-center gap-2">
                 <Upload className="w-5 h-5 text-amber-800" />
@@ -2403,7 +2435,11 @@ export default function MbrPhotoBookPage({
             </div>
 
             {/* File Dropzone */}
-            <div className="border-2 border-dashed border-[#E3DDD2] hover:border-amber-600 rounded-2xl p-6 text-center space-y-2 bg-[#FAF8F5]/50 transition-all">
+            <div
+              onDragOver={handleDropzoneDragOver}
+              onDrop={handleDropzoneDrop}
+              className="border-2 border-dashed border-[#E3DDD2] hover:border-amber-600 rounded-2xl p-6 text-center space-y-2 bg-[#FAF8F5]/50 transition-all"
+            >
               <input
                 type="file"
                 id="photo-upload-input"
@@ -2686,33 +2722,34 @@ export default function MbrPhotoBookPage({
 
       {/* --- LIGHTBOX & SLIDESHOW OVERLAY --- */}
       {lightboxIndex !== null && currentViewPhotos[lightboxIndex] && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 text-white select-none">
+        <div className="fixed inset-0 z-[70] bg-black/95 backdrop-blur-md flex flex-col justify-between p-3 sm:p-6 text-white select-none">
           
           {/* Lightbox Header */}
-          <div className="flex items-center justify-between z-10">
-            <div className="flex items-center gap-2">
-              <span className="font-serif text-xs text-white/70">
-                Photo {lightboxIndex + 1} of {currentViewPhotos.length}
+          <div className="flex items-center justify-between gap-2 z-10 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <span className="font-serif text-xs text-white/75 whitespace-nowrap shrink-0">
+                {lightboxIndex + 1} / {currentViewPhotos.length}
               </span>
               {currentViewPhotos[lightboxIndex].albumId && (
-                <span className="text-[11px] font-serif text-amber-300 bg-amber-950/60 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                <span className="hidden sm:inline-block text-[11px] font-serif text-amber-300 bg-amber-950/60 border border-amber-500/30 px-2 py-0.5 rounded-full truncate max-w-[180px]">
                   {albums.find((a) => a.id === currentViewPhotos[lightboxIndex].albumId)?.name}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsSlideshowPlaying(!isSlideshowPlaying)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                   isSlideshowPlaying
                     ? 'bg-amber-700 text-white shadow-sm'
                     : 'bg-white/10 hover:bg-white/20 text-white'
                 }`}
+                title={isSlideshowPlaying ? 'Pause Slideshow' : 'Play Slideshow'}
               >
                 {isSlideshowPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{isSlideshowPlaying ? 'Pause Slideshow' : 'Play Slideshow'}</span>
+                <span className="hidden sm:inline">{isSlideshowPlaying ? 'Pause Slideshow' : 'Play Slideshow'}</span>
               </button>
 
               {isOwner && (
@@ -2726,7 +2763,7 @@ export default function MbrPhotoBookPage({
                           handleSetAlbumCoverPhoto(currentPhoto.albumId, currentPhoto);
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      className={`p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                         currentViewPhotos[lightboxIndex].isCover
                           ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
                           : 'bg-white/10 hover:bg-white/20 text-white'
@@ -2734,7 +2771,7 @@ export default function MbrPhotoBookPage({
                       title={currentViewPhotos[lightboxIndex].isCover ? 'Current Album Cover Photo' : 'Set as Album Cover Photo'}
                     >
                       <Camera className="w-3.5 h-3.5 text-amber-300" />
-                      <span>{currentViewPhotos[lightboxIndex].isCover ? 'Cover Photo' : 'Set as Cover'}</span>
+                      <span className="hidden sm:inline">{currentViewPhotos[lightboxIndex].isCover ? 'Cover Photo' : 'Set as Cover'}</span>
                     </button>
                   )}
                   {currentViewPhotos[lightboxIndex].albumId && (

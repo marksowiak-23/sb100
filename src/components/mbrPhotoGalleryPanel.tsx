@@ -458,24 +458,31 @@ export default function MbrPhotoGalleryPanel({
     setCurrentIndex((prev) => (prev + 1) % mediaItems.length);
   };
 
-  // Keyboard navigation shortcuts
+  // Keyboard navigation shortcuts (guarded while editing captions or focused in text inputs)
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTextField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (e.key === 'Escape') {
+        if (isEditingDescription) {
+          e.preventDefault();
+          setIsEditingDescription(false);
+          return;
+        }
+        onClose();
+        return;
+      }
+      if (isEditingDescription || isTextField) return;
       if (e.key === 'ArrowRight' && mediaItems.length > 0) {
-        setIsEditingDescription(false);
         setCurrentIndex((prev) => (prev + 1) % mediaItems.length);
       } else if (e.key === 'ArrowLeft' && mediaItems.length > 0) {
-        setIsEditingDescription(false);
         setCurrentIndex((prev) => (prev - 1 + mediaItems.length) % mediaItems.length);
-      } else if (e.key === 'Escape') {
-        setIsEditingDescription(false);
-        onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, mediaItems.length, onClose]);
+  }, [isOpen, isEditingDescription, mediaItems.length, onClose]);
 
   if (!isOpen) {
     return <AdminComponentTag name="mbrPhotoGalleryPanel" />;
@@ -486,7 +493,7 @@ export default function MbrPhotoGalleryPanel({
   return (
     <>
       <AnimatePresence>
-        <div key={`gallery-container-${categoryCd}-${subordinateId || 'main'}`} className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 md:p-10">
+        <div key={`gallery-container-${categoryCd}-${subordinateId || 'main'}`} className="surface-dark fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-6 md:p-10">
           {/* Backdrop Overlay */}
           <motion.div
             key="gallery-backdrop"

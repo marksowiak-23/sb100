@@ -24,6 +24,7 @@ import {
   Check,
   CheckCircle,
   AlertCircle,
+  Info,
   Cloud,
   Loader2,
   Eye,
@@ -61,10 +62,11 @@ import {
   toRoman,
 } from './utils/bookStudioConstants';
 import BookStudioPageHeaderPanel from './components/BookStudioPageHeaderPanel';
-import ManageBookMenu from './components/ManageBookMenu';
+import ManageBookMenu, { type BookMainMode } from './components/ManageBookMenu';
 import BookSummaryCard from './components/BookSummaryCard';
 import BookStudioMobileMenuBar from './components/BookStudioMobileMenuBar';
 import BookStudioHeader from './components/BookStudioHeader';
+import BookStudioIntroPanel from './components/BookStudioIntroPanel';
 
 const MbrStoryBookPublishOrderSection = lazy(() =>
   import('./components/MbrStoryBookPublishOrderSection').then((m) => ({
@@ -246,7 +248,7 @@ export default function MbrStoryBookGeneratorPage({
   isSandbox,
   onClickBack,
 }: MbrStoryBookGeneratorPageProps) {
-  const [mainMode, setMainMode] = useState<'studio' | 'publishOrder' | 'orderTracking'>('studio');
+  const [mainMode, setMainMode] = useState<BookMainMode>('intro');
   const [activeTab, setActiveTab] = useState<ConfigTab>('curator');
   const [previewTab, setPreviewTab] = useState<PreviewTab>('cover');
   const [loading, setLoading] = useState<boolean>(true);
@@ -440,12 +442,16 @@ export default function MbrStoryBookGeneratorPage({
         }
       }
 
-      const mbrId = resolvedMbr?.mbrId || 'e20986fa-0fb9-4081-ae5d-35bc8f504df0';
+      const mbrId = isSandbox
+        ? resolvedMbr?.mbrId || 'e20986fa-0fb9-4081-ae5d-35bc8f504df0'
+        : resolvedMbr?.mbrId || '';
       const defaultAuthorName = resolvedMbr
         ? [resolvedMbr.mbrFirstName, resolvedMbr.mbrMiddleName, resolvedMbr.mbrLastName]
             .filter(Boolean)
             .join(' ')
-        : 'Eleanor Ruth Hartwell';
+        : isSandbox
+          ? 'Eleanor Ruth Hartwell'
+          : 'Author';
 
       if (isSandbox) {
         // Load from sessionStorage in Sandbox Mode
@@ -494,7 +500,10 @@ export default function MbrStoryBookGeneratorPage({
         const savedMap = new Map<string, MbrStoryBookItem>(
           savedItems.map((it) => [it.mbrStoryId, it])
         );
-        const enriched: EnrichedStoryItem[] = SANDBOX_FALLBACK_STORIES.map((st, idx) => {
+        const sandboxPublishedStories = SANDBOX_FALLBACK_STORIES.filter(
+          (st) => String(st.mbrStoryPublishStatusCd || '').trim().toLowerCase() === 'published'
+        );
+        const enriched: EnrichedStoryItem[] = sandboxPublishedStories.map((st, idx) => {
           const existing = savedMap.get(st.mbrStoryId);
           const partTitle = existing?.bookPartTitle || st.mbrStoryTopicName || 'Life Reflections & Stories';
           const defaultPartIdx = DEFAULT_PART_ORDER.indexOf(partTitle);
@@ -551,6 +560,14 @@ export default function MbrStoryBookGeneratorPage({
         }
 
         lastSavedPayloadRef.current = serializeSettings(initialBook, enriched);
+        isLoadedRef.current = true;
+        setLoading(false);
+        return;
+      }
+
+      // Live DB Mode: require an authenticated member ID so we never load another member's stories
+      if (!mbrId) {
+        setStoryItems([]);
         isLoadedRef.current = true;
         setLoading(false);
         return;
@@ -626,10 +643,12 @@ export default function MbrStoryBookGeneratorPage({
         }
       });
 
-      // Filter to published stories (and exclude subordinate draft copies of published stories)
+      // Filter strictly to this member's published stories (excluding drafts and subordinate draft copies)
+      const normalizedMbrId = String(mbrId).trim().toLowerCase();
       const publishedStories = (allStories || []).filter((s: any) => {
-        const status = String(s.mbrStoryPublishStatusCd || '').toLowerCase();
-        return status === 'published' && !s.mbrStoryOriginalId;
+        const status = String(s.mbrStoryPublishStatusCd || '').trim().toLowerCase();
+        const ownerId = s.mbrMbrId ? String(s.mbrMbrId).trim().toLowerCase() : normalizedMbrId;
+        return status === 'published' && !s.mbrStoryOriginalId && ownerId === normalizedMbrId;
       });
 
       const activeBook = bookWithItems.activeBook;
@@ -1418,38 +1437,15 @@ export default function MbrStoryBookGeneratorPage({
             </div>
           )}
 
-          {/* Book Metrics Summary Strip (Mobile/Tablet only; desktop shown in left sidebar) */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 lg:hidden">
-            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
-              <span className="text-[10px] font-serif text-slate-500">Chapters</span>
-              <span className="text-base font-serif font-black text-slate-800">
-                {bookMetrics.includedCount}{' '}
-                <span className="text-xs font-normal text-slate-400">/ {bookMetrics.totalCount}</span>
-              </span>
-            </div>
-            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
-              <span className="text-[10px] font-serif text-slate-500">Topic Parts</span>
-              <span className="text-base font-serif font-black text-slate-800">{bookMetrics.activePartsCount}</span>
-            </div>
-            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
-              <span className="text-[10px] font-serif text-slate-500">Words</span>
-              <span className="text-base font-serif font-black text-slate-800">
-                {bookMetrics.totalWords.toLocaleString()}
-              </span>
-            </div>
-            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col">
-              <span className="text-[10px] font-serif text-slate-500">Photos</span>
-              <span className="text-base font-serif font-black text-slate-800">{bookMetrics.photosCount}</span>
-            </div>
-            <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-2xl p-3 flex flex-col col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-serif text-slate-500">Est. Length</span>
-              <span className="text-base font-serif font-black text-amber-800">
-                ~{bookMetrics.estimatedPages} pages
-              </span>
-            </div>
-          </div>
-
-          {mainMode === 'studio' ? (
+          {mainMode === 'intro' ? (
+            <BookStudioIntroPanel
+              metrics={bookMetrics}
+              onSelectMainMode={(mode) => {
+                setMainMode(mode);
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+              }}
+            />
+          ) : mainMode === 'studio' ? (
             /* Main Two-Column Studio Layout */
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             {/* LEFT 7 COLUMNS: Configuration Tabs & Forms */}
@@ -1486,6 +1482,16 @@ export default function MbrStoryBookGeneratorPage({
           {/* TAB 1: STORIES & TOPIC CATEGORIES CURATOR */}
           {activeTab === 'curator' && (
             <div className="space-y-5">
+              <div
+                role="note"
+                className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs font-serif text-amber-950"
+              >
+                <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <span className="font-bold">Note:</span> Only <span className="font-bold">Published</span> stories are available for book printing. To include a draft story in your book, publish it from your Author page first.
+                </p>
+              </div>
+
               {storyItems.length === 0 ? (
                 <div className="text-center py-12 px-4 border border-dashed border-slate-300 rounded-2xl space-y-2">
                   <FileText className="w-8 h-8 text-slate-400 mx-auto" />
@@ -2391,14 +2397,29 @@ export default function MbrStoryBookGeneratorPage({
         </div>
 
         {/* RIGHT 5 COLUMNS: Live Interactive Book Preview Studio */}
-        <div className="xl:col-span-5 xl:sticky xl:top-6 space-y-4">
+        <div className="xl:col-span-5 xl:sticky xl:top-20 space-y-4">
           <div className="bg-[#FDFCFB] border border-[#EFECE7] rounded-3xl p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-[#EFECE7] pb-3">
-              <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-amber-800" />
-                <h3 className="font-serif font-bold text-sm text-slate-900">
+            <div className="flex items-center justify-between gap-2 border-b border-[#EFECE7] pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-4 h-4 text-amber-800 shrink-0" />
+                <h3 className="font-serif font-bold text-sm text-slate-900 truncate">
                   Live Book Preview
                 </h3>
+                {autoSaveStatus === 'saving' && (
+                  <span className="text-[10px] font-sans font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full shrink-0">
+                    Saving…
+                  </span>
+                )}
+                {autoSaveStatus === 'saved' && (
+                  <span className="text-[10px] font-sans font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                    Saved
+                  </span>
+                )}
+                {autoSaveStatus === 'error' && (
+                  <span className="text-[10px] font-sans font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full shrink-0">
+                    Save failed
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 {previewTab === 'cover' && (

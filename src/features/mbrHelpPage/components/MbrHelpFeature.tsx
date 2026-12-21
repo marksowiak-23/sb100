@@ -136,10 +136,10 @@ export default function MbrHelpFeature({ isSandbox = false, onNavigateTab }: Mbr
         countsByCategory={countsByCategory}
       />
 
-      <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 sm:py-4 lg:py-6">
+      <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-2 sm:py-4 lg:py-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-          {/* LEFT COLUMN (Desktop only) */}
-          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-3 sm:space-y-4 lg:space-y-5">
+          {/* LEFT COLUMN (Desktop only, sticky on scroll) */}
+          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 lg:self-start space-y-3 sm:space-y-4 lg:space-y-5">
             <HelpPageHeaderPanel />
 
             <div className="hidden lg:block">

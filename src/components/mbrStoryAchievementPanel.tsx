@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Trophy, Trash2, Edit3, Save, X, Plus, Loader2, 
@@ -145,7 +146,13 @@ export default function MbrStoryAchievementPanel({ isSandbox = false, memberId, 
 
   // --- MOBILE ACTION DROPDOWN STATE ---
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
 
   // --- TABLE SORTING STATE ---
   const [sortColumn, setSortColumn] = useState<'title' | 'date'>('date');
@@ -157,19 +164,26 @@ export default function MbrStoryAchievementPanel({ isSandbox = false, memberId, 
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement;
       if (!target.closest('.achievement-action-menu-container')) {
-        setActiveActionMenuId(null);
+        closeActionMenu();
       }
       if (!target.closest('.achievement-header-menu-container')) {
         setShowHeaderMenu(false);
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('touchstart', handleOutsideClick);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('touchstart', handleOutsideClick);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [activeActionMenuId, showHeaderMenu]);
+  }, [activeActionMenuId, showHeaderMenu, closeActionMenu]);
 
   const computeAchCountsFromData = useCallback((mediaList: any[], storyList: any[]) => {
     const photoCounts: Record<string, number> = {};
@@ -917,9 +931,22 @@ export default function MbrStoryAchievementPanel({ isSandbox = false, memberId, 
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveActionMenuId(isMenuOpen ? null : ach.mbrAchievementId);
+                              if (isMenuOpen) {
+                                closeActionMenu();
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = readOnly ? 52 : 140;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                setActionMenuPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUp
+                                });
+                                setActiveActionMenuId(ach.mbrAchievementId);
+                              }
                             }}
-                            className={`p-1 rounded-lg border transition-colors cursor-pointer ${
+                            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                               isMenuOpen 
                                 ? 'bg-blue-50 text-blue-700 border-blue-200' 
                                 : 'text-slate-400 hover:text-slate-700 border-transparent hover:border-slate-200 hover:bg-slate-100'
@@ -932,68 +959,6 @@ export default function MbrStoryAchievementPanel({ isSandbox = false, memberId, 
                               <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-blue-600 ring-1 ring-white" />
                             )}
                           </button>
-
-                          <AnimatePresence>
-                            {isMenuOpen && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.92, y: idx >= sortedAchievementList.length - 2 && sortedAchievementList.length > 2 ? 6 : -4 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92 }}
-                                transition={{ duration: 0.12 }}
-                                className={`absolute right-0 ${
-                                  idx >= sortedAchievementList.length - 2 && sortedAchievementList.length > 2 ? 'bottom-full mb-1.5' : 'top-full mt-1'
-                                } z-40 bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100`}
-                              >
-                                <div className="py-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenAchievementSubordinateGalleryModal(ach);
-                                    }}
-                                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <Images className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                      <span>Photos</span>
-                                    </div>
-                                    {pCount > 0 && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700">
-                                        {pCount}
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {!readOnly && (
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(ach);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                      <span>Edit</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        promptDeleteAchievement(ach);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                      <span>Delete</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       </div>
                     </div>
@@ -1012,12 +977,91 @@ export default function MbrStoryAchievementPanel({ isSandbox = false, memberId, 
         </div>
       )}
 
+      {/* --- PORTALED MOBILE ROW ACTION MENU --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeAch = sortedAchievementList.find((item) => item.mbrAchievementId === activeActionMenuId);
+            if (!activeAch) return null;
+            const activePCount = achievementPhotosMap[activeAch.mbrAchievementId] || 0;
+            return (
+              <div
+                key={`ach-row-menu-${activeAch.mbrAchievementId}`}
+                className="achievement-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100"
+                >
+                  <div className="py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionMenu();
+                        handleOpenAchievementSubordinateGalleryModal(activeAch);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Images className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>Photos</span>
+                      </div>
+                      {activePCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700">
+                          {activePCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeAch);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          promptDeleteAchievement(activeAch);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
+
       {/* --- ADD / EDIT ACHIEVEMENT POP-UP MODAL DIALOG --- */}
       <AnimatePresence>
         {showModal && (
           <div 
             key="achievement-modal-backdrop"
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs"
+            className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 handleRequestCloseModal();
@@ -1029,7 +1073,7 @@ export default function MbrStoryAchievementPanel({ isSandbox = false, memberId, 
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white border border-[#EFECE7] rounded-3xl p-5 sm:p-6 shadow-2xl max-w-lg w-full relative flex flex-col max-h-[90vh] overflow-hidden text-left"
+              className="bg-white border border-[#EFECE7] rounded-3xl p-4 sm:p-6 shadow-2xl max-w-lg w-full relative flex flex-col max-h-[90dvh] overflow-hidden text-left"
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between pb-3.5 border-b border-[#EFECE7] shrink-0">

@@ -1204,6 +1204,7 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
           connectionsCount={totalConnectionsCount}
           invitationsCount={pendingInvitationsCount}
           requestsCount={pendingRequestsCount}
+          onOpenInviteEmail={() => setInviteEmailModalOpen(true)}
         />
       )}
 
@@ -1212,9 +1213,9 @@ export default function MbrConnectionFeature({ isSandbox, onClickBack, onDirtyCh
       {/* 3-Column Responsive Layout: Left Column Menu + Center Content Area + Right Column Sponsors */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-w-7xl w-full mx-auto items-start">
         
-        {/* Left Column Section: Brand Header & "Manage my Connections" Menu (Desktop only) */}
+        {/* Left Column Section: Brand Header & "Manage my Connections" Menu (Desktop only, sticky) */}
         {isDesktop && (
-          <aside className="lg:col-span-3 space-y-6">
+          <aside className="lg:col-span-3 lg:sticky lg:top-20 lg:self-start space-y-6">
             <ConnectionPageHeaderPanel />
             <div data-coach-mark="connections-menu">
               <ManageConnectionsMenu

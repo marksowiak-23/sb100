@@ -103,11 +103,18 @@ export default function StoryMateChatbotDrawer({
     const onOpenEvent = () => {
       handleOpen();
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        setIsOpen(false);
+      }
+    };
     window.addEventListener('open-storymate-chatbot', onOpenEvent);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('open-storymate-chatbot', onOpenEvent);
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isEditing, handleOpen]);
+  }, [isEditing, isOpen, handleOpen]);
 
   if (!isEditing) {
     return null;
@@ -187,7 +194,7 @@ export default function StoryMateChatbotDrawer({
           }
           transition={{ duration: 0.2, ease: 'easeOut' }}
           style={{ visibility: isOpen ? 'visible' : 'hidden' }}
-          className="fixed bottom-20 right-3 sm:right-6 lg:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[440px] h-[min(640px,calc(100vh-10rem))] lg:h-[min(680px,calc(100vh-5rem))] bg-[#FAF9F6] dark:bg-slate-900 border border-amber-200/90 dark:border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+          className="fixed bottom-20 right-3 sm:right-6 lg:bottom-6 z-[45] w-[calc(100vw-1.5rem)] sm:w-[400px] lg:w-[360px] xl:w-[420px] h-[min(640px,calc(100dvh-10rem))] lg:h-[min(680px,calc(100dvh-5rem))] bg-[#FAF9F6] dark:bg-slate-900 border border-amber-200/90 dark:border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Compact Top Accent Bar with Minimize */}
           <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-orange-500 text-white">
@@ -200,7 +207,7 @@ export default function StoryMateChatbotDrawer({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="p-1 rounded-lg hover:bg-white/20 text-white/90 hover:text-white transition-colors cursor-pointer"
+              className="p-2 -mr-1 rounded-xl hover:bg-white/20 text-white/90 hover:text-white transition-colors cursor-pointer"
               title="Minimize StoryMate AI ChatBot"
               aria-label="Minimize StoryMate AI ChatBot"
             >

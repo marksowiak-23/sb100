@@ -485,7 +485,7 @@ export default function HelpChatbotDrawer({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="fixed bottom-20 right-3 sm:right-6 lg:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(620px,calc(100vh-10rem))] lg:h-[min(620px,calc(100vh-5rem))] bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+            className="fixed bottom-20 right-3 sm:right-6 lg:bottom-6 z-[45] w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(620px,calc(100dvh-10rem))] lg:h-[min(620px,calc(100dvh-5rem))] bg-white border border-slate-200 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="bg-gradient-to-r from-[#0F1B35] via-[#13547A] to-blue-700 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
@@ -510,7 +510,7 @@ export default function HelpChatbotDrawer({
                   onClick={handleClearChat}
                   title="Clear conversation"
                   aria-label="Clear conversation"
-                  className="p-1.5 rounded-xl text-blue-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-blue-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -519,7 +519,7 @@ export default function HelpChatbotDrawer({
                   onClick={() => onOpenChange(false)}
                   title="Close Help Assistant"
                   aria-label="Close Help Assistant"
-                  className="p-1.5 rounded-xl text-blue-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-blue-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X className="w-4.5 h-4.5" />
                 </button>

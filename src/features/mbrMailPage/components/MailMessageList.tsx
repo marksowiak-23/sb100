@@ -137,7 +137,7 @@ const MailMessageRow = memo<MailMessageRowProps>(
                 onUpdateFlag(m, { isStarredFlag: !m.isStarredFlag });
               }}
               aria-label={m.isStarredFlag ? 'Unstar message' : 'Star message'}
-              className="p-0.5 text-slate-300 hover:text-amber-500 shrink-0 cursor-pointer"
+              className="p-2 -ml-1.5 text-slate-300 hover:text-amber-500 shrink-0 cursor-pointer touch-manipulation"
             >
               <Star
                 className={`w-3.5 h-3.5 ${
@@ -198,7 +198,7 @@ const MailMessageRow = memo<MailMessageRowProps>(
             {formattedTime}
           </span>
 
-          <div className="hidden group-hover:flex items-center gap-1">
+          <div className="hidden group-hover:flex group-focus-within:flex items-center gap-1">
             {activeFolder !== 'sent' && activeFolder !== 'trash' && (
               <button
                 type="button"
@@ -220,6 +220,11 @@ const MailMessageRow = memo<MailMessageRowProps>(
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                if (activeFolder === 'trash') {
+                  if (!window.confirm('Permanently delete this message? This action cannot be undone.')) {
+                    return;
+                  }
+                }
                 onUpdateFlag(
                   m,
                   activeFolder === 'trash' ? { isPurgedFlag: true } : { isDeletedFlag: true },

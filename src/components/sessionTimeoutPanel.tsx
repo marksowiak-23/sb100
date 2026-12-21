@@ -42,7 +42,7 @@ export const SessionTimeoutPanel: React.FC<SessionTimeoutPanelProps> = ({
       aria-labelledby="session-timeout-title"
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 backdrop-blur-md transition-opacity duration-300 p-4 animate-in fade-in"
     >
-      <div className="relative w-full max-w-md bg-[#1E1C1A] border border-[#3E3C3A] rounded-2xl shadow-2xl p-6 sm:p-8 text-slate-100 overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#1E1C1A] border border-[#3E3C3A] rounded-2xl shadow-2xl p-6 sm:p-8 text-slate-100">
         {/* Ambient Top Glow Accent */}
         <div
           className={`absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-32 blur-3xl rounded-full pointer-events-none transition-colors duration-500 ${

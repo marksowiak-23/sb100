@@ -353,7 +353,6 @@ export default function MbrTopicPrivacyModal({
   onSaved
 }: MbrTopicPrivacyModalProps) {
   const [activeTab, setActiveTab] = useState<PrivacyTab>('groups');
-  const { dialogProps } = useModalA11y({ isOpen, onClose });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -824,6 +823,17 @@ export default function MbrTopicPrivacyModal({
     }
   };
 
+  const { dialogProps } = useModalA11y({
+    isOpen,
+    onClose: () => {
+      if (showDiscardConfirm) {
+        setShowDiscardConfirm(false);
+      } else {
+        handleRequestClose();
+      }
+    }
+  });
+
   // Confirm discard unsaved changes
   const handleConfirmDiscard = () => {
     setShowDiscardConfirm(false);
@@ -1074,7 +1084,7 @@ export default function MbrTopicPrivacyModal({
                   type="button"
                   onClick={handleRequestClose}
                   disabled={saving}
-                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="p-2 -mr-1 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
@@ -1111,8 +1121,8 @@ export default function MbrTopicPrivacyModal({
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50/50'
                   }`}
                 >
-                  <Users className="w-4 h-4 text-blue-600" />
-                  <span>Group Privacy Settings</span>
+                  <Users className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>Group<span className="hidden sm:inline"> Privacy Settings</span></span>
                   {hasGroupUnsaved && (
                     <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Unsaved group edits" />
                   )}
@@ -1128,8 +1138,8 @@ export default function MbrTopicPrivacyModal({
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50/50'
                   }`}
                 >
-                  <UserCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Member Privacy Settings</span>
+                  <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Member<span className="hidden sm:inline"> Privacy Settings</span></span>
                   {connectedMembers.length > 0 && (
                     <span className="px-1.5 py-0.2 rounded-full text-[10px] font-sans font-semibold bg-slate-200/80 text-slate-700">
                       {connectedMembers.length}

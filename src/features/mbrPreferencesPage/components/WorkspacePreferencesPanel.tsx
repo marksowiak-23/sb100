@@ -28,6 +28,8 @@ interface WorkspacePreferencesPanelProps {
   onSelectTheme: (theme: string) => void;
   hideGettingStartedCard: boolean;
   onToggleHideGettingStartedCard: (hide: boolean) => void;
+  hideSiteNavigationIntroCard?: boolean;
+  onToggleHideSiteNavigationIntroCard?: (hide: boolean) => void;
   hideHowToAuthorCard: boolean;
   onToggleHideHowToAuthorCard: (hide: boolean) => void;
   hideStorySparkCard: boolean;
@@ -66,6 +68,8 @@ export default function WorkspacePreferencesPanel({
   onSelectTheme,
   hideGettingStartedCard,
   onToggleHideGettingStartedCard,
+  hideSiteNavigationIntroCard = false,
+  onToggleHideSiteNavigationIntroCard,
   hideHowToAuthorCard,
   onToggleHideHowToAuthorCard,
   hideStorySparkCard,
@@ -223,6 +227,49 @@ export default function WorkspacePreferencesPanel({
               ></div>
             </label>
           </div>
+
+          {/* Hide Explore BackStory Navigation Guide Card */}
+          {onToggleHideSiteNavigationIntroCard && (
+            <div
+              className={`border rounded-2xl p-4 flex items-center justify-between gap-4 transition-all ${
+                hideSiteNavigationIntroCard
+                  ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
+                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/80'
+              }`}
+            >
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className={`font-serif font-bold text-sm block ${hideSiteNavigationIntroCard ? 'text-blue-900 dark:text-blue-200' : 'text-slate-800 dark:text-slate-100'}`}>
+                    Hide Explore BackStory Card
+                  </span>
+                  {hideSiteNavigationIntroCard && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-sans font-bold uppercase tracking-wider bg-blue-600 text-white">
+                      On
+                    </span>
+                  )}
+                </div>
+                <p className={`text-xs font-serif leading-relaxed ${hideSiteNavigationIntroCard ? 'text-blue-800/80 dark:text-blue-300/80' : 'text-slate-500 dark:text-slate-400'}`}>
+                  When enabled, the Explore BackStory navigation guide card on your Home page is hidden.
+                </p>
+              </div>
+
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={hideSiteNavigationIntroCard}
+                  onChange={(e) => onToggleHideSiteNavigationIntroCard(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div
+                  className={`w-11 h-6 rounded-full peer-focus:outline-hidden after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all transition-colors ${
+                    hideSiteNavigationIntroCard
+                      ? 'bg-blue-600 after:translate-x-full after:border-white shadow-xs shadow-blue-600/30'
+                      : 'bg-slate-200 dark:bg-slate-700 after:border-slate-300'
+                  }`}
+                ></div>
+              </label>
+            </div>
+          )}
 
           {/* Hide HowTo Authoring Card */}
           <div

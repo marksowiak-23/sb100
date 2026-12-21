@@ -59,18 +59,18 @@ export default function PrivacyStoryAccessPanel({
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Two Sub-Tabs: Groups with Access | Members with Access */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+          <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setStoryDetailTab('groups')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold font-serif transition-all cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold font-serif transition-all cursor-pointer ${
                 storyDetailTab === 'groups'
                   ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Groups with Access</span>
+              <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>Groups<span className="hidden sm:inline"> with Access</span></span>
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-sans font-bold bg-indigo-50 text-indigo-700 dark:bg-slate-600 dark:text-slate-200">
                 {activeGroupsWithAccess.length}
               </span>
@@ -79,14 +79,14 @@ export default function PrivacyStoryAccessPanel({
             <button
               type="button"
               onClick={() => setStoryDetailTab('members')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold font-serif transition-all cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold font-serif transition-all cursor-pointer ${
                 storyDetailTab === 'members'
                   ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Members with Access</span>
+              <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Members<span className="hidden sm:inline"> with Access</span></span>
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-sans font-bold bg-emerald-50 text-emerald-700 dark:bg-slate-600 dark:text-slate-200">
                 {activeStoryItem.membersWithAccess.length}
               </span>
@@ -117,7 +117,7 @@ export default function PrivacyStoryAccessPanel({
               No groups have access to this story.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
               {activeGroupsWithAccess.map(({ group, accessLevel }) => {
                 const isWrite = accessLevel === 'WRITE';
                 return (

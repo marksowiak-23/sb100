@@ -202,7 +202,7 @@ export default function MbrConnectPanel({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
         {/* Backdrop overlay */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -227,7 +227,7 @@ export default function MbrConnectPanel({
                 <UserPlus className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <h3 className="font-serif text-base font-bold text-slate-850">
+                <h3 className="font-serif text-base font-bold text-slate-900">
                   Connect with Member
                 </h3>
                 <p className="text-xs text-slate-400 font-serif">
@@ -238,7 +238,8 @@ export default function MbrConnectPanel({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Close Connect with Member dialog"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

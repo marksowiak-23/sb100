@@ -33,6 +33,34 @@ textarea:focus-visible,
   outline-offset: 2px !important;
 }
 
+/* High-contrast focus ring inside inherently dark surfaces & dark themes */
+.surface-dark button:focus-visible,
+.surface-dark a:focus-visible,
+.surface-dark [tabindex]:focus-visible,
+html[data-theme="Dark"] button:focus-visible,
+html[data-theme="Rustic"] button:focus-visible,
+html[data-theme="Luxury"] button:focus-visible,
+html[data-theme="Tech"] button:focus-visible {
+  outline-color: #60a5fa !important;
+}
+
+/* Preserve readable light text inside dark chrome/modals regardless of light-theme overrides */
+.surface-dark .text-slate-400 {
+  color: #cbd5e1 !important;
+}
+.surface-dark .text-slate-300 {
+  color: #e2e8f0 !important;
+}
+
+/* Prevent iOS Safari auto-zoom on form controls < 16px on mobile screens */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* Respect OS reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,

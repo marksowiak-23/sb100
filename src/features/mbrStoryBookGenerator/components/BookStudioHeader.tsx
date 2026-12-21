@@ -48,7 +48,9 @@ function BookStudioHeader({
                   : 'BackStory Book Studio'}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {mainMode === 'publishOrder'
+                {mainMode === 'intro'
+                  ? 'Preserve your published stories in a printed heirloom book for family and generations to come.'
+                  : mainMode === 'publishOrder'
                   ? 'Choose print format, review Lulu Direct pricing, and ship printed copies to your doorstep.'
                   : mainMode === 'orderTracking'
                   ? 'Track production, shipping status, and past printed Story Book orders.'

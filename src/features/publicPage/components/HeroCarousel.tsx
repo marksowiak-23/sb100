@@ -79,7 +79,7 @@ export default function HeroCarousel() {
 
   return (
     <div
-      className="relative w-full h-[170px] md:h-[200px] bg-slate-900 rounded-3xl overflow-hidden shadow-md group border border-[#EFECE7]"
+      className="relative w-full h-[200px] md:h-[210px] bg-slate-900 rounded-3xl overflow-hidden shadow-md group border border-[#EFECE7]"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -109,7 +109,7 @@ export default function HeroCarousel() {
           />
 
           {/* --- CONTENT CAPTION --- */}
-          <div className="absolute bottom-0 left-0 right-0 p-4 md:p-6 z-25 text-left text-white space-y-1 md:space-y-1.5 pb-6 md:pb-8">
+          <div className="absolute bottom-0 left-0 right-0 p-4 md:p-6 z-25 text-left text-white space-y-1 md:space-y-1.5 pb-10 md:pb-8">
             <motion.h2 
               initial={{ y: 15, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -130,17 +130,17 @@ export default function HeroCarousel() {
         </motion.div>
       </AnimatePresence>
 
-      {/* --- NAVIGATION ARROWS (Fade in on hover) --- */}
+      {/* --- NAVIGATION ARROWS (Visible on touch, fade in on desktop hover) --- */}
       <button
         onClick={handlePrev}
-        className="absolute left-4 top-1/2 -translate-y-1/2 z-30 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer"
+        className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-30 p-2 rounded-full bg-black/30 sm:bg-white/10 hover:bg-white/20 text-white backdrop-blur-md opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-200 cursor-pointer"
         aria-label="Previous slide"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
       <button
         onClick={handleNext}
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-30 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer"
+        className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-30 p-2 rounded-full bg-black/30 sm:bg-white/10 hover:bg-white/20 text-white backdrop-blur-md opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-200 cursor-pointer"
         aria-label="Next slide"
       >
         <ChevronRight className="w-5 h-5" />

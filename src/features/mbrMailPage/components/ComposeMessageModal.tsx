@@ -161,37 +161,42 @@ export const ComposeMessageModal: React.FC<ComposeMessageModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Compose New Message"
     >
-      <div className="relative bg-white border border-[#EFECE7] rounded-3xl w-full max-w-2xl shadow-2xl my-6">
+      <div className="relative bg-white dark:bg-slate-900 border border-[#EFECE7] dark:border-slate-700 rounded-2xl sm:rounded-3xl w-full max-w-2xl shadow-2xl my-2 sm:my-6">
         {/* Header */}
-        <div className="relative overflow-hidden px-6 py-4 bg-gradient-to-r from-[#EFECE4] via-[#EEF1F7] to-[#E9EFF8] border-b border-[#DDD6C9] rounded-t-3xl flex items-center justify-between gap-3">
+        <div className="relative overflow-hidden px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-[#EFECE4] via-[#EEF1F7] to-[#E9EFF8] dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 border-b border-[#DDD6C9] dark:border-slate-700 rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-3">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500" />
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-blue-600/20 shrink-0">
               <Send className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-lg font-serif font-bold text-slate-900 leading-tight">New Message</h2>
-              <p className="text-xs text-slate-600 font-serif truncate">
+              <h2 className="text-lg font-serif font-bold text-slate-900 dark:text-white leading-tight">New Message</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-serif truncate">
                 Send a private note to one or more of your BackStory connections.
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              if ((subject.trim() || body.trim()) && !window.confirm('Discard your unsaved message draft?')) {
+                return;
+              }
+              onClose();
+            }}
             aria-label="Close compose dialog"
-            className="p-2 rounded-xl bg-white/75 hover:bg-white border border-slate-200/80 text-slate-500 hover:text-slate-800 shadow-2xs transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-xl bg-white/75 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-600 text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white shadow-2xs transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4">
           {error && (
             <div className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-serif font-semibold">
               {error}

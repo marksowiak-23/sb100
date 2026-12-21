@@ -1,6 +1,7 @@
 import React from 'react';
 import SbHeroWelcomeCard from './SbHeroWelcomeCard';
 import SbGettingStartedCard from './SbGettingStartedCard';
+import SiteNavigationIntro from './SiteNavigationIntro';
 import SbPersonalTriviaCard from './SbPersonalTriviaCard';
 import SbRememberWhenCard from './SbRememberWhenCard';
 import SbEasyStoryWritingCard from './SbEasyStoryWritingCard';
@@ -32,6 +33,7 @@ export default function CenterColumn({ onClickReadStory, onClickAuthorPage, onNa
           <SbGettingStartedCard onNavigate={onNavigate} onClickAuthorPage={onClickAuthorPage} />
         </div>
       )}
+      <SiteNavigationIntro onNavigate={onNavigate} onClickAuthorPage={onClickAuthorPage} />
       {isPersonalTriviaCardEnabled && (
         <div data-coach-mark="home-daily-sparks">
           <SbPersonalTriviaCard onClickAuthorPage={onClickAuthorPage} />

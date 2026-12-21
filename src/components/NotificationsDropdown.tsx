@@ -561,8 +561,8 @@ export default function NotificationsDropdown({
               setOpenRowMenuId(isRowMenuOpen ? null : item.mbrNotifId);
             }}
             aria-label="Notification options"
-            className={`p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/80 transition-opacity cursor-pointer ${
-              isRowMenuOpen ? 'opacity-100 bg-slate-700/80 text-white' : 'opacity-0 group-hover:opacity-100'
+            className={`p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-700/80 transition-opacity cursor-pointer ${
+              isRowMenuOpen ? 'opacity-100 bg-slate-700/80 text-white' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100'
             }`}
           >
             <MoreHorizontal className="w-3.5 h-3.5" />
@@ -603,8 +603,8 @@ export default function NotificationsDropdown({
     <div
       className={
         variant === 'popover'
-          ? 'w-[360px] max-w-[calc(100vw-1.5rem)] bg-[#0F1B35] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col'
-          : 'bg-[#0F1B35] border border-slate-800 rounded-2xl overflow-hidden flex flex-col'
+          ? 'surface-dark w-[360px] max-w-[calc(100vw-1.5rem)] bg-[#0F1B35] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col'
+          : 'surface-dark bg-[#0F1B35] border border-slate-800 rounded-2xl overflow-hidden flex flex-col'
       }
       onClick={(e) => e.stopPropagation()}
     >

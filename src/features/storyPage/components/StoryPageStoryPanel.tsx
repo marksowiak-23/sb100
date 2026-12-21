@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Calendar, Clock, MapPin, Users, ArrowLeft, BookOpen, Sparkles,
@@ -1051,10 +1052,24 @@ function StoryPageStoryPanel({
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: 'easeOut' }}
-      className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 sm:p-10 shadow-sm relative overflow-hidden"
+      className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-10 shadow-sm relative overflow-hidden"
     >
       {/* Top Accent Line */}
       <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-90" />
+
+      {/* Mobile Top Back to Stories Bar */}
+      {onClickBack && (
+        <div className="lg:hidden mb-3">
+          <button
+            type="button"
+            onClick={onClickBack}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Stories</span>
+          </button>
+        </div>
+      )}
 
       {/* Author Byline Bar */}
       <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 mb-6">
@@ -1299,22 +1314,30 @@ function StoryPageStoryPanel({
         </div>
       )}
 
-      {/* Story Body Text / Full Narrative */}
+      {/* Story Body Text / Full Narrative (skip duplicated paragraph 0 when split layout already shows it as Featured Excerpt) */}
       <div className="prose prose-slate dark:prose-invert max-w-prose">
-        {paragraphs.length > 0 ? (
-          paragraphs.map((para, index) => (
-            <p
-              key={index}
-              className="font-serif text-base sm:text-[17px] text-slate-700 dark:text-slate-200 leading-[1.8] mb-6 font-normal"
-            >
-              {para}
+        {(() => {
+          const isSplitWithExcerpt =
+            mbrStoryLayoutCd === 'news_header' &&
+            layoutInfo.style === 'split' &&
+            Boolean(activePhoto.url || resolvedPhotoUrl) &&
+            paragraphs.length > 1;
+          const bodyParagraphs = isSplitWithExcerpt ? paragraphs.slice(1) : paragraphs;
+          return bodyParagraphs.length > 0 ? (
+            bodyParagraphs.map((para, index) => (
+              <p
+                key={index}
+                className="font-serif text-base sm:text-[17px] text-slate-700 dark:text-slate-200 leading-[1.8] mb-6 font-normal"
+              >
+                {para}
+              </p>
+            ))
+          ) : (
+            <p className="font-serif text-base text-slate-500 italic">
+              No narrative content published for this chapter.
             </p>
-          ))
-        ) : (
-          <p className="font-serif text-base text-slate-500 italic">
-            No narrative content published for this chapter.
-          </p>
-        )}
+          );
+        })()}
       </div>
 
       {/* Reaction & Comments Action Bar */}
@@ -1458,10 +1481,11 @@ function StoryPageStoryPanel({
         </div>
       </div>
 
-      {/* --- STORY COMMENTS & CONVERSATION DIALOG MODAL --- */}
+      {/* --- STORY COMMENTS & CONVERSATION DIALOG MODAL (Portaled to document.body) --- */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {isCommentModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto">
             {/* Backdrop overlay */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -1477,7 +1501,7 @@ function StoryPageStoryPanel({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 18 }}
               transition={{ type: 'spring', damping: 26, stiffness: 360 }}
-              className="relative w-full max-w-xl sm:max-w-2xl bg-[#FDFCFB] dark:bg-slate-900 rounded-3xl shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)] border border-stone-200/90 dark:border-slate-800 ring-1 ring-black/5 dark:ring-white/5 flex flex-col max-h-[88vh] z-10 overflow-hidden"
+              className="relative w-full max-w-xl sm:max-w-2xl bg-[#FDFCFB] dark:bg-slate-900 rounded-3xl shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)] border border-stone-200/90 dark:border-slate-800 ring-1 ring-black/5 dark:ring-white/5 flex flex-col max-h-[88dvh] z-10 overflow-hidden"
             >
               {/* Decorative Top Accent Bar */}
               <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-amber-500 shrink-0" />
@@ -1657,7 +1681,9 @@ function StoryPageStoryPanel({
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       <AdminComponentTag name="storyPageStoryPanel" />
     </motion.article>

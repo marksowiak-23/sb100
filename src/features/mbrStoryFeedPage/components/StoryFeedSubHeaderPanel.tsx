@@ -30,6 +30,9 @@ export default function StoryFeedSubHeaderPanel({
   connectionsOnly = true,
   setConnectionsOnly,
   onToggleConnectionsOnly,
+  readFilterMode = 'move_to_end',
+  onReadFilterModeChange,
+  hiddenReadCount = 0,
   className = ''
 }: StoryFeedSubHeaderPanelProps) {
   const handleCheckboxChange = (checked: boolean) => {
@@ -80,6 +83,30 @@ export default function StoryFeedSubHeaderPanel({
             </span>
           )}
         </div>
+
+        {/* Read-Status Filter Segmented Control */}
+        {onReadFilterModeChange && (
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] font-serif font-semibold">
+            {([
+              { id: 'move_to_end' as ReadFilterMode, label: 'Unread First' },
+              { id: 'all' as ReadFilterMode, label: 'All' },
+              { id: 'hide' as ReadFilterMode, label: hiddenReadCount > 0 ? `Hide Read (${hiddenReadCount})` : 'Hide Read' }
+            ]).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onReadFilterModeChange(opt.id)}
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                  readFilterMode === opt.id
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <AdminComponentTag name="StoryFeedSubHeaderPanel" />

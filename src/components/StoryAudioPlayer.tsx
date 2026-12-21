@@ -376,11 +376,13 @@ export default function StoryAudioPlayer({
   // Full / Banner Audio Player Variant
   return (
     <div
-      className={`bg-gradient-to-r from-indigo-900 via-slate-900 to-slate-950 text-white rounded-2xl p-3.5 sm:p-4 shadow-lg border border-indigo-800/40 relative overflow-hidden ${className}`}
+      className={`bg-gradient-to-r from-indigo-900 via-slate-900 to-slate-950 text-white rounded-2xl p-3.5 sm:p-4 shadow-lg border border-indigo-800/40 relative ${className}`}
     >
-      {/* Background Decorative Glow */}
-      <div className="absolute -top-12 -right-12 w-36 h-36 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
-      <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-amber-500/15 rounded-full blur-2xl pointer-events-none" />
+      {/* Background Decorative Glow (isolated overflow-hidden so speed/voice menus never clip) */}
+      <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
+        <div className="absolute -top-12 -right-12 w-36 h-36 bg-indigo-500/20 rounded-full blur-2xl" />
+        <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-amber-500/15 rounded-full blur-2xl" />
+      </div>
 
       <div className="relative z-10 flex flex-col gap-3">
         {/* Header Bar */}

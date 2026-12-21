@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin } from 'lucide-react';
 import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi, parseHeaderPhotoStyle, formatHeaderPhotoStyle, HEADER_PHOTO_DEFAULTS, DEFAULT_HEADER_PHOTO_BG } from '@/src/services/api';
@@ -1056,6 +1057,7 @@ export default function StoryEditorPanel({
   const [activeIntentId, setActiveIntentId] = useState<string | undefined>(undefined);
   const [storyStatsMap, setStoryStatsMap] = useState<Record<string, number>>({});
   const [showActionMenu, setShowActionMenu] = useState(false);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
 
   // Column header sorting state for story list grid (default: newest Date first)
   const [sortColumn, setSortColumn] = useState<'topic' | 'story' | 'views' | 'date' | 'published'>('date');
@@ -1428,18 +1430,28 @@ export default function StoryEditorPanel({
   const [deletingTopicId, setDeletingTopicId] = useState<string | null>(null);
   const [topicModalError, setTopicModalError] = useState<string | null>(null);
 
-  // Close mobile action menu when clicking outside
+  // Close mobile action menu when clicking outside, scrolling, or resizing
   useEffect(() => {
+    if (!showActionMenu) return;
     function handleClickOutside(event: MouseEvent) {
       const target = event.target as HTMLElement;
       if (!target.closest('.story-action-menu-container')) {
         setShowActionMenu(false);
+        setActionMenuPos(null);
       }
     }
-    if (showActionMenu) {
-      document.addEventListener('click', handleClickOutside);
+    function handleViewportChange() {
+      setShowActionMenu(false);
+      setActionMenuPos(null);
     }
-    return () => document.removeEventListener('click', handleClickOutside);
+    document.addEventListener('click', handleClickOutside);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
+    };
   }, [showActionMenu]);
 
   useEffect(() => {
@@ -5260,6 +5272,14 @@ Output Rules:
               ref={storyTextareaRef}
               rows={9}
               value={content}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                  e.preventDefault();
+                  if (!saving && title.trim()) {
+                    void handleSave();
+                  }
+                }
+              }}
               onFocus={() => {
                 isStoryBoxFocusedRef.current = true;
               }}
@@ -5275,7 +5295,7 @@ Output Rules:
                 isStoryBoxFocusedRef.current = false;
               }}
               placeholder="Write your story details here. Share memories, feelings, and reflection...    OR... write effortlessly with your StoryMate AI assistant (click the button below)."
-              className="w-full bg-white border border-[#EFECE7] rounded-2xl text-base sm:text-[16.5px] font-serif text-slate-700 dark:text-slate-200 p-3.5 sm:p-4 leading-[1.8] outline-none focus:border-slate-800 transition-colors resize-y font-normal placeholder:font-sans placeholder:text-sm placeholder:text-slate-400"
+              className="w-full min-h-[260px] lg:min-h-[380px] bg-white border border-[#EFECE7] rounded-2xl text-base sm:text-[16.5px] font-serif text-slate-700 dark:text-slate-200 p-3.5 sm:p-4 leading-[1.8] outline-none focus:border-slate-800 transition-colors resize-y font-normal placeholder:font-sans placeholder:text-sm placeholder:text-slate-400"
             />
           </div>
 
@@ -5423,7 +5443,21 @@ Output Rules:
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setShowActionMenu(!showActionMenu);
+                          if (showActionMenu) {
+                            setShowActionMenu(false);
+                            setActionMenuPos(null);
+                          } else {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const estimatedHeight = 320;
+                            const spaceBelow = window.innerHeight - rect.bottom;
+                            const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                            setActionMenuPos({
+                              top: openUp ? rect.top - 6 : rect.bottom + 6,
+                              right: Math.max(8, window.innerWidth - rect.right),
+                              openUp
+                            });
+                            setShowActionMenu(true);
+                          }
                         }}
                         className={`p-2 rounded-xl border transition-colors cursor-pointer ${
                           showActionMenu
@@ -5436,14 +5470,23 @@ Output Rules:
                         <MoreVertical className="w-4 h-4" />
                       </button>
 
+                      {typeof document !== 'undefined' && createPortal(
                       <AnimatePresence>
-                        {showActionMenu && (
+                        {showActionMenu && actionMenuPos && (
+                          <div
+                            className="story-action-menu-container fixed z-[9999]"
+                            style={{
+                              top: `${actionMenuPos.top}px`,
+                              right: `${actionMenuPos.right}px`,
+                              transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                            }}
+                          >
                           <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: -6 }}
+                            initial={{ opacity: 0, scale: 0.95, y: actionMenuPos.openUp ? 6 : -6 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.95 }}
                             transition={{ duration: 0.12 }}
-                            className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-[#EFECE7] rounded-2xl shadow-xl py-1.5 min-w-[190px] text-left divide-y divide-slate-100 font-sans"
+                            className="bg-white border border-[#EFECE7] rounded-2xl shadow-xl py-1.5 min-w-[190px] max-h-[80dvh] overflow-y-auto text-left divide-y divide-slate-100 font-sans"
                           >
                             <div className="py-1">
                               {/* Edit Story */}
@@ -5595,8 +5638,11 @@ Output Rules:
                               </button>
                             </div>
                           </motion.div>
+                          </div>
                         )}
-                      </AnimatePresence>
+                      </AnimatePresence>,
+                      document.body
+                      )}
                     </div>
                   </div>
                 );

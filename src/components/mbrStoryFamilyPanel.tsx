@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Users, Trash2, Edit3, Save, X, Plus, Loader2, AlertCircle, AlertTriangle, CheckCircle2, ShieldAlert, Images, ChevronLeft, ChevronRight, Upload, ArrowUpDown, ArrowUp, ArrowDown, MoreVertical } from 'lucide-react';
 import { taskApi, mediaApi, resolveMediaUrl, MbrMedia, MEDIA_API_BASE_URL, DEFAULT_TOPIC_LOOKUP, isAudioMedia } from '@/src/services/api';
@@ -271,26 +272,39 @@ export default function MbrStoryFamilyPanel({
 
   // --- MOBILE ACTION DROPDOWN STATE ---
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
 
   useEffect(() => {
     if (!activeActionMenuId && !showHeaderMenu) return;
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement;
       if (!target.closest('.family-action-menu-container')) {
-        setActiveActionMenuId(null);
+        closeActionMenu();
       }
       if (!target.closest('.family-header-menu-container')) {
         setShowHeaderMenu(false);
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('touchstart', handleOutsideClick);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('touchstart', handleOutsideClick);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [activeActionMenuId, showHeaderMenu]);
+  }, [activeActionMenuId, showHeaderMenu, closeActionMenu]);
 
   const computeCountsFromData = useCallback((mediaList: any[], storyList: any[]) => {
     const photoCounts: Record<string, number> = {};
@@ -1056,15 +1070,28 @@ export default function MbrStoryFamilyPanel({
                           )}
                         </div>
 
-                        {/* Mobile 3-Dots Dropdown Menu */}
+                        {/* Mobile 3-Dots Dropdown Menu Trigger (portaled to document.body to prevent clipping) */}
                         <div className="sm:hidden relative inline-flex items-center justify-end family-action-menu-container">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveActionMenuId(activeActionMenuId === member.mbrFamilyId ? null : member.mbrFamilyId);
+                              if (activeActionMenuId === member.mbrFamilyId) {
+                                closeActionMenu();
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = readOnly ? 52 : 140;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                setActionMenuPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUp
+                                });
+                                setActiveActionMenuId(member.mbrFamilyId);
+                              }
                             }}
-                            className={`relative p-1 rounded-md transition-colors cursor-pointer ${
+                            className={`relative p-1.5 rounded-md transition-colors cursor-pointer ${
                               activeActionMenuId === member.mbrFamilyId
                                 ? 'bg-blue-100 text-blue-700'
                                 : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
@@ -1076,68 +1103,6 @@ export default function MbrStoryFamilyPanel({
                               <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white" />
                             )}
                           </button>
-
-                          <AnimatePresence>
-                            {activeActionMenuId === member.mbrFamilyId && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.92, y: idx >= sortedFamilyList.length - 2 && sortedFamilyList.length > 2 ? 6 : -6 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92 }}
-                                transition={{ duration: 0.12 }}
-                                className={`absolute right-0 z-40 ${
-                                  idx >= sortedFamilyList.length - 2 && sortedFamilyList.length > 2 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                                } bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100`}
-                              >
-                                <div className="py-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenFamilyMemberGalleryModal(member);
-                                    }}
-                                    className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <Images className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                      <span>Photo Gallery</span>
-                                    </div>
-                                    {photoCount > 0 && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-blue-100 text-blue-700">
-                                        {photoCount}
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {!readOnly && (
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(member);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                      <span>Edit Member</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        promptDeleteMember(member);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                      <span>Delete Member</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       </td>
                     </tr>
@@ -1149,15 +1114,94 @@ export default function MbrStoryFamilyPanel({
         </div>
       )}
 
+      {/* --- PORTALED MOBILE ROW ACTION MENU --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeMember = sortedFamilyList.find((item) => item.mbrFamilyId === activeActionMenuId);
+            if (!activeMember) return null;
+            const activePhotoCount = memberPhotosMap[activeMember.mbrFamilyId] || 0;
+            return (
+              <div
+                key={`family-row-menu-${activeMember.mbrFamilyId}`}
+                className="family-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100"
+                >
+                  <div className="py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionMenu();
+                        handleOpenFamilyMemberGalleryModal(activeMember);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Images className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Photo Gallery</span>
+                      </div>
+                      {activePhotoCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-blue-100 text-blue-700">
+                          {activePhotoCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeMember);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Edit Member</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          promptDeleteMember(activeMember);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>Delete Member</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
+
       {/* --- EDIT / ADD FAMILY MEMBER POP-UP MODAL DIALOG --- */}
       <AnimatePresence>
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white border border-[#EFECE7] rounded-3xl p-6 shadow-2xl max-w-md w-full relative space-y-5"
+              className="bg-white border border-[#EFECE7] rounded-3xl p-4 sm:p-6 shadow-2xl max-w-md w-full relative space-y-5 max-h-[90dvh] overflow-y-auto"
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between pb-3 border-b border-[#EFECE7]">
@@ -1203,7 +1247,7 @@ export default function MbrStoryFamilyPanel({
                 </div>
 
                 {/* First Name, Middle Name & Last Name Grid */}
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
                       First Name
