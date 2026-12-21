@@ -79,7 +79,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Member Perks',
         title: 'Your Early Adopter Benefits',
         description:
-          'Click your Early Adopter badge anytime to view your Free BackStory Lifetime Subscription and complimentary AI Story, Voice, and Image credits.',
+          'Click your Early Adopter badge anytime to view your complimentary starter AI Story, Voice, and Image credits.',
         placement: 'right'
       }
     ]

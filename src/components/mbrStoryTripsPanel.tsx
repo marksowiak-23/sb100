@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Plane, Trash2, Edit3, X, Plus, Loader2, 
@@ -219,7 +220,13 @@ export default function MbrStoryTripsPanel({
 
   // --- MOBILE ACTION DROPDOWN STATE ---
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
 
   // --- SORTING STATE ---
   type SortColumn = 'title' | 'type' | 'destination' | 'startDate' | 'year';
@@ -231,19 +238,26 @@ export default function MbrStoryTripsPanel({
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement;
       if (!target.closest('.trip-action-menu-container')) {
-        setActiveActionMenuId(null);
+        closeActionMenu();
       }
       if (!target.closest('.trip-header-menu-container')) {
         setShowHeaderMenu(false);
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('touchstart', handleOutsideClick);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('touchstart', handleOutsideClick);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [activeActionMenuId, showHeaderMenu]);
+  }, [activeActionMenuId, showHeaderMenu, closeActionMenu]);
 
   const computeTripPhotoCounts = useCallback((mediaList: any[]) => {
     const photoMap: Record<string, number> = {};
@@ -981,13 +995,26 @@ export default function MbrStoryTripsPanel({
                           )}
                         </div>
 
-                        {/* Mobile 3-Dots Dropdown Menu */}
+                        {/* Mobile 3-Dots Dropdown Menu Trigger (menu rendered in portal to avoid table overflow clipping) */}
                         <div className="sm:hidden relative inline-flex items-center justify-end trip-action-menu-container">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveActionMenuId(activeActionMenuId === trip.mbrTripId ? null : trip.mbrTripId);
+                              if (activeActionMenuId === trip.mbrTripId) {
+                                closeActionMenu();
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = readOnly ? 52 : 140;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                setActionMenuPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUp
+                                });
+                                setActiveActionMenuId(trip.mbrTripId);
+                              }
                             }}
                             className={`relative p-1 rounded-md transition-colors cursor-pointer ${
                               activeActionMenuId === trip.mbrTripId
@@ -1001,68 +1028,6 @@ export default function MbrStoryTripsPanel({
                               <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-sky-600 ring-2 ring-white" />
                             )}
                           </button>
-
-                          <AnimatePresence>
-                            {activeActionMenuId === trip.mbrTripId && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.92, y: idx >= sortedTrips.length - 2 && sortedTrips.length > 2 ? 6 : -6 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92 }}
-                                transition={{ duration: 0.12 }}
-                                className={`absolute right-0 z-40 ${
-                                  idx >= sortedTrips.length - 2 && sortedTrips.length > 2 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                                } bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100`}
-                              >
-                                <div className="py-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenTripGallery(trip);
-                                    }}
-                                    className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors cursor-pointer text-left"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <Images className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                                      <span>Photo Gallery</span>
-                                    </div>
-                                    {photoCount > 0 && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-sky-100 text-sky-700">
-                                        {photoCount}
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {!readOnly && (
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(trip);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                      <span>Edit Trip</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        promptDelete(trip);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                      <span>Delete Trip</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       </td>
                     </tr>
@@ -1072,6 +1037,85 @@ export default function MbrStoryTripsPanel({
             </table>
           </div>
         </div>
+      )}
+
+      {/* --- PORTALED MOBILE ROW ACTION MENU (prevents overflow clipping by table/card containers) --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeTrip = sortedTrips.find((item) => item.mbrTripId === activeActionMenuId);
+            if (!activeTrip) return null;
+            const activePhotoCount = tripPhotosMap[activeTrip.mbrTripId] || 0;
+            return (
+              <div
+                key={`trip-row-menu-${activeTrip.mbrTripId}`}
+                className="trip-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100"
+                >
+                  <div className="py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionMenu();
+                        handleOpenTripGallery(activeTrip);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Images className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                        <span>Photo Gallery</span>
+                      </div>
+                      {activePhotoCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-sky-100 text-sky-700">
+                          {activePhotoCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeTrip);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Edit Trip</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          promptDelete(activeTrip);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>Delete Trip</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
       )}
 
       {/* --- ADD / EDIT TRIP MODAL --- */}

@@ -127,6 +127,7 @@ export default function SbMbrSearchResults({
                 enableHeaderStoryLink={true}
                 clampIntroduction={true}
                 maxIntroLines={8}
+                disableEmptyPhotoGallery={true}
               />
             );
           })}

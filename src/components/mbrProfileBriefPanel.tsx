@@ -383,7 +383,9 @@ export default function MbrProfileBriefPanel({
     }
   };
 
-  const publishedCount = mbrStat?.statStoriesPublishedCnt ?? profile?.statStoriesPublishedCnt ?? profile?.chaptersCount ?? (isSandbox ? 5 : 0);
+  const publishedCount = isSandbox
+    ? (mbrStat?.statStoriesPublishedCnt ?? profile?.statStoriesPublishedCnt ?? profile?.chaptersCount ?? 5)
+    : (mbrStat?.statStoriesPublishedCnt ?? profile?.mbrStat?.statStoriesPublishedCnt ?? profile?.statStoriesPublishedCnt ?? 0);
   const rawLastPublishedDt = mbrStat?.statLastPublishedDt ?? profile?.statLastPublishedDt ?? profile?.statStoriesPublishedDt ?? (isSandbox ? '2026-08-15T14:30:00Z' : null);
   const lastPublishedFormatted = formatPublishedDate(rawLastPublishedDt);
 

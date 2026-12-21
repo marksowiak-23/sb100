@@ -37,6 +37,8 @@ export interface MbrProfilePanelProps {
   hasExhaustedCredits?: boolean;
   /** Optional pre-resolved author->viewer assigned group ID from parent (avoids duplicate connection lookups) */
   assignedGrpId?: string | null;
+  /** Disable the Photo Gallery button when the member has no profile gallery photos to view */
+  disableEmptyPhotoGallery?: boolean;
 }
 
 export type SbMbrProfilePanelProps = MbrProfilePanelProps;
@@ -146,6 +148,7 @@ function MbrProfilePanelBase({
   publicFeedMode = false,
   hasExhaustedCredits: propHasExhaustedCredits,
   assignedGrpId: propAssignedGrpId,
+  disableEmptyPhotoGallery = false,
 }: MbrProfilePanelProps) {
 
   const initialTargetMbrId = propProfile?.mbrId || memberId || null;
@@ -579,8 +582,10 @@ function MbrProfilePanelBase({
           writeProfilePanelCache(propProfile.mbrId, { profile: mergedProfile });
         }
         if (Array.isArray(propProfile.mbrProfileMedia)) {
-          setGalleryItems(propProfile.mbrProfileMedia);
+          setGalleryItems(propProfile.mbrProfileMedia.filter((m: any) => !isAudioMedia(m)));
           fetchedGalleryForMbrIdRef.current = propProfile.mbrId;
+        } else {
+          setGalleryItems([]);
         }
         // Only fetch stats & settings once per memberId (avoids double-fetching when propProfile hydrates after memberId mount)
         const alreadyFetchedAux = fetchedAuxForMbrIdRef.current === propProfile.mbrId;
@@ -1012,7 +1017,7 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
     if (!dateStr) return null;
     try {
       const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return null;
+      if (isNaN(d.getTime()) || d.getUTCFullYear() <= 2000) return null;
       return d.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
@@ -1023,8 +1028,13 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
     }
   };
 
-  const publishedCount = mbrStat?.statStoriesPublishedCnt ?? profile?.statStoriesPublishedCnt ?? profile?.chaptersCount ?? (isSandbox ? 5 : 0);
-  const rawLastPublishedDt = mbrStat?.statLastPublishedDt ?? profile?.statLastPublishedDt ?? profile?.statStoriesPublishedDt ?? (isSandbox ? '2026-08-15T14:30:00Z' : null);
+  const publishedCount = isSandbox
+    ? (mbrStat?.statStoriesPublishedCnt ?? profile?.statStoriesPublishedCnt ?? profile?.chaptersCount ?? 5)
+    : (mbrStat?.statStoriesPublishedCnt ?? profile?.mbrStat?.statStoriesPublishedCnt ?? profile?.statStoriesPublishedCnt ?? 0);
+  const rawLastPublishedDt =
+    publishedCount > 0
+      ? (mbrStat?.statLastPublishedDt ?? profile?.mbrStat?.statLastPublishedDt ?? profile?.statLastPublishedDt ?? profile?.statStoriesPublishedDt ?? (isSandbox ? '2026-08-15T14:30:00Z' : null))
+      : null;
   const lastPublishedFormatted = formatPublishedDate(rawLastPublishedDt);
 
   const isConnected = resolvedIsConnected;
@@ -1135,20 +1145,33 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
 
             <div className="flex items-center gap-1.5 shrink-0">
               {/* Photo Gallery Icon Button */}
-              {showPhotoGallery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentGalleryIndex(0);
-                    setIsGalleryModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 rounded-xl text-xs font-semibold cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-xs shrink-0"
-                  title="Open Photo Gallery"
-                >
-                  <Images className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="hidden sm:inline font-sans text-xs">Photo Gallery</span>
-                </button>
-              )}
+              {showPhotoGallery && (() => {
+                const profilePhotoCount = Array.isArray(profile?.mbrProfileMedia)
+                  ? profile.mbrProfileMedia.filter((m: any) => !isAudioMedia(m)).length
+                  : galleryItems.filter((m) => !isAudioMedia(m)).length;
+                const isPhotoGalleryDisabled = disableEmptyPhotoGallery && profilePhotoCount === 0;
+                return (
+                  <button
+                    type="button"
+                    disabled={isPhotoGalleryDisabled}
+                    onClick={() => {
+                      if (isPhotoGalleryDisabled) return;
+                      setCurrentGalleryIndex(0);
+                      setIsGalleryModalOpen(true);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition-all shadow-xs shrink-0 ${
+                      isPhotoGalleryDisabled
+                        ? 'bg-slate-100 text-slate-400 border-slate-200/80 cursor-not-allowed opacity-60'
+                        : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200/80 cursor-pointer hover:scale-105 active:scale-95'
+                    }`}
+                    title={isPhotoGalleryDisabled ? 'No photos to view' : 'Open Photo Gallery'}
+                    aria-disabled={isPhotoGalleryDisabled}
+                  >
+                    <Images className={`w-3.5 h-3.5 ${isPhotoGalleryDisabled ? 'text-slate-400' : 'text-blue-600'}`} />
+                    <span className="hidden sm:inline font-sans text-xs">Photo Gallery</span>
+                  </button>
+                );
+              })()}
             </div>
           </div>
 

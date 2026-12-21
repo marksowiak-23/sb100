@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   GraduationCap,
@@ -173,8 +174,14 @@ export default function MbrStoryEducationPanel({
   // Mobile Top Menu & Row Actions Menu State
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
 
-  // Close menus on outside click (only attached while a menu is open)
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
+
+  // Close menus on outside click, scroll, or resize (only attached while a menu is open)
   useEffect(() => {
     if (!showHeaderMenu && !activeActionMenuId) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -183,12 +190,21 @@ export default function MbrStoryEducationPanel({
         setShowHeaderMenu(false);
       }
       if (!target.closest('.education-action-menu-container')) {
-        setActiveActionMenuId(null);
+        closeActionMenu();
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [showHeaderMenu, activeActionMenuId]);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
+    };
+  }, [showHeaderMenu, activeActionMenuId, closeActionMenu]);
 
   // Check if Add/Edit form has unsaved edits
   const hasModalUnsavedChanges = useMemo(() => {
@@ -1079,13 +1095,26 @@ export default function MbrStoryEducationPanel({
                           )}
                         </div>
 
-                        {/* Mobile 3-Dots Dropdown Menu */}
+                        {/* Mobile 3-Dots Dropdown Menu Trigger (menu rendered in portal to avoid table overflow clipping) */}
                         <div className="sm:hidden relative inline-flex items-center justify-end education-action-menu-container">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveActionMenuId(activeActionMenuId === edu.mbrEducationId ? null : edu.mbrEducationId);
+                              if (activeActionMenuId === edu.mbrEducationId) {
+                                closeActionMenu();
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = readOnly ? 52 : 140;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                setActionMenuPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUp
+                                });
+                                setActiveActionMenuId(edu.mbrEducationId);
+                              }
                             }}
                             className={`relative p-1 rounded-md transition-colors cursor-pointer ${
                               activeActionMenuId === edu.mbrEducationId
@@ -1099,68 +1128,6 @@ export default function MbrStoryEducationPanel({
                               <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white" />
                             )}
                           </button>
-
-                          <AnimatePresence>
-                            {activeActionMenuId === edu.mbrEducationId && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.92, y: idx >= sortedEducationList.length - 2 && sortedEducationList.length > 2 ? 6 : -6 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92 }}
-                                transition={{ duration: 0.12 }}
-                                className={`absolute right-0 z-40 ${
-                                  idx >= sortedEducationList.length - 2 && sortedEducationList.length > 2 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                                } bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100`}
-                              >
-                                <div className="py-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenEducationSubordinateGalleryModal(edu);
-                                    }}
-                                    className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <Images className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                      <span>Photo Gallery</span>
-                                    </div>
-                                    {photoCount > 0 && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-blue-100 text-blue-700">
-                                        {photoCount}
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {!readOnly && (
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(edu);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                      <span>Edit Record</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        promptDeleteEducation(edu);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                      <span>Delete Record</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       </td>
                     </tr>
@@ -1170,6 +1137,85 @@ export default function MbrStoryEducationPanel({
             </table>
           </div>
         </div>
+      )}
+
+      {/* --- PORTALED MOBILE ROW ACTION MENU (prevents overflow clipping by table/card containers) --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeEdu = sortedEducationList.find((item) => item.mbrEducationId === activeActionMenuId);
+            if (!activeEdu) return null;
+            const activePhotoCount = educationPhotosMap[activeEdu.mbrEducationId] || 0;
+            return (
+              <div
+                key={`edu-row-menu-${activeEdu.mbrEducationId}`}
+                className="education-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100"
+                >
+                  <div className="py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionMenu();
+                        handleOpenEducationSubordinateGalleryModal(activeEdu);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Images className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Photo Gallery</span>
+                      </div>
+                      {activePhotoCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-blue-100 text-blue-700">
+                          {activePhotoCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeEdu);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Edit Record</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          promptDeleteEducation(activeEdu);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>Delete Record</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
       )}
 
       {/* --- ADD / EDIT EDUCATION POP-UP MODAL DIALOG --- */}

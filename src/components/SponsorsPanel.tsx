@@ -122,7 +122,7 @@ export default function SponsorsPanel() {
             className={`${card.cardBg} border ${card.cardBorder} rounded-2xl p-4 shadow-xs transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 ${card.hoverBorder} flex flex-col gap-3 relative group`}
           >
             {/* Top pill & category */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
               <span className={`text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${card.badgeBg} ${card.badgeColor} border ${card.badgeBorder}`}>
                 {card.badge}
               </span>

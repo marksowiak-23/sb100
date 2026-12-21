@@ -171,7 +171,7 @@ export default function SbMbrStoryPageFeature({
                 joinedDate: mbr.mbrCreatedAt ? new Date(mbr.mbrCreatedAt).getFullYear().toString() : '2025',
                 avatarUrl: resolveMediaUrl(mbr.mbrProfilePic),
                 avatarInitials: `${mbr.mbrFirstName?.[0] || ''}${mbr.mbrLastName?.[0] || ''}`.toUpperCase() || 'SB',
-                chaptersCount: 1,
+                chaptersCount: mbr.mbrStat?.statStoriesPublishedCnt ?? 0,
                 excerpt: mbr.mbrIntroduction || 'Preserving a lifetime of heritage, stories, and connections.'
               });
             }
@@ -659,7 +659,7 @@ export default function SbMbrStoryPageFeature({
     const memberName = member?.name || 'Member';
     const memberLocation = member?.location || 'BackStory';
     const memberJoined = member?.joinedDate || '2025';
-    const memberChapters = member?.chaptersCount || 1;
+    const memberChapters = member?.chaptersCount ?? 0;
     const memberTags = Array.isArray(member?.tags) ? member.tags.join(', ') : 'Memoirs, Family, Heritage';
 
     if (secKey === 'introduction') {

@@ -1183,7 +1183,7 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
         {/* Right Header: Topic Badge & Read Status */}
         <div className="flex items-center gap-1 shrink-0">
           <span
-            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} shadow-2xs whitespace-nowrap`}
+            className={`text-[11px] font-semibold ${badgeStyle.text} whitespace-nowrap`}
           >
             Topic : {displayTopic}
           </span>
@@ -1608,7 +1608,7 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
                     <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                       <span>{formattedDate}</span>
                       <span className="text-stone-300 dark:text-slate-600">•</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60 truncate">
+                      <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 truncate">
                         {displayTopic}
                       </span>
                     </div>

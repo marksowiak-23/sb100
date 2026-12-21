@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   HeartPulse, Trash2, Edit3, Save, X, Plus, Loader2, 
@@ -196,6 +197,12 @@ export default function MbrStoryHealthPanel({
   // --- HEADER & ROW DROPDOWN MENUS ---
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
+
+  const closeActionMenu = useCallback(() => {
+    setActiveActionMenuId(null);
+    setActionMenuPos(null);
+  }, []);
 
   // --- MEDIA / BADGE MAPS ---
   const [healthPhotosMap, setHealthPhotosMap] = useState<Record<string, number>>({});
@@ -227,23 +234,32 @@ export default function MbrStoryHealthPanel({
     }
   };
 
-  // Close menus on outer click (only attached while a menu is open)
+  // Close menus on outer click, scroll, or resize (only attached while a menu is open)
   useEffect(() => {
     if (!activeActionMenuId && !showHeaderMenu) return;
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('.health-action-menu-container') && !target.closest('.health-header-menu-container')) {
-        setActiveActionMenuId(null);
+      if (!target.closest('.health-action-menu-container')) {
+        closeActionMenu();
+      }
+      if (!target.closest('.health-header-menu-container')) {
         setShowHeaderMenu(false);
       }
     };
+    const handleViewportChange = () => {
+      if (activeActionMenuId) closeActionMenu();
+    };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('touchstart', handleOutsideClick);
+    window.addEventListener('scroll', handleViewportChange, true);
+    window.addEventListener('resize', handleViewportChange);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('touchstart', handleOutsideClick);
+      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleViewportChange);
     };
-  }, [activeActionMenuId, showHeaderMenu]);
+  }, [activeActionMenuId, showHeaderMenu, closeActionMenu]);
 
   const computeHealthPhotoCounts = useCallback((mediaList: any[]) => {
     const photoMap: Record<string, number> = {};
@@ -939,13 +955,26 @@ export default function MbrStoryHealthPanel({
                           )}
                         </div>
 
-                        {/* Mobile 3-Dots Dropdown Menu */}
+                        {/* Mobile 3-Dots Dropdown Menu Trigger (menu rendered in portal to avoid table overflow clipping) */}
                         <div className="sm:hidden relative inline-flex items-center justify-end health-action-menu-container">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveActionMenuId(activeActionMenuId === record.mbrHealthId ? null : record.mbrHealthId);
+                              if (activeActionMenuId === record.mbrHealthId) {
+                                closeActionMenu();
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = readOnly ? 52 : 140;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+                                setActionMenuPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUp
+                                });
+                                setActiveActionMenuId(record.mbrHealthId);
+                              }
                             }}
                             className={`relative p-1 rounded-md transition-colors cursor-pointer ${
                               activeActionMenuId === record.mbrHealthId
@@ -959,68 +988,6 @@ export default function MbrStoryHealthPanel({
                               <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-600 ring-2 ring-white" />
                             )}
                           </button>
-
-                          <AnimatePresence>
-                            {activeActionMenuId === record.mbrHealthId && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.92, y: idx >= sortedHealthList.length - 2 && sortedHealthList.length > 2 ? 6 : -6 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92 }}
-                                transition={{ duration: 0.12 }}
-                                className={`absolute right-0 z-40 ${
-                                  idx >= sortedHealthList.length - 2 && sortedHealthList.length > 2 ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                                } bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100`}
-                              >
-                                <div className="py-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveActionMenuId(null);
-                                      handleOpenHealthGallery(record);
-                                    }}
-                                    className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <Images className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                      <span>Photo Gallery</span>
-                                    </div>
-                                    {photoCount > 0 && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700">
-                                        {photoCount}
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {!readOnly && (
-                                  <div className="py-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        handleOpenEditModal(record);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                      <span>Edit Record</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setActiveActionMenuId(null);
-                                        promptDelete(record);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                      <span>Delete Record</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       </td>
                     </tr>
@@ -1030,6 +997,85 @@ export default function MbrStoryHealthPanel({
             </table>
           </div>
         </div>
+      )}
+
+      {/* --- PORTALED MOBILE ROW ACTION MENU (prevents overflow clipping by table/card containers) --- */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {activeActionMenuId && actionMenuPos && (() => {
+            const activeRecord = sortedHealthList.find((item) => item.mbrHealthId === activeActionMenuId);
+            if (!activeRecord) return null;
+            const activePhotoCount = healthPhotosMap[activeRecord.mbrHealthId] || 0;
+            return (
+              <div
+                key={`health-row-menu-${activeRecord.mbrHealthId}`}
+                className="health-action-menu-container fixed z-[9999]"
+                style={{
+                  top: `${actionMenuPos.top}px`,
+                  right: `${actionMenuPos.right}px`,
+                  transform: actionMenuPos.openUp ? 'translateY(-100%)' : undefined
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.92, y: actionMenuPos.openUp ? 6 : -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.12 }}
+                  className="bg-white border border-[#EFECE7] rounded-xl shadow-xl py-1 min-w-[155px] text-left divide-y divide-slate-100"
+                >
+                  <div className="py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionMenu();
+                        handleOpenHealthGallery(activeRecord);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Images className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>Photo Gallery</span>
+                      </div>
+                      {activePhotoCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700">
+                          {activePhotoCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          handleOpenEditModal(activeRecord);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Edit Record</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionMenu();
+                          promptDelete(activeRecord);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>Delete Record</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
       )}
 
       {/* --- ADD / EDIT HEALTH POP-UP MODAL DIALOG --- */}

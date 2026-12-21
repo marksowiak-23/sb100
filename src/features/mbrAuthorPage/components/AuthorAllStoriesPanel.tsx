@@ -584,7 +584,145 @@ function AuthorAllStoriesPanel({
               : 'overflow-hidden'
           }`}
         >
-          <table className="w-full table-fixed text-left border-collapse">
+          {/* Mobile Two-Line Story List (< sm) */}
+          <div className="block sm:hidden">
+            <div className="sticky top-0 z-10 grid grid-cols-[17%_1fr] items-center gap-x-2 px-3 py-2 bg-gradient-to-r from-[#F6F2EA] via-[#F3F5FA] to-[#EEF3FB] dark:from-slate-800 dark:via-slate-800/95 dark:to-slate-800 shadow-[0_1px_0_0_rgba(226,220,208,0.9)] dark:shadow-[0_1px_0_0_rgba(51,65,85,0.8)] text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => toggleSort('topic')}
+                  className={`inline-flex items-center gap-0.5 font-bold transition-colors cursor-pointer ${
+                    sortField === 'topic'
+                      ? 'text-blue-700 dark:text-blue-400'
+                      : 'hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>Topic</span>
+                  {renderSortIcon('topic')}
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('title')}
+                  className={`inline-flex items-center gap-0.5 font-bold transition-colors cursor-pointer ${
+                    sortField === 'title'
+                      ? 'text-blue-700 dark:text-blue-400'
+                      : 'hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>Title</span>
+                  {renderSortIcon('title')}
+                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('date')}
+                    className={`inline-flex items-center gap-0.5 font-bold transition-colors cursor-pointer ${
+                      sortField === 'date'
+                        ? 'text-blue-700 dark:text-blue-400'
+                        : 'hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>Date</span>
+                    {renderSortIcon('date')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('views')}
+                    className={`inline-flex items-center gap-0.5 font-bold transition-colors cursor-pointer ${
+                      sortField === 'views'
+                        ? 'text-blue-700 dark:text-blue-400'
+                        : 'hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>Views</span>
+                    {renderSortIcon('views')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('status')}
+                    className={`inline-flex items-center gap-0.5 font-bold transition-colors cursor-pointer ${
+                      sortField === 'status'
+                        ? 'text-blue-700 dark:text-blue-400'
+                        : 'hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>St</span>
+                    {renderSortIcon('status')}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              {filteredAndSorted.map((item) => (
+                <div
+                  key={`mobile_${item.story.mbrStoryId}`}
+                  onClick={() => handleOpenStory(item.navSection, item.story.mbrStoryId)}
+                  className="group grid grid-cols-[17%_1fr] gap-x-2 px-3 py-2.5 odd:bg-white/80 even:bg-[#F8F5EE]/75 dark:odd:bg-slate-900/40 dark:even:bg-slate-800/40 hover:bg-blue-50/60 dark:hover:bg-blue-950/35 transition-colors cursor-pointer"
+                >
+                  {/* Column 1: Topic */}
+                  <div className="min-w-0 pt-0.5">
+                    <span
+                      className="block text-[11px] font-semibold text-blue-700/85 dark:text-blue-400 truncate"
+                      title={item.topicLabel}
+                    >
+                      {item.topicLabel}
+                    </span>
+                  </div>
+
+                  {/* Column 2: Line 1 = Title, Line 2 = Date (aligned under Title) + Views + Status */}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5 min-w-0">
+                      <span
+                        className="font-serif font-semibold text-xs text-slate-800 dark:text-slate-100 group-hover:text-blue-700 dark:group-hover:text-blue-400 truncate min-w-0"
+                        title={item.title}
+                      >
+                        {item.title}
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-500 transition-colors shrink-0" />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      <span>{formatShortDate(item.effectiveDate)}</span>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span
+                          className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300"
+                          title={`${item.views} view${item.views === 1 ? '' : 's'}`}
+                        >
+                          <Eye className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span>{item.views.toLocaleString()}</span>
+                        </span>
+
+                        {item.isPublished ? (
+                          <span
+                            title="Published"
+                            aria-label="Published"
+                            className="inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400"
+                          >
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                          </span>
+                        ) : (
+                          <span
+                            title="Draft"
+                            aria-label="Draft"
+                            className="inline-flex items-center justify-center text-amber-600 dark:text-amber-400"
+                          >
+                            <FileEdit className="w-3.5 h-3.5 shrink-0" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop 5-Column Table (>= sm) */}
+          <table className="hidden sm:table w-full table-fixed text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-gradient-to-r from-[#F6F2EA] via-[#F3F5FA] to-[#EEF3FB] dark:from-slate-800 dark:via-slate-800/95 dark:to-slate-800 shadow-[0_1px_0_0_rgba(226,220,208,0.9)] dark:shadow-[0_1px_0_0_rgba(51,65,85,0.8)]">
               <tr className="text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 <th className="py-2.5 pl-3 pr-1.5 font-bold w-[22%] sm:w-[21%]">
