@@ -42,10 +42,13 @@ import {
   StoryBookChapterInput,
   TRIM_SPECS,
 } from '../utils/generateStoryBookPdf';
+import type { BookInfoCardPanelData, InfoCardPlacement } from '../utils/bookInfoCardUtils';
 
 export interface MbrStoryBookPublishOrderSectionProps {
   bookConfig: Partial<MbrStoryBook>;
   includedChapters: StoryBookChapterInput[];
+  infoCardPanels?: BookInfoCardPanelData[];
+  infoCardPlacement?: InfoCardPlacement;
   pageCount: number;
   isSandbox: boolean;
   mbrId?: string;
@@ -57,6 +60,8 @@ export interface MbrStoryBookPublishOrderSectionProps {
 export function MbrStoryBookPublishOrderSection({
   bookConfig,
   includedChapters,
+  infoCardPanels = [],
+  infoCardPlacement = 'topic_end',
   pageCount,
   isSandbox,
   mbrId,
@@ -500,6 +505,8 @@ export function MbrStoryBookPublishOrderSection({
         generateStoryBookPdf({
           book: bookConfig,
           chapters: includedChapters,
+          infoCardPanels,
+          infoCardPlacement,
           mode: 'pod-interior',
           returnBlob: true,
         }),
@@ -584,6 +591,8 @@ export function MbrStoryBookPublishOrderSection({
       await generateStoryBookPdf({
         book: bookConfig,
         chapters: includedChapters,
+        infoCardPanels,
+        infoCardPlacement,
         mode: 'pod-interior',
       });
 

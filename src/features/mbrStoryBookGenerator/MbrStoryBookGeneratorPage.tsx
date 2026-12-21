@@ -18,6 +18,7 @@ import {
   FileText,
   Sparkles,
   Layers,
+  LayoutGrid,
   Type,
   Palette,
   Award,
@@ -67,6 +68,17 @@ import BookSummaryCard from './components/BookSummaryCard';
 import BookStudioMobileMenuBar from './components/BookStudioMobileMenuBar';
 import BookStudioHeader from './components/BookStudioHeader';
 import BookStudioIntroPanel from './components/BookStudioIntroPanel';
+import BookInfoCardsConfigTab from './components/BookInfoCardsConfigTab';
+import {
+  BookInfoCardConfig,
+  BookInfoCardPanelData,
+  DEFAULT_INFO_CARD_CONFIG,
+  InfoCardPanelKey,
+  InfoCardPlacement,
+  estimateInfoCardPages,
+  fetchMemberInfoCardPanels,
+  normalizeInfoCardConfig,
+} from './utils/bookInfoCardUtils';
 
 const MbrStoryBookPublishOrderSection = lazy(() =>
   import('./components/MbrStoryBookPublishOrderSection').then((m) => ({
@@ -86,7 +98,7 @@ export interface MbrStoryBookGeneratorPageProps {
   onClickBack: () => void;
 }
 
-type ConfigTab = 'curator' | 'cover' | 'frontMatter' | 'backMatter' | 'printFormat';
+type ConfigTab = 'curator' | 'infoCards' | 'cover' | 'frontMatter' | 'backMatter' | 'printFormat';
 type PreviewTab = 'cover' | 'backCover' | 'toc' | 'chapter';
 
 interface AlbumOption {
@@ -367,6 +379,9 @@ export default function MbrStoryBookGeneratorPage({
   );
 
   const [memberProfile, setMemberProfile] = useState<any>(null);
+  const [infoCardPanels, setInfoCardPanels] = useState<BookInfoCardPanelData[]>([]);
+  const [loadingInfoCards, setLoadingInfoCards] = useState<boolean>(true);
+  const [infoCardConfig, setInfoCardConfig] = useState<BookInfoCardConfig>(DEFAULT_INFO_CARD_CONFIG);
   const [memberPhotos, setMemberPhotos] = useState<any[]>([]);
   const [memberAlbums, setMemberAlbums] = useState<AlbumOption[]>([]);
   const [loadingAlbums, setLoadingAlbums] = useState<boolean>(false);
@@ -559,6 +574,19 @@ export default function MbrStoryBookGeneratorPage({
           }
         }
 
+        // Load sandbox Info Card grid panels & saved Info Card config
+        const sbInfoCfgRaw = sessionStorage.getItem(`sb_storybook_infocards_${mbrId}`);
+        if (sbInfoCfgRaw) {
+          try {
+            setInfoCardConfig(normalizeInfoCardConfig(JSON.parse(sbInfoCfgRaw)));
+          } catch {
+            setInfoCardConfig(DEFAULT_INFO_CARD_CONFIG);
+          }
+        }
+        const sbPanels = await fetchMemberInfoCardPanels(mbrId, true);
+        setInfoCardPanels(sbPanels);
+        setLoadingInfoCards(false);
+
         lastSavedPayloadRef.current = serializeSettings(initialBook, enriched);
         isLoadedRef.current = true;
         setLoading(false);
@@ -594,9 +622,10 @@ export default function MbrStoryBookGeneratorPage({
         }
       } catch {}
 
-      // Fetch core workspace data concurrently & overlap book items with stories/topics.
+      // Fetch core workspace data concurrently & overlap book items with stories/topics + Info Card panels.
       // Member albums & media are deferred until the Cover/Back Matter tab or Album Picker opens.
-      const [mbrData, allStories, stdTopics, customTopics, bookWithItems] =
+      setLoadingInfoCards(true);
+      const [mbrData, allStories, stdTopics, customTopics, bookWithItems, memberPrefs, fetchedInfoCards] =
         await Promise.all([
           resolvedMbr ? Promise.resolve(resolvedMbr) : taskApi.getMemberById(mbrId).catch(() => null),
           taskApi.getStories(mbrId).catch(() => []),
@@ -613,7 +642,26 @@ export default function MbrStoryBookGeneratorPage({
               return { activeBook: firstBook, existingBookItems: items as MbrStoryBookItem[] };
             })
             .catch(() => ({ activeBook: null, existingBookItems: [] as MbrStoryBookItem[] })),
+          taskApi.getMemberPreferences(mbrId).catch(() => null),
+          fetchMemberInfoCardPanels(mbrId, false).catch(() => []),
         ]);
+
+      setInfoCardPanels(fetchedInfoCards);
+      setLoadingInfoCards(false);
+      try {
+        let loadedCfg: BookInfoCardConfig | null = null;
+        if (memberPrefs?.mbrPrefJson) {
+          const parsedPref = JSON.parse(memberPrefs.mbrPrefJson);
+          if (parsedPref?.bookInfoCardConfig) {
+            loadedCfg = normalizeInfoCardConfig(parsedPref.bookInfoCardConfig);
+          }
+        }
+        if (!loadedCfg) {
+          const localRaw = sessionStorage.getItem(`sb_storybook_infocards_${mbrId}`);
+          if (localRaw) loadedCfg = normalizeInfoCardConfig(JSON.parse(localRaw));
+        }
+        if (loadedCfg) setInfoCardConfig(loadedCfg);
+      } catch {}
 
       if (mbrData) setMemberProfile(mbrData);
 
@@ -854,6 +902,95 @@ export default function MbrStoryBookGeneratorPage({
     return result;
   }, [groupedParts]);
 
+  const enabledInfoCardPanels = useMemo(
+    () =>
+      infoCardPanels.filter(
+        (p) => p.rows.length > 0 && Boolean(infoCardConfig.enabledPanels[p.key])
+      ),
+    [infoCardPanels, infoCardConfig]
+  );
+
+  const persistInfoCardConfig = useCallback(
+    async (nextCfg: BookInfoCardConfig) => {
+      const activeMbrId = memberProfile?.mbrId || bookConfig.mbrId || '';
+      if (!activeMbrId) return;
+      try {
+        sessionStorage.setItem(`sb_storybook_infocards_${activeMbrId}`, JSON.stringify(nextCfg));
+      } catch {}
+
+      if (isSandbox) return;
+      try {
+        const existingPref = await taskApi.getMemberPreferences(activeMbrId).catch(() => null);
+        let prefObj: Record<string, any> = {};
+        if (existingPref?.mbrPrefJson) {
+          try {
+            prefObj = JSON.parse(existingPref.mbrPrefJson) || {};
+          } catch {
+            prefObj = {};
+          }
+        }
+        prefObj.bookInfoCardConfig = nextCfg;
+        await taskApi.saveMemberPreferences(existingPref?.mbrPrefId || null, {
+          mbrId: activeMbrId,
+          mbrPrefJson: JSON.stringify(prefObj),
+        });
+      } catch (err) {
+        console.warn('Could not persist bookInfoCardConfig to member preferences:', err);
+      }
+    },
+    [memberProfile?.mbrId, bookConfig.mbrId, isSandbox]
+  );
+
+  const handleChangeInfoCardPlacement = useCallback(
+    (placement: InfoCardPlacement) => {
+      setInfoCardConfig((prev) => {
+        const next = { ...prev, placement };
+        void persistInfoCardConfig(next);
+        return next;
+      });
+    },
+    [persistInfoCardConfig]
+  );
+
+  const handleToggleInfoCardPanel = useCallback(
+    (key: InfoCardPanelKey, enabled: boolean) => {
+      setInfoCardConfig((prev) => {
+        const next: BookInfoCardConfig = {
+          ...prev,
+          enabledPanels: {
+            ...prev.enabledPanels,
+            [key]: enabled,
+          },
+        };
+        void persistInfoCardConfig(next);
+        return next;
+      });
+    },
+    [persistInfoCardConfig]
+  );
+
+  const handleSelectAllInfoCards = useCallback(
+    (enabled: boolean) => {
+      setInfoCardConfig((prev) => {
+        const nextEnabled = { ...prev.enabledPanels };
+        infoCardPanels.forEach((p) => {
+          if (p.rows.length > 0) {
+            nextEnabled[p.key] = enabled;
+          } else {
+            nextEnabled[p.key] = false;
+          }
+        });
+        const next: BookInfoCardConfig = {
+          ...prev,
+          enabledPanels: nextEnabled,
+        };
+        void persistInfoCardConfig(next);
+        return next;
+      });
+    },
+    [infoCardPanels, persistInfoCardConfig]
+  );
+
   // Book statistics
   const bookMetrics = useMemo(() => {
     const includedCount = includedChapters.length;
@@ -866,9 +1003,10 @@ export default function MbrStoryBookGeneratorPage({
       (c) => bookConfig.bookIncludeStoryPhotos !== false && c.includePhoto && c.photoUrl
     ).length;
 
-    // Estimate pages: front matter (~5) + part dividers + ~250 words/page + photos + back matter (~3)
+    // Estimate pages: front matter (~5) + part dividers + ~250 words/page + photos + info cards + back matter (~3)
     const contentPages = Math.max(includedCount, Math.ceil(totalWords / 240) + Math.ceil(photosCount * 0.4));
     const dividerPages = bookConfig.bookIncludePartDividers !== false ? activePartsCount : 0;
+    const infoCardPages = estimateInfoCardPages(enabledInfoCardPanels);
     const frontPages =
       2 +
       (bookConfig.bookIncludeCopyrightPage !== false ? 1 : 0) +
@@ -881,7 +1019,10 @@ export default function MbrStoryBookGeneratorPage({
       (bookConfig.bookAboutAuthorText?.trim() ? 1 : 0) +
       (bookConfig.bookIncludeColophon !== false ? 1 : 0);
 
-    const estimatedPages = includedCount === 0 ? frontPages + backPages : frontPages + dividerPages + contentPages + backPages;
+    const estimatedPages =
+      includedCount === 0 && infoCardPages === 0
+        ? frontPages + backPages
+        : frontPages + dividerPages + contentPages + infoCardPages + backPages;
 
     return {
       includedCount,
@@ -891,7 +1032,7 @@ export default function MbrStoryBookGeneratorPage({
       photosCount,
       estimatedPages,
     };
-  }, [includedChapters, storyItems, bookConfig]);
+  }, [includedChapters, storyItems, bookConfig, enabledInfoCardPanels]);
 
   // Toggle single story inclusion
   const toggleStoryInclusion = (mbrStoryId: string) => {
@@ -1132,6 +1273,8 @@ export default function MbrStoryBookGeneratorPage({
       await generateStoryBookPdf({
         book: activeBook,
         chapters: includedChapters,
+        infoCardPanels: enabledInfoCardPanels,
+        infoCardPlacement: infoCardConfig.placement,
         mode,
       });
 
@@ -1454,10 +1597,11 @@ export default function MbrStoryBookGeneratorPage({
           <div className="flex flex-wrap gap-1.5 border-b border-[#EFECE7] pb-4">
             {[
               { id: 'curator', label: '1. Stories & Topics', icon: Layers },
-              { id: 'cover', label: '2. Book Cover', icon: Palette },
-              { id: 'frontMatter', label: '3. Front Matter', icon: BookMarked },
-              { id: 'backMatter', label: '4. Back Matter', icon: Award },
-              { id: 'printFormat', label: '5. Print & Trim Size', icon: Type },
+              { id: 'infoCards', label: '2. Info Cards', icon: LayoutGrid },
+              { id: 'cover', label: '3. Book Cover', icon: Palette },
+              { id: 'frontMatter', label: '4. Front Matter', icon: BookMarked },
+              { id: 'backMatter', label: '5. Back Matter', icon: Award },
+              { id: 'printFormat', label: '6. Print & Trim Size', icon: Type },
             ].map((t) => {
               const Icon = t.icon;
               const isActive = activeTab === t.id;
@@ -1727,7 +1871,19 @@ export default function MbrStoryBookGeneratorPage({
             </div>
           )}
 
-          {/* TAB 2: BOOK COVER DESIGNER */}
+          {/* TAB 2: INFO CARD GRID PANELS */}
+          {activeTab === 'infoCards' && (
+            <BookInfoCardsConfigTab
+              panels={infoCardPanels}
+              loading={loadingInfoCards}
+              config={infoCardConfig}
+              onChangePlacement={handleChangeInfoCardPlacement}
+              onTogglePanel={handleToggleInfoCardPanel}
+              onSelectAllAvailable={handleSelectAllInfoCards}
+            />
+          )}
+
+          {/* TAB 3: BOOK COVER DESIGNER */}
           {activeTab === 'cover' && (
             <div className="space-y-4">
               <div>
@@ -2771,6 +2927,9 @@ export default function MbrStoryBookGeneratorPage({
                       {groupedParts.map((part, pIdx) => {
                         const activeInPart = part.stories.filter((s) => s.included);
                         if (activeInPart.length === 0) return null;
+                        const partInfoCards = enabledInfoCardPanels.filter(
+                          (p) => p.topicCategory.toLowerCase() === part.partTitle.toLowerCase()
+                        );
                         return (
                           <div key={part.partTitle} className="space-y-1">
                             {bookConfig.bookIncludePartDividers !== false && (
@@ -2778,6 +2937,16 @@ export default function MbrStoryBookGeneratorPage({
                                 Part {toRoman(pIdx + 1)}: {part.partTitle}
                               </div>
                             )}
+                            {infoCardConfig.placement === 'topic_start' &&
+                              partInfoCards.map((ic) => (
+                                <div
+                                  key={`toc-ic-start-${ic.key}`}
+                                  className="flex items-baseline justify-between gap-2 pl-2 text-amber-800 italic"
+                                >
+                                  <span className="truncate">{ic.label} (Info Card)</span>
+                                  <span className="text-amber-500 shrink-0">•••</span>
+                                </div>
+                              ))}
                             {activeInPart.map((st, idx) => (
                               <div
                                 key={st.mbrStoryId}
@@ -2789,9 +2958,49 @@ export default function MbrStoryBookGeneratorPage({
                                 <span className="text-slate-400 shrink-0">••• {pIdx * 6 + idx + 5}</span>
                               </div>
                             ))}
+                            {infoCardConfig.placement === 'topic_end' &&
+                              partInfoCards.map((ic) => (
+                                <div
+                                  key={`toc-ic-end-${ic.key}`}
+                                  className="flex items-baseline justify-between gap-2 pl-2 text-amber-800 italic"
+                                >
+                                  <span className="truncate">{ic.label} (Info Card)</span>
+                                  <span className="text-amber-500 shrink-0">•••</span>
+                                </div>
+                              ))}
                           </div>
                         );
                       })}
+                      {(() => {
+                        const activePartNames = new Set(
+                          groupedParts
+                            .filter((p) => p.stories.some((s) => s.included))
+                            .map((p) => p.partTitle.toLowerCase())
+                        );
+                        const appendixPreviewPanels =
+                          infoCardConfig.placement === 'appendix'
+                            ? enabledInfoCardPanels
+                            : enabledInfoCardPanels.filter(
+                                (p) => !activePartNames.has(p.topicCategory.toLowerCase())
+                              );
+                        if (appendixPreviewPanels.length === 0) return null;
+                        return (
+                          <div className="space-y-1 pt-1 border-t border-amber-900/10">
+                            <div className="font-bold text-amber-900 uppercase tracking-wider text-[9px]">
+                              Appendix: Life Summary Grids
+                            </div>
+                            {appendixPreviewPanels.map((ic) => (
+                              <div
+                                key={`toc-ic-app-${ic.key}`}
+                                className="flex items-baseline justify-between gap-2 pl-2 text-amber-800 italic"
+                              >
+                                <span className="truncate">{ic.label}</span>
+                                <span className="text-amber-500 shrink-0">•••</span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                   <div className="text-center text-[9px] font-serif text-slate-400 pt-2">
@@ -2941,6 +3150,8 @@ export default function MbrStoryBookGeneratorPage({
           <MbrStoryBookPublishOrderSection
             bookConfig={bookConfig}
             includedChapters={includedChapters}
+            infoCardPanels={enabledInfoCardPanels}
+            infoCardPlacement={infoCardConfig.placement}
             pageCount={bookMetrics.estimatedPages}
             isSandbox={isSandbox}
             mbrId={memberProfile?.mbrId}

@@ -11,6 +11,7 @@ import {
   Sparkles,
   Home,
   Layers,
+  LayoutGrid,
   Palette,
   BookMarked,
   Award,
@@ -19,7 +20,7 @@ import {
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 export type BookMainMode = 'intro' | 'studio' | 'publishOrder' | 'orderTracking';
-export type BookConfigTab = 'curator' | 'cover' | 'frontMatter' | 'backMatter' | 'printFormat';
+export type BookConfigTab = 'curator' | 'infoCards' | 'cover' | 'frontMatter' | 'backMatter' | 'printFormat';
 
 export interface ManageBookMenuProps {
   mainMode: BookMainMode;
@@ -173,10 +174,11 @@ function ManageBookMenu({
           </div>
           {[
             { id: 'curator', label: '1. Stories & Topics', icon: Layers },
-            { id: 'cover', label: '2. Book Cover', icon: Palette },
-            { id: 'frontMatter', label: '3. Front Matter', icon: BookMarked },
-            { id: 'backMatter', label: '4. Back Matter', icon: Award },
-            { id: 'printFormat', label: '5. Print & Trim Size', icon: Type },
+            { id: 'infoCards', label: '2. Info Cards', icon: LayoutGrid },
+            { id: 'cover', label: '3. Book Cover', icon: Palette },
+            { id: 'frontMatter', label: '4. Front Matter', icon: BookMarked },
+            { id: 'backMatter', label: '5. Back Matter', icon: Award },
+            { id: 'printFormat', label: '6. Print & Trim Size', icon: Type },
           ].map((t) => {
             const Icon = t.icon;
             const isActive = activeTab === t.id;

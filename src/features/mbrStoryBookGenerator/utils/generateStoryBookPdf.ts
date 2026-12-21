@@ -13,6 +13,7 @@ import {
   COVER_THEME_PALETTES,
   toRoman,
 } from './bookStudioConstants';
+import type { BookInfoCardPanelData, InfoCardPlacement } from './bookInfoCardUtils';
 
 export type { StoryBookChapterInput, TrimSpec, CoverThemePalette };
 export { TRIM_SPECS, COVER_THEME_PALETTES, toRoman };
@@ -20,6 +21,8 @@ export { TRIM_SPECS, COVER_THEME_PALETTES, toRoman };
 export interface GenerateStoryBookPdfOptions {
   book: Partial<MbrStoryBook>;
   chapters: StoryBookChapterInput[];
+  infoCardPanels?: BookInfoCardPanelData[];
+  infoCardPlacement?: InfoCardPlacement;
   mode?: 'full' | 'pod-interior' | 'cover-spread';
   returnBlob?: boolean;
 }
@@ -210,6 +213,8 @@ async function registerEmbeddedBookFont(
 export async function generateStoryBookPdf({
   book,
   chapters,
+  infoCardPanels = [],
+  infoCardPlacement = 'topic_end',
   mode = 'full',
   returnBlob = false,
 }: GenerateStoryBookPdfOptions): Promise<Blob | void> {
@@ -730,6 +735,130 @@ export async function generateStoryBookPdf({
     return a.chapterSortOrder - b.chapterSortOrder;
   });
 
+  // Helper: Render an heirloom Info Card Grid Panel (with automatic multi-page continuation)
+  const populatedInfoCards = (infoCardPanels || []).filter((p) => p.rows && p.rows.length > 0);
+  const renderedInfoCardKeys = new Set<string>();
+
+  const renderInfoCardGridSection = (panel: BookInfoCardPanelData, isAppendixEntry: boolean) => {
+    if (!panel.rows || panel.rows.length === 0) return;
+    renderedInfoCardKeys.add(panel.key);
+
+    let m = addInteriorPage();
+    tocEntries.push({
+      type: isAppendixEntry ? 'matter' : 'chapter',
+      label: isAppendixEntry ? `${panel.label} (Summary Grid)` : `${panel.label} — Quick Reference`,
+      pageNumber: currentInteriorPage,
+    });
+
+    const colWidths = [m.contentWidth * 0.42, m.contentWidth * 0.28, m.contentWidth * 0.3];
+    const colXs = [m.left, m.left + colWidths[0], m.left + colWidths[0] + colWidths[1]];
+    const tableFontSize = Math.max(8.5, Math.min(9.5, baseFontSize - 1.5));
+    const tableLineH = Math.round(tableFontSize * 1.38 * 10) / 10;
+
+    const drawTableHeader = (yPos: number) => {
+      doc.setFillColor(244, 238, 228);
+      doc.setDrawColor(214, 200, 178);
+      doc.setLineWidth(0.5);
+      doc.rect(m.left, yPos, m.contentWidth, 20, 'FD');
+      doc.setFont(fontName, 'bold');
+      doc.setFontSize(tableFontSize - 0.5);
+      doc.setTextColor(115, 90, 58);
+      for (let c = 0; c < 3; c++) {
+        doc.text(panel.columns[c].toUpperCase(), colXs[c] + 5, yPos + 13);
+      }
+      return yPos + 20;
+    };
+
+    let y = m.top + 20;
+    doc.setFont(fontName, 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(145, 118, 82);
+    doc.text(
+      isAppendixEntry ? 'APPENDIX • INFO CARD GRID' : `${panel.topicCategory.toUpperCase()} • INFO CARD`,
+      m.centerX,
+      y,
+      { align: 'center' }
+    );
+    y += 20;
+
+    doc.setFont(fontName, 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(28, 24, 20);
+    doc.text(panel.label, m.centerX, y, { align: 'center' });
+    y += 12;
+
+    doc.setDrawColor(190, 172, 145);
+    doc.setLineWidth(0.5);
+    doc.line(m.centerX - 28, y, m.centerX + 28, y);
+    y += 16;
+
+    y = drawTableHeader(y);
+    let isFirstGridPage = true;
+
+    for (let rIdx = 0; rIdx < panel.rows.length; rIdx++) {
+      const row = panel.rows[rIdx];
+      doc.setFont(fontName, 'bold');
+      doc.setFontSize(tableFontSize);
+      const c1Lines: string[] = doc.splitTextToSize(row.col1 || '—', colWidths[0] - 10);
+      doc.setFont(fontName, 'normal');
+      const c2Lines: string[] = doc.splitTextToSize(row.col2 || '—', colWidths[1] - 10);
+      const c3Lines: string[] = doc.splitTextToSize(row.col3 || '—', colWidths[2] - 10);
+      const detailLines: string[] = row.detail
+        ? doc.splitTextToSize(row.detail, m.contentWidth - 14)
+        : [];
+
+      const mainLinesCount = Math.max(c1Lines.length, c2Lines.length, c3Lines.length, 1);
+      const rowH =
+        mainLinesCount * tableLineH +
+        (detailLines.length > 0 ? detailLines.length * (tableLineH - 0.5) + 4 : 0) +
+        10;
+
+      if (y + rowH > pageHeight - m.bottom) {
+        drawRunningHeaderAndFolio(currentInteriorPage, panel.label, isFirstGridPage);
+        isFirstGridPage = false;
+        m = addInteriorPage();
+        y = m.top + 12;
+        y = drawTableHeader(y);
+      }
+
+      // Alternating row fill
+      if (rIdx % 2 === 1) {
+        doc.setFillColor(250, 247, 242);
+        doc.rect(m.left, y, m.contentWidth, rowH, 'F');
+      }
+
+      // Bottom subtle divider
+      doc.setDrawColor(232, 224, 212);
+      doc.setLineWidth(0.35);
+      doc.line(m.left, y + rowH, m.left + m.contentWidth, y + rowH);
+
+      const textStartY = y + tableLineH + 2;
+      doc.setFont(fontName, 'bold');
+      doc.setFontSize(tableFontSize);
+      doc.setTextColor(32, 28, 24);
+      c1Lines.forEach((ln, i) => doc.text(ln, colXs[0] + 5, textStartY + i * tableLineH));
+
+      doc.setFont(fontName, 'normal');
+      doc.setTextColor(60, 54, 48);
+      c2Lines.forEach((ln, i) => doc.text(ln, colXs[1] + 5, textStartY + i * tableLineH));
+      c3Lines.forEach((ln, i) => doc.text(ln, colXs[2] + 5, textStartY + i * tableLineH));
+
+      if (detailLines.length > 0) {
+        const detailY = textStartY + mainLinesCount * tableLineH + 2;
+        doc.setFont(fontName, 'italic');
+        doc.setFontSize(tableFontSize - 0.8);
+        doc.setTextColor(105, 96, 86);
+        detailLines.forEach((ln, i) =>
+          doc.text(ln, m.left + 7, detailY + i * (tableLineH - 0.5))
+        );
+      }
+
+      y += rowH;
+    }
+
+    drawRunningHeaderAndFolio(currentInteriorPage, panel.label, isFirstGridPage);
+  };
+
   let currentPartTitle: string | null = null;
   let partCounter = 0;
   let chapterCounter = 0;
@@ -737,50 +866,65 @@ export async function generateStoryBookPdf({
   for (let idx = 0; idx < sortedChapters.length; idx++) {
     const ch = sortedChapters[idx];
     const chImg = chapterImgs[idx];
+    const isNewPart = ch.partTitle !== currentPartTitle;
 
     // Render Topic Category Part Divider Page when part changes
-    if (book.bookIncludePartDividers !== false && ch.partTitle !== currentPartTitle) {
+    if (isNewPart) {
       currentPartTitle = ch.partTitle;
-      partCounter += 1;
-      const partRoman = toRoman(partCounter);
-      const partChaptersCount = sortedChapters.filter((c) => c.partTitle === currentPartTitle).length;
+      if (book.bookIncludePartDividers !== false) {
+        partCounter += 1;
+        const partRoman = toRoman(partCounter);
+        const partChaptersCount = sortedChapters.filter((c) => c.partTitle === currentPartTitle).length;
 
-      const m = addInteriorPage();
-      tocEntries.push({
-        type: 'part',
-        label: `Part ${partRoman}: ${currentPartTitle}`,
-        pageNumber: currentInteriorPage,
-      });
+        const m = addInteriorPage();
+        tocEntries.push({
+          type: 'part',
+          label: `Part ${partRoman}: ${currentPartTitle}`,
+          pageNumber: currentInteriorPage,
+        });
 
-      let y = pageHeight * 0.34;
-      doc.setFont(fontName, 'bold');
-      doc.setFontSize(10.5);
-      doc.setTextColor(150, 120, 82);
-      doc.text(`PART ${partRoman}`, m.centerX, y, { align: 'center' });
-      y += 28;
+        let y = pageHeight * 0.34;
+        doc.setFont(fontName, 'bold');
+        doc.setFontSize(10.5);
+        doc.setTextColor(150, 120, 82);
+        doc.text(`PART ${partRoman}`, m.centerX, y, { align: 'center' });
+        y += 28;
 
-      doc.setFont(fontName, 'bold');
-      doc.setFontSize(22);
-      doc.setTextColor(28, 24, 20);
-      const partLines = doc.splitTextToSize(currentPartTitle || 'Stories', m.contentWidth - 30);
-      doc.text(partLines, m.centerX, y, { align: 'center' });
-      y += partLines.length * 26 + 10;
+        doc.setFont(fontName, 'bold');
+        doc.setFontSize(22);
+        doc.setTextColor(28, 24, 20);
+        const partLines = doc.splitTextToSize(currentPartTitle || 'Stories', m.contentWidth - 30);
+        doc.text(partLines, m.centerX, y, { align: 'center' });
+        y += partLines.length * 26 + 10;
 
-      doc.setDrawColor(180, 158, 125);
-      doc.setLineWidth(0.8);
-      doc.line(m.centerX - 42, y, m.centerX + 42, y);
-      y += 20;
+        doc.setDrawColor(180, 158, 125);
+        doc.setLineWidth(0.8);
+        doc.line(m.centerX - 42, y, m.centerX + 42, y);
+        y += 20;
 
-      doc.setFont(fontName, 'italic');
-      doc.setFontSize(10);
-      doc.setTextColor(115, 106, 95);
-      doc.text(
-        `${partChaptersCount} ${partChaptersCount === 1 ? 'Chapter' : 'Chapters'}`,
-        m.centerX,
-        y,
-        { align: 'center' }
-      );
-      drawRunningHeaderAndFolio(currentInteriorPage, currentPartTitle || bookTitle, true);
+        doc.setFont(fontName, 'italic');
+        doc.setFontSize(10);
+        doc.setTextColor(115, 106, 95);
+        doc.text(
+          `${partChaptersCount} ${partChaptersCount === 1 ? 'Chapter' : 'Chapters'}`,
+          m.centerX,
+          y,
+          { align: 'center' }
+        );
+        drawRunningHeaderAndFolio(currentInteriorPage, currentPartTitle || bookTitle, true);
+      }
+
+      // If Info Cards are placed at the beginning of each topic, render matching topic panel(s) now
+      if (infoCardPlacement === 'topic_start') {
+        const matchingPanels = populatedInfoCards.filter(
+          (p) =>
+            !renderedInfoCardKeys.has(p.key) &&
+            p.topicCategory.toLowerCase() === String(currentPartTitle || '').toLowerCase()
+        );
+        for (const panel of matchingPanels) {
+          renderInfoCardGridSection(panel, false);
+        }
+      }
     }
 
     // Render Story Chapter
@@ -943,6 +1087,70 @@ export async function generateStoryBookPdf({
     }
 
     drawRunningHeaderAndFolio(currentInteriorPage, ch.title, isFirstChapterPage);
+
+    // If Info Cards are placed at the end of each topic, render matching topic panel(s) after the last chapter of this part
+    const isLastChapterOfPart =
+      idx === sortedChapters.length - 1 || sortedChapters[idx + 1].partTitle !== ch.partTitle;
+    if (infoCardPlacement === 'topic_end' && isLastChapterOfPart) {
+      const matchingPanels = populatedInfoCards.filter(
+        (p) =>
+          !renderedInfoCardKeys.has(p.key) &&
+          p.topicCategory.toLowerCase() === String(ch.partTitle || '').toLowerCase()
+      );
+      for (const panel of matchingPanels) {
+        renderInfoCardGridSection(panel, false);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 7B. APPENDIX: INFO CARD SUMMARY GRIDS
+  // Renders all enabled Info Card panels when placement === 'appendix',
+  // plus any enabled panels whose topic had no included stories.
+  // =========================================================================
+  const appendixPanels = populatedInfoCards.filter((p) => !renderedInfoCardKeys.has(p.key));
+  if (appendixPanels.length > 0) {
+    if (book.bookIncludePartDividers !== false) {
+      const m = addInteriorPage();
+      tocEntries.push({
+        type: 'part',
+        label: 'Appendix: Life Summary Grids',
+        pageNumber: currentInteriorPage,
+      });
+
+      let y = pageHeight * 0.34;
+      doc.setFont(fontName, 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(150, 120, 82);
+      doc.text('APPENDIX', m.centerX, y, { align: 'center' });
+      y += 28;
+
+      doc.setFont(fontName, 'bold');
+      doc.setFontSize(22);
+      doc.setTextColor(28, 24, 20);
+      doc.text('Life Summary Grids', m.centerX, y, { align: 'center' });
+      y += 32;
+
+      doc.setDrawColor(180, 158, 125);
+      doc.setLineWidth(0.8);
+      doc.line(m.centerX - 42, y, m.centerX + 42, y);
+      y += 20;
+
+      doc.setFont(fontName, 'italic');
+      doc.setFontSize(10);
+      doc.setTextColor(115, 106, 95);
+      doc.text(
+        `${appendixPanels.length} ${appendixPanels.length === 1 ? 'Reference Grid' : 'Reference Grids'}`,
+        m.centerX,
+        y,
+        { align: 'center' }
+      );
+      drawRunningHeaderAndFolio(currentInteriorPage, 'Appendix', true);
+    }
+
+    for (const panel of appendixPanels) {
+      renderInfoCardGridSection(panel, true);
+    }
   }
 
   // =========================================================================
