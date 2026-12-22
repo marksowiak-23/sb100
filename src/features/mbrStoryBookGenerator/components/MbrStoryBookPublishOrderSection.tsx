@@ -37,11 +37,9 @@ import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import ExhaustedCreditsModal from '@/src/components/ExhaustedCreditsModal';
 import { StoryBookCheckoutModal } from './StoryBookCheckoutModal';
 import {
-  generateStoryBookPdf,
-  generateStoryBookCoverSpread,
   StoryBookChapterInput,
   TRIM_SPECS,
-} from '../utils/generateStoryBookPdf';
+} from '../utils/bookStudioConstants';
 import type { BookInfoCardPanelData, InfoCardPlacement } from '../utils/bookInfoCardUtils';
 
 export interface MbrStoryBookPublishOrderSectionProps {
@@ -501,6 +499,9 @@ export function MbrStoryBookPublishOrderSection({
 
       // 1. Generate print-ready Interior & Cover Spread PDFs as Blobs
       setCheckoutStatusText('Generating print-ready PDFs...');
+      const { generateStoryBookPdf, generateStoryBookCoverSpread } = await import(
+        '../utils/generateStoryBookPdf'
+      );
       const [interiorBlob, coverBlob] = await Promise.all([
         generateStoryBookPdf({
           book: bookConfig,
@@ -588,6 +589,7 @@ export function MbrStoryBookPublishOrderSection({
     }
     setDownloadingInterior(true);
     try {
+      const { generateStoryBookPdf } = await import('../utils/generateStoryBookPdf');
       await generateStoryBookPdf({
         book: bookConfig,
         chapters: includedChapters,
@@ -634,6 +636,7 @@ export function MbrStoryBookPublishOrderSection({
     }
     setDownloadingCover(true);
     try {
+      const { generateStoryBookCoverSpread } = await import('../utils/generateStoryBookPdf');
       await generateStoryBookCoverSpread({
         book: bookConfig,
         pageCount: evenPageCount,

@@ -299,35 +299,30 @@ export default function MbrProfileBriefPanel({
       }
 
       try {
-        const data = await taskApi.getMemberById(targetId);
+        const [data, stats, userSettings] = await Promise.all([
+          taskApi.getMemberById(targetId),
+          mbrStatApi.getMemberStatByMbrId(targetId).catch((statErr) => {
+            console.warn("Could not fetch member stats:", statErr);
+            return null;
+          }),
+          mbrSettingsApi.getMemberSettings(targetId).catch((settingsErr) => {
+            console.warn("Could not fetch member settings:", settingsErr);
+            return null;
+          }),
+        ]);
         if (data && !isCancelled) {
           const avatarUrl = resolveMediaUrl(data.mbrProfilePic);
           setProfile({
             ...data,
             mbrProfilePic: avatarUrl || data.mbrProfilePic
           });
-
-          // Fetch member statistics
-          try {
-            const stats = await mbrStatApi.getMemberStatByMbrId(targetId);
-            if (stats && !isCancelled) {
-              setMbrStat(stats);
-            }
-          } catch (statErr) {
-            console.warn("Could not fetch member stats:", statErr);
+          if (stats) {
+            setMbrStat(stats);
           }
-
-          // Fetch member settings if not provided
-          try {
-            const userSettings = await mbrSettingsApi.getMemberSettings(targetId);
-            if (userSettings && !isCancelled) {
-              setSettings(userSettings);
-              setSettingsLoaded(true);
-            }
-          } catch (settingsErr) {
-            console.warn("Could not fetch member settings:", settingsErr);
-            if (!isCancelled) setSettingsLoaded(true);
+          if (userSettings) {
+            setSettings(userSettings);
           }
+          setSettingsLoaded(true);
         }
       } catch (err) {
         console.error("Failed to load member profile:", err);

@@ -33,7 +33,9 @@ export default function CenterColumn({ onClickReadStory, onClickAuthorPage, onNa
           <SbGettingStartedCard onNavigate={onNavigate} onClickAuthorPage={onClickAuthorPage} />
         </div>
       )}
-      <SiteNavigationIntro onNavigate={onNavigate} onClickAuthorPage={onClickAuthorPage} />
+      <div data-coach-mark="home-nav-intro">
+        <SiteNavigationIntro onNavigate={onNavigate} onClickAuthorPage={onClickAuthorPage} />
+      </div>
       {isPersonalTriviaCardEnabled && (
         <div data-coach-mark="home-daily-sparks">
           <SbPersonalTriviaCard onClickAuthorPage={onClickAuthorPage} />

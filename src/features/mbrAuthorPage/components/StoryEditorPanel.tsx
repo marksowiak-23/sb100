@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin } from 'lucide-react';
+import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin, Mail } from 'lucide-react';
 import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi, parseHeaderPhotoStyle, formatHeaderPhotoStyle, HEADER_PHOTO_DEFAULTS, DEFAULT_HEADER_PHOTO_BG } from '@/src/services/api';
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
@@ -26,6 +26,7 @@ const AiPhotoGeneratorModal = lazy(() => import('@/src/components/AiPhotoGenerat
 const MbrStoryPrivacyModal = lazy(() => import('@/src/components/mbrStoryPrivacyModal'));
 const SparkQuestionModal = lazy(() => import('./SparkQuestionModal'));
 const ExhaustedCreditsModal = lazy(() => import('@/src/components/ExhaustedCreditsModal'));
+const ShareStoryEmailModal = lazy(() => import('./ShareStoryEmailModal'));
 
 interface StoryEditorPanelProps {
   topicTitle?: string;
@@ -1058,6 +1059,7 @@ export default function StoryEditorPanel({
   const [storyStatsMap, setStoryStatsMap] = useState<Record<string, number>>({});
   const [showActionMenu, setShowActionMenu] = useState(false);
   const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
+  const [showShareEmailModal, setShowShareEmailModal] = useState(false);
 
   // Column header sorting state for story list grid (default: newest Date first)
   const [sortColumn, setSortColumn] = useState<'topic' | 'story' | 'views' | 'date' | 'published'>('date');
@@ -5519,7 +5521,7 @@ Output Rules:
                                 }`}
                               >
                                 <Globe className={`w-4 h-4 shrink-0 ${isStoryPublished ? 'text-slate-300' : 'text-emerald-600'}`} />
-                                <span>{isStoryPublished ? 'Published' : 'Publish Story'}</span>
+                                <span>{isStoryPublished ? 'Publish' : 'Publish Story'}</span>
                               </button>
 
                               {/* Unpublish Story (Enabled only when story status is Published) */}
@@ -5556,6 +5558,36 @@ Output Rules:
                                   <ShieldAlert className="w-4 h-4 text-slate-500 shrink-0" />
                                   <span>Privacy Settings</span>
                                 </button>
+                              )}
+
+                              {/* Invite/Share via Email (Enabled only on published stories) */}
+                              {!readOnly && (
+                                <span
+                                  title={
+                                    isStoryPublished
+                                      ? 'Send a story sneak peek to invite friends or family via email'
+                                      : 'Publish this story first to invite or share via email.'
+                                  }
+                                  className="block w-full"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!isStoryPublished) return;
+                                      setShowActionMenu(false);
+                                      setShowShareEmailModal(true);
+                                    }}
+                                    disabled={!isStoryPublished}
+                                    className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold transition-colors text-left ${
+                                      !isStoryPublished
+                                        ? 'text-slate-300 opacity-50 cursor-not-allowed pointer-events-none'
+                                        : 'text-slate-700 hover:bg-sky-50 hover:text-sky-700 cursor-pointer'
+                                    }`}
+                                  >
+                                    <Mail className={`w-4 h-4 shrink-0 ${!isStoryPublished ? 'text-slate-300' : 'text-sky-600'}`} />
+                                    <span>Invite/Share via Email</span>
+                                  </button>
+                                </span>
                               )}
 
                               {/* Print to PDF */}
@@ -6974,6 +7006,21 @@ Output Rules:
           setSuccessMsg(`Saved ${savedMedia.length} AI-generated photo${savedMedia.length === 1 ? '' : 's'} to your story!`);
         }}
       />
+      )}
+
+      {/* Invite / Share Published Story via Email Modal */}
+      {showShareEmailModal && (
+        <ShareStoryEmailModal
+          isOpen={showShareEmailModal}
+          onClose={() => setShowShareEmailModal(false)}
+          isSandbox={isSandbox}
+          mbrId={resolvedMbrId || undefined}
+          senderName={authorName}
+          storyId={activeStoryId}
+          storyTitle={title || stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryTitle || 'Untitled Story'}
+          storyTopic={stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryTopicName || topicTitle || undefined}
+          storyContent={content || stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryText || ''}
+        />
       )}
 
       {/* Story Print to PDF Customization & Page Size Modal */}

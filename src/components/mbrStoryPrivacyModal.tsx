@@ -21,7 +21,7 @@ import {
   Search,
   User
 } from 'lucide-react';
-import { taskApi, resolveMediaUrl } from '@/src/services/api';
+import { taskApi, sysConfigApi, resolveMediaUrl } from '@/src/services/api';
 import { CdSelect } from '@/src/components/CdSelect';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
@@ -161,18 +161,48 @@ export default function MbrStoryPrivacyModal({
       const effectiveStoryId = propStoryId || '';
       setResolvedStoryId(effectiveStoryId);
 
-      // 2. Fetch Groups (Global and Custom)
+      // 2. Fetch Groups (Global and Custom) & ENABLE_STORY_PUBLIC_PRIVS property concurrently
       let fetchedGlobals: any[] = [];
       let fetchedCustoms: any[] = [];
-      try {
-        fetchedGlobals = await taskApi.getGroupsGlobal();
-      } catch (e) {
-        console.warn('Error fetching global groups:', e);
-      }
-      try {
-        fetchedCustoms = await taskApi.getGroupsCustom(currentMbrId);
-      } catch (e) {
-        console.warn('Error fetching custom groups:', e);
+      let allowPublicStoryPrivs = false;
+
+      if (isSandbox) {
+        try {
+          const sbConfigsRaw = sessionStorage.getItem('sb_sandbox_sys_configs');
+          if (sbConfigsRaw) {
+            const sbConfigs = JSON.parse(sbConfigsRaw);
+            const match = Array.isArray(sbConfigs)
+              ? sbConfigs.find((c: any) => c.configTag === 'ENABLE_STORY_PUBLIC_PRIVS')
+              : null;
+            allowPublicStoryPrivs = String(match?.configValue || 'false').trim().toLowerCase() === 'true';
+          }
+        } catch {}
+        try {
+          fetchedGlobals = await taskApi.getGroupsGlobal();
+        } catch (e) {
+          console.warn('Error fetching global groups:', e);
+        }
+        try {
+          fetchedCustoms = await taskApi.getGroupsCustom(currentMbrId);
+        } catch (e) {
+          console.warn('Error fetching custom groups:', e);
+        }
+      } else {
+        const [globalsRes, customsRes, publicPrivCfg] = await Promise.all([
+          taskApi.getGroupsGlobal().catch((e) => {
+            console.warn('Error fetching global groups:', e);
+            return [];
+          }),
+          taskApi.getGroupsCustom(currentMbrId).catch((e) => {
+            console.warn('Error fetching custom groups:', e);
+            return [];
+          }),
+          sysConfigApi.getSysConfigByTag('ENABLE_STORY_PUBLIC_PRIVS').catch(() => null),
+        ]);
+        fetchedGlobals = globalsRes || [];
+        fetchedCustoms = customsRes || [];
+        allowPublicStoryPrivs =
+          String(publicPrivCfg?.configValue || 'false').trim().toLowerCase() === 'true';
       }
 
       if (!fetchedGlobals || fetchedGlobals.length === 0) {
@@ -185,13 +215,18 @@ export default function MbrStoryPrivacyModal({
       }
 
       const rawUnified: UnifiedGroup[] = [
-        ...fetchedGlobals.map((g) => ({
-          grpId: g.grpId,
-          grpName: g.grpName,
-          grpDescription: g.grpDescription,
-          grpSortOrder: g.grpSortOrder,
-          isCustom: false
-        })),
+        ...fetchedGlobals
+          .filter((g) => {
+            if (allowPublicStoryPrivs) return true;
+            return (g.grpName || '').trim().toLowerCase() !== 'public';
+          })
+          .map((g) => ({
+            grpId: g.grpId,
+            grpName: g.grpName,
+            grpDescription: g.grpDescription,
+            grpSortOrder: g.grpSortOrder,
+            isCustom: false
+          })),
         ...fetchedCustoms.map((c) => ({
           grpId: c.grpId,
           grpName: c.grpName,
@@ -265,7 +300,7 @@ export default function MbrStoryPrivacyModal({
       if (!isSandbox) {
         const [connsRes, membersRes, privsRes] = await Promise.allSettled([
           taskApi.getMemberConnections({ mbrId: currentMbrId }),
-          taskApi.getMembers({ limit: 300 }),
+          taskApi.getMembers({ viewer_mbr_id: currentMbrId, connected_only: true, limit: 250 }),
           effectiveStoryId && !effectiveStoryId.startsWith('temp_')
             ? taskApi.getMemberStoryConnectionPrivs({ mbrStoryId: effectiveStoryId })
             : Promise.resolve([])

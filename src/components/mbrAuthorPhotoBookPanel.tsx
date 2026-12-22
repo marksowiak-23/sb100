@@ -26,9 +26,9 @@ export type mbrAuthorPhotoBookPanelProps = MbrAuthorPhotoBookPanelProps;
 
 // Curated vintage heirloom fallback previews
 const FALLBACK_PREVIEWS = [
-  '/carousel_life_book.jpg',
-  '/storybook_book_output.jpg',
-  '/carousel_shared_memories.jpg'
+  '/carousel_life_book.webp',
+  '/storybook_book_output.webp',
+  '/carousel_shared_memories.webp'
 ];
 
 export default function MbrAuthorPhotoBookPanel({

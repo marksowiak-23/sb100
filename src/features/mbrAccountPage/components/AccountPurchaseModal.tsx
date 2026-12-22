@@ -35,8 +35,8 @@ import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { playUiSound } from '@/src/services/soundService';
 import { taskApi } from '@/src/services/api';
 
-const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_51UYbXaLUhFnC8oKZ829aYH4rarSj00sFO4UkarjhCe2l0fgB5f6NCXxF6IK8Fd2G1kOrQaQdrilNmn423Hbo83RM00ZXelkasH';
-const stripePromise = loadStripe(stripePublishableKey);
+const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
+const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
 
 export interface CreditPackage {
   credits: number;
@@ -125,11 +125,16 @@ function StripePaymentElementForm({
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-3 sm:p-4">
+      <div className="w-full min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-3 sm:p-4">
         <PaymentElement
           onReady={() => setReady(true)}
           options={{
-            layout: 'tabs',
+            layout: {
+              type: 'accordion',
+              defaultCollapsed: false,
+              radios: 'always',
+              spacedAccordionItems: true,
+            },
             wallets: {
               applePay: 'auto',
               googlePay: 'auto',
@@ -352,11 +357,11 @@ export default function AccountPurchaseModal({
   return createPortal(
     <div
       {...dialogProps}
-      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/70"
+      className="fixed inset-0 z-[100] overflow-y-auto overflow-x-hidden bg-slate-900/75"
     >
-      <div className="min-h-full flex items-start sm:items-center justify-center p-0 sm:p-4">
+      <div className="min-h-full w-full flex items-start sm:items-center justify-center p-0 sm:p-4">
         <div
-          className="bg-white dark:bg-slate-900 rounded-none sm:rounded-3xl w-full sm:max-w-2xl shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-800 relative flex flex-col min-h-[100dvh] sm:min-h-0"
+          className="bg-white dark:bg-slate-900 rounded-none sm:rounded-3xl w-full max-w-full sm:max-w-xl shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-800 relative flex flex-col min-h-[100dvh] sm:min-h-0"
         >
           <AdminComponentTag name="AccountPurchaseModal.tsx" />
 
@@ -575,16 +580,34 @@ export default function AccountPurchaseModal({
                 )}
 
                 {/* In-Page Stripe Payment Element */}
-                {!loadingSession && clientSecret && elementsOptions && (
-                  <Elements key={clientSecret} stripe={stripePromise} options={elementsOptions}>
-                    <StripePaymentElementForm
-                      price={pkg.price}
-                      credits={pkg.credits}
-                      isVoicePackage={isVoicePackage}
-                      isImagePackage={isImagePackage}
-                      onPaymentSucceeded={handlePaymentIntentSucceeded}
-                    />
-                  </Elements>
+                {!loadingSession && clientSecret && elementsOptions && stripePromise && (
+                  <div className="w-full min-w-0 space-y-3">
+                    <Elements key={clientSecret} stripe={stripePromise} options={elementsOptions}>
+                      <StripePaymentElementForm
+                        price={pkg.price}
+                        credits={pkg.credits}
+                        isVoicePackage={isVoicePackage}
+                        isImagePackage={isImagePackage}
+                        onPaymentSucceeded={handlePaymentIntentSucceeded}
+                      />
+                    </Elements>
+
+                    <div className="text-center pt-1">
+                      <button
+                        type="button"
+                        onClick={handleHostedCheckout}
+                        disabled={redirectingHosted}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-serif text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer disabled:opacity-50"
+                      >
+                        {redirectingHosted ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <ExternalLink className="w-3 h-3" />
+                        )}
+                        <span>Prefer full-page Stripe Checkout? Open in Stripe</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {/* Security Guarantee */}

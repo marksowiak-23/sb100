@@ -8,6 +8,10 @@ const _mbrPrefsCache = new Map<string, { fetchedAt: number; promise: Promise<any
 const _cdsCache = new Map<string, { fetchedAt: number; promise: Promise<Cd[]> }>();
 const _topicsCache = new Map<string, { fetchedAt: number; promise: Promise<Topic[]> }>();
 const _sysConfigByTagCache = new Map<string, { fetchedAt: number; promise: Promise<SysConfig> }>();
+let _chWritersCache: { data: any[]; expiresAt: number } | null = null;
+let _chWritersInFlight: Promise<any[]> | null = null;
+let _groupsGlobalCache: { data: GroupGlobal[]; expiresAt: number } | null = null;
+let _groupsGlobalInFlight: Promise<GroupGlobal[]> | null = null;
 
 export interface HealthCheckResponse {
   status: string;
@@ -1614,14 +1618,25 @@ export const taskApi = {
    * Fetch list of story craft writer personas.
    */
   async getChWriters(): Promise<any[]> {
-    const response = await fetch(`${API_BASE_URL}/chWriters?t=${Date.now()}`, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Cache-Control': 'no-cache'
+    const now = Date.now();
+    if (_chWritersCache && now < _chWritersCache.expiresAt) {
+      return _chWritersCache.data;
+    }
+    if (_chWritersInFlight) return _chWritersInFlight;
+    _chWritersInFlight = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/chWriters`, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await handleResponse<any[]>(response);
+        _chWritersCache = { data, expiresAt: Date.now() + 300_000 };
+        return data;
+      } finally {
+        _chWritersInFlight = null;
       }
-    });
-    return handleResponse<any[]>(response);
+    })();
+    return _chWritersInFlight;
   },
 
   /**
@@ -2640,20 +2655,35 @@ export const taskApi = {
    * Fetch all global groups.
    */
   async getGroupsGlobal(query?: string, limit: number = 100, skip: number = 0): Promise<GroupGlobal[]> {
-    let url = `${API_BASE_URL}/groupGlobals?skip=${skip}&limit=${limit}&t=${Date.now()}`;
-    if (query && query.trim() !== '') {
-      url += `&query=${encodeURIComponent(query.trim())}`;
+    const isDefaultLookup = (!query || query.trim() === '') && skip === 0 && limit === 100;
+    if (isDefaultLookup) {
+      const now = Date.now();
+      if (_groupsGlobalCache && now < _groupsGlobalCache.expiresAt) {
+        return _groupsGlobalCache.data;
+      }
+      if (_groupsGlobalInFlight) return _groupsGlobalInFlight;
     }
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Cache-Control': 'no-cache',
-        'Pragma': 'no-cache'
-      },
-      cache: 'no-cache'
-    });
-    return handleResponse<GroupGlobal[]>(response);
+    const fetchPromise = (async () => {
+      try {
+        let url = `${API_BASE_URL}/groupGlobals?skip=${skip}&limit=${limit}`;
+        if (query && query.trim() !== '') {
+          url += `&query=${encodeURIComponent(query.trim())}`;
+        }
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await handleResponse<GroupGlobal[]>(response);
+        if (isDefaultLookup) {
+          _groupsGlobalCache = { data, expiresAt: Date.now() + 60_000 };
+        }
+        return data;
+      } finally {
+        if (isDefaultLookup) _groupsGlobalInFlight = null;
+      }
+    })();
+    if (isDefaultLookup) _groupsGlobalInFlight = fetchPromise;
+    return fetchPromise;
   },
 
   /**
@@ -5521,12 +5551,13 @@ export const mbrTopicCustomApi = topicCustomApi;
 
 export const topicApi = {
   async getTopics(query?: string): Promise<Topic[]> {
+    if (!query || !query.trim()) {
+      return taskApi.getTopics();
+    }
     const searchParams = new URLSearchParams();
-    if (query) searchParams.append('query', query);
-    searchParams.append('t', Date.now().toString());
+    searchParams.append('query', query);
 
-    const queryString = searchParams.toString();
-    const url = `${API_BASE_URL}/topics${queryString ? `?${queryString}` : ''}`;
+    const url = `${API_BASE_URL}/topics?${searchParams.toString()}`;
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -8495,9 +8526,13 @@ export interface ExternalInviteResponse {
 export const externalInviteApi = {
   async sendInvites(payload: {
     recipients: string[];
-    templateId: 'FAMILY_LEGACY' | 'OLD_FRIENDS' | 'STORY_CIRCLE' | 'QUICK_HELLO';
+    templateId: 'FAMILY_LEGACY' | 'OLD_FRIENDS' | 'STORY_CIRCLE' | 'QUICK_HELLO' | 'STORY_TEASER';
     personalMessage?: string;
     grpId?: string;
+    storyId?: string;
+    storyTitle?: string;
+    storyTopic?: string;
+    storyExcerpt?: string;
   }): Promise<ExternalInviteResponse> {
     const response = await fetch(`${API_BASE_URL}/mbr-contacts/invite-external`, {
       method: 'POST',

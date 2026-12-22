@@ -380,7 +380,8 @@ export default function MbrStoryBookGeneratorPage({
 
   const [memberProfile, setMemberProfile] = useState<any>(null);
   const [infoCardPanels, setInfoCardPanels] = useState<BookInfoCardPanelData[]>([]);
-  const [loadingInfoCards, setLoadingInfoCards] = useState<boolean>(true);
+  const [loadingInfoCards, setLoadingInfoCards] = useState<boolean>(false);
+  const infoCardsLoadedForMbrRef = useRef<string | null>(null);
   const [infoCardConfig, setInfoCardConfig] = useState<BookInfoCardConfig>(DEFAULT_INFO_CARD_CONFIG);
   const [memberPhotos, setMemberPhotos] = useState<any[]>([]);
   const [memberAlbums, setMemberAlbums] = useState<AlbumOption[]>([]);
@@ -622,10 +623,9 @@ export default function MbrStoryBookGeneratorPage({
         }
       } catch {}
 
-      // Fetch core workspace data concurrently & overlap book items with stories/topics + Info Card panels.
-      // Member albums & media are deferred until the Cover/Back Matter tab or Album Picker opens.
-      setLoadingInfoCards(true);
-      const [mbrData, allStories, stdTopics, customTopics, bookWithItems, memberPrefs, fetchedInfoCards] =
+      // Fetch core workspace data concurrently & overlap book items with stories/topics.
+      // Member albums, media, and Info Card panels are deferred until leaving the intro screen.
+      const [mbrData, allStories, stdTopics, customTopics, bookWithItems, memberPrefs] =
         await Promise.all([
           resolvedMbr ? Promise.resolve(resolvedMbr) : taskApi.getMemberById(mbrId).catch(() => null),
           taskApi.getStories(mbrId).catch(() => []),
@@ -643,11 +643,8 @@ export default function MbrStoryBookGeneratorPage({
             })
             .catch(() => ({ activeBook: null, existingBookItems: [] as MbrStoryBookItem[] })),
           taskApi.getMemberPreferences(mbrId).catch(() => null),
-          fetchMemberInfoCardPanels(mbrId, false).catch(() => []),
         ]);
 
-      setInfoCardPanels(fetchedInfoCards);
-      setLoadingInfoCards(false);
       try {
         let loadedCfg: BookInfoCardConfig | null = null;
         if (memberPrefs?.mbrPrefJson) {
@@ -909,6 +906,27 @@ export default function MbrStoryBookGeneratorPage({
       ),
     [infoCardPanels, infoCardConfig]
   );
+
+  // Lazily load member Info Card panels once the user leaves the Intro screen (avoids 10 eager API calls on landing)
+  useEffect(() => {
+    if (isSandbox || mainMode === 'intro') return;
+    const activeMbrId = memberProfile?.mbrId || bookConfig.mbrId || '';
+    if (!activeMbrId || infoCardsLoadedForMbrRef.current === activeMbrId) return;
+    infoCardsLoadedForMbrRef.current = activeMbrId;
+    let cancelled = false;
+    setLoadingInfoCards(true);
+    fetchMemberInfoCardPanels(activeMbrId, false)
+      .then((panels) => {
+        if (!cancelled) setInfoCardPanels(panels);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingInfoCards(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSandbox, mainMode, memberProfile?.mbrId, bookConfig.mbrId]);
 
   const persistInfoCardConfig = useCallback(
     async (nextCfg: BookInfoCardConfig) => {
@@ -1535,15 +1553,17 @@ export default function MbrStoryBookGeneratorPage({
         <aside className="hidden lg:block lg:col-span-3 space-y-6">
           <BookStudioPageHeaderPanel />
 
-          <ManageBookMenu
-            mainMode={mainMode}
-            activeTab={activeTab}
-            onSelectMainMode={(mode) => {
-              setMainMode(mode);
-              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-            }}
-            onSelectConfigTab={setActiveTab}
-          />
+          <div data-coach-mark="book-studio-menu">
+            <ManageBookMenu
+              mainMode={mainMode}
+              activeTab={activeTab}
+              onSelectMainMode={(mode) => {
+                setMainMode(mode);
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+              }}
+              onSelectConfigTab={setActiveTab}
+            />
+          </div>
 
           <BookSummaryCard metrics={bookMetrics} />
         </aside>
@@ -1580,6 +1600,7 @@ export default function MbrStoryBookGeneratorPage({
             </div>
           )}
 
+          <div data-coach-mark="book-studio-main">
           {mainMode === 'intro' ? (
             <BookStudioIntroPanel
               metrics={bookMetrics}
@@ -3178,6 +3199,7 @@ export default function MbrStoryBookGeneratorPage({
           />
         </Suspense>
       )}
+          </div>
         </main>
       </div>
 

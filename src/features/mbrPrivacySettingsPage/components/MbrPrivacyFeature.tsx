@@ -38,7 +38,6 @@ import PrivacyGuidancePanel from './PrivacyGuidancePanel';
 import PrivacyByGroupView from './PrivacyByGroupView';
 import PrivacyByMemberView from './PrivacyByMemberView';
 import PrivacyByStoryView from './PrivacyByStoryView';
-import { generatePrivacyPdf } from '../utils/generatePrivacyPdf';
 import { useCoachMarks } from '@/src/features/coachMarks';
 
 function parseAccessLevel(raw?: string | null): EffectiveAccessLevel | 'NONE' | null {
@@ -209,7 +208,7 @@ export default function MbrPrivacyFeature({
           taskApi.getStories(currentMbrId).catch(() => []),
           taskApi.getMemberConnections({ mbrId: currentMbrId }).catch(() => []),
           taskApi.getMemberConnectionGrps({ mbrId: currentMbrId, limit: 1000 }).catch(() => []),
-          taskApi.getMembers({ limit: 500 }).catch(() => []),
+          taskApi.getMembers({ viewer_mbr_id: currentMbrId, connected_only: true, limit: 250 }).catch(() => []),
           taskApi.getMemberStoryGroupPrivs({ mbrId: currentMbrId, limit: 1000 }).catch(() => []),
           taskApi.getMemberStoryConnectionPrivs({ mbrId: currentMbrId, limit: 1000 }).catch(() => [])
         ]);
@@ -718,7 +717,8 @@ export default function MbrPrivacyFeature({
     };
   }, [groups, connectedMembers, stories, topics, storyGroupPrivs, storyConnPrivs]);
 
-  const handlePrintPdf = () => {
+  const handlePrintPdf = async () => {
+    const { generatePrivacyPdf } = await import('../utils/generatePrivacyPdf');
     generatePrivacyPdf({
       mbrId,
       mbrName,

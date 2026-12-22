@@ -25,7 +25,7 @@ export default function SbPublicSearchCard({
       {/* Top Header Banner with Background Image */}
       <div
         className="relative px-4 py-3.5 sm:px-6 sm:py-4 bg-cover bg-center"
-        style={{ backgroundImage: "url('/storybook_friends_connection.jpg')" }}
+        style={{ backgroundImage: "url('/storybook_friends_connection.webp')" }}
       >
         {/* Gradient Overlay for Crisp Legibility */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#0F1B35]/85 via-[#0F1B35]/72 to-[#0F1B35]/55" />

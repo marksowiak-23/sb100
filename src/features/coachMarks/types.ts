@@ -11,7 +11,9 @@ export type CoachTourId =
   | 'profile_tour'
   | 'account_tour'
   | 'preferences_tour'
-  | 'privacy_tour';
+  | 'privacy_tour'
+  | 'book_studio_tour'
+  | 'photobook_tour';
 
 export type CoachMarkPlacement = 'top' | 'bottom' | 'left' | 'right' | 'auto';
 

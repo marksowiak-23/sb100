@@ -13,6 +13,7 @@ export interface StoryFeedMobileSubHeaderPanelProps {
   connectionsOnly?: boolean;
   setConnectionsOnly?: (val: boolean) => void;
   onToggleConnectionsOnly?: (val: boolean) => void;
+  showConnectionsOnlyFilter?: boolean;
   readFilterMode?: ReadFilterMode;
   onReadFilterModeChange?: (mode: ReadFilterMode) => void;
   hiddenReadCount?: number;
@@ -25,8 +26,11 @@ export default function StoryFeedMobileSubHeaderPanel({
   connectionsOnly = true,
   setConnectionsOnly,
   onToggleConnectionsOnly,
+  showConnectionsOnlyFilter = true,
   className = ''
 }: StoryFeedMobileSubHeaderPanelProps) {
+  if (!showConnectionsOnlyFilter) return null;
+
   const handleCheckboxChange = (checked: boolean) => {
     setConnectionsOnly?.(checked);
     onToggleConnectionsOnly?.(checked);

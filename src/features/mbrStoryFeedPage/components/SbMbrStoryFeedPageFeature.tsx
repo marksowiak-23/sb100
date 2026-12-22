@@ -9,7 +9,7 @@ import CenterColumn from './CenterColumn';
 import RightColumn from './RightColumn';
 import { FeedStoryItem } from './MbrStoryFeedStoryPanel';
 import { ReadFilterMode } from './StoryFeedSubHeaderPanel';
-import { taskApi, resolveMediaUrl } from '@/src/services/api';
+import { taskApi, sysConfigApi, resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import PageSeo from '@/src/components/PageSeo';
 import { useCoachMarks } from '@/src/features/coachMarks';
@@ -884,6 +884,47 @@ export default function SbMbrStoryFeedPageFeature({
     };
   }, [loading, allStories.length]);
 
+  const [enableStoryPublicPrivs, setEnableStoryPublicPrivs] = useState<boolean>(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadPublicPrivConfig = async () => {
+      if (isSandbox) {
+        try {
+          const raw = sessionStorage.getItem('sb_sandbox_sys_configs');
+          if (raw) {
+            const list = JSON.parse(raw);
+            if (Array.isArray(list)) {
+              const found = list.find(
+                (c: any) => (c?.configTag || '').toUpperCase() === 'ENABLE_STORY_PUBLIC_PRIVS'
+              );
+              if (!cancelled && found) {
+                setEnableStoryPublicPrivs(String(found.configValue).trim().toLowerCase() === 'true');
+                return;
+              }
+            }
+          }
+        } catch {}
+        if (!cancelled) setEnableStoryPublicPrivs(false);
+        return;
+      }
+
+      try {
+        const cfg = await sysConfigApi.getSysConfigByTag('ENABLE_STORY_PUBLIC_PRIVS');
+        if (!cancelled) {
+          setEnableStoryPublicPrivs(String(cfg?.configValue ?? 'false').trim().toLowerCase() === 'true');
+        }
+      } catch {
+        if (!cancelled) setEnableStoryPublicPrivs(false);
+      }
+    };
+
+    void loadPublicPrivConfig();
+    return () => {
+      cancelled = true;
+    };
+  }, [isSandbox]);
+
   const [connectionsOnly, setConnectionsOnly] = useState<boolean>(() => {
     try {
       const stored = sessionStorage.getItem('sb_feed_connections_only');
@@ -892,6 +933,9 @@ export default function SbMbrStoryFeedPageFeature({
       return true;
     }
   });
+
+  // When ENABLE_STORY_PUBLIC_PRIVS is false, always retrieve stories from connections only
+  const effectiveConnectionsOnly = !enableStoryPublicPrivs ? true : connectionsOnly;
 
   const handleToggleConnectionsOnly = useCallback((val: boolean) => {
     setConnectionsOnly(val);
@@ -902,7 +946,7 @@ export default function SbMbrStoryFeedPageFeature({
 
   // Filtered and sorted stories based on connectionsOnly toggle and readFilterMode
   const { filteredStories, totalReadCount, hiddenReadCount } = useMemo(() => {
-    const baseList = connectionsOnly
+    const baseList = effectiveConnectionsOnly
       ? allStories.filter(story => {
           if (typeof story.isConnection === 'boolean') {
             return story.isConnection;
@@ -950,7 +994,7 @@ export default function SbMbrStoryFeedPageFeature({
       totalReadCount: readCount,
       hiddenReadCount: 0
     };
-  }, [allStories, connectionsOnly, readStoryIds, readFilterMode, pinnedReturnStoryId]);
+  }, [allStories, effectiveConnectionsOnly, readStoryIds, readFilterMode, pinnedReturnStoryId]);
 
   // Sliced top stories based on visibleCount
   const visibleStories = useMemo(() => {
@@ -1053,8 +1097,9 @@ export default function SbMbrStoryFeedPageFeature({
             isDesktop={isDesktop}
             loadMoreSentinelRef={loadMoreSentinelRef}
             readStoryIds={readStoryIds}
-            connectionsOnly={connectionsOnly}
+            connectionsOnly={effectiveConnectionsOnly}
             setConnectionsOnly={handleToggleConnectionsOnly}
+            showConnectionsOnlyFilter={enableStoryPublicPrivs}
             readFilterMode={readFilterMode}
             onReadFilterModeChange={handleReadFilterModeChange}
             hiddenReadCount={hiddenReadCount}

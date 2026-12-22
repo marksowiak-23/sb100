@@ -38,9 +38,9 @@ export interface AuthorTopicHeaderPanelProps {
 }
 
 const FALLBACK_CAROUSEL_IMAGES = [
-  '/carousel_your_story.jpg',
-  '/carousel_shared_memories.jpg',
-  '/carousel_life_book.jpg',
+  '/carousel_your_story.webp',
+  '/carousel_shared_memories.webp',
+  '/carousel_life_book.webp',
 ];
 
 function getTopicCarouselImages(topicKey: string): string[] {
@@ -239,11 +239,22 @@ export default function AuthorTopicHeaderPanel({
 
   const images = useMemo(() => getTopicCarouselImages(descriptor.key), [descriptor.key]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [loadedIndices, setLoadedIndices] = useState<Set<number>>(() => new Set([0]));
 
   // Reset carousel to first slide when switching topics
   useEffect(() => {
     setActiveIndex(0);
+    setLoadedIndices(new Set([0]));
   }, [descriptor.key]);
+
+  useEffect(() => {
+    setLoadedIndices((prev) => {
+      if (prev.has(activeIndex)) return prev;
+      const next = new Set(prev);
+      next.add(activeIndex);
+      return next;
+    });
+  }, [activeIndex]);
 
   // Auto-advance inspiring background carousel every 6 seconds (respects prefers-reduced-motion)
   useEffect(() => {
@@ -265,6 +276,7 @@ export default function AuthorTopicHeaderPanel({
       {/* Background Inspiring Image Carousel */}
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden bg-slate-900/10 dark:bg-slate-950">
         {images.map((src, idx) => {
+          if (!loadedIndices.has(idx)) return null;
           const isCurrent = idx === activeIndex;
           return (
             <img

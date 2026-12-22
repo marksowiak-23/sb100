@@ -558,7 +558,22 @@ export const userManager = {
           keepalive: true,
         }).catch(() => {});
       }
+      // Signal active session replay recorder to stop immediately on logout
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sb-user-logout'));
+      }
       sessionStorage.clear();
+      // Clear user-specific cached PII / history from localStorage on shared devices
+      try {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('sb_remember_when_') || k.startsWith('sb_user_location') || k.startsWith('sb_member_'))) {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+      } catch {}
       if (isSim) {
         setAdminImpersonationInfo(null);
       }

@@ -49,7 +49,7 @@ const FOLDERS: MailFolderMeta[] = [
   { id: 'trash', label: 'Trash', description: 'Deleted messages you can restore or remove permanently.', Icon: Trash2 },
 ];
 
-export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => {
+export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox, onClickBack }) => {
   const storedMbr = userManager.getStoredMember();
   const selfMbrId = storedMbr?.mbrId || 'm-self';
   const selfName =
@@ -90,6 +90,7 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
   const [composeInitialRecipients, setComposeInitialRecipients] = useState<ConnectableMember[]>([]);
   const [composeInitialSubject, setComposeInitialSubject] = useState('');
   const [sending, setSending] = useState(false);
+  const composeReturnTabRef = useRef<string | null>(null);
 
   const [replyMode, setReplyMode] = useState<'reply' | 'replyAll' | null>(null);
   const [replyBody, setReplyBody] = useState('');
@@ -105,10 +106,71 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
   };
 
   const openCompose = () => {
+    composeReturnTabRef.current = null;
     setComposeInitialRecipients([]);
     setComposeInitialSubject('');
     setComposeOpen(true);
   };
+
+  const navigateBackIfLaunchedExternally = useCallback(() => {
+    const returnTarget = composeReturnTabRef.current;
+    composeReturnTabRef.current = null;
+    if (!returnTarget) return;
+    if (returnTarget === '__back__' && onClickBack) {
+      onClickBack();
+    } else {
+      window.dispatchEvent(new CustomEvent('navigate-tab', { detail: { tab: returnTarget } }));
+    }
+  }, [onClickBack]);
+
+  const handleComposeClose = useCallback(() => {
+    setComposeOpen(false);
+    navigateBackIfLaunchedExternally();
+  }, [navigateBackIfLaunchedExternally]);
+
+  // Auto-open Compose modal pre-filled with a recipient when navigated from a Connection Card's Message action
+  useEffect(() => {
+    type PendingComposePayload = ConnectableMember & { returnTab?: string };
+    const consumePendingComposeRecipient = (recipient?: PendingComposePayload | null) => {
+      let target: PendingComposePayload | null = recipient || null;
+      if (!target) {
+        try {
+          const raw = sessionStorage.getItem('sb_mail_compose_recipient');
+          if (raw) {
+            target = JSON.parse(raw);
+          }
+        } catch {}
+      }
+      if (target && target.mbrId) {
+        try {
+          sessionStorage.removeItem('sb_mail_compose_recipient');
+        } catch {}
+        composeReturnTabRef.current = target.returnTab || '__back__';
+        setActiveFolder('inbox');
+        setSelectedMessage(null);
+        setThreadMessages([]);
+        setReplyMode(null);
+        setComposeInitialRecipients([
+          {
+            mbrId: target.mbrId,
+            displayName: target.displayName || 'BackStory Member',
+            profilePic: target.profilePic || null,
+          },
+        ]);
+        setComposeInitialSubject('');
+        setComposeOpen(true);
+      }
+    };
+
+    consumePendingComposeRecipient();
+
+    const handleOpenMailCompose = (event: Event) => {
+      const detail = (event as CustomEvent<PendingComposePayload>).detail;
+      consumePendingComposeRecipient(detail);
+    };
+    window.addEventListener('open-mail-compose', handleOpenMailCompose);
+    return () => window.removeEventListener('open-mail-compose', handleOpenMailCompose);
+  }, []);
 
   const handleSelectFolder = (folder: MailFolder) => {
     setActiveFolder(folder);
@@ -126,24 +188,13 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
         return;
       }
       try {
-        const [outgoing, incoming, allMembers] = await Promise.all([
-          taskApi.getMemberConnections({ mbrId: selfMbrId, limit: 200 }),
-          taskApi.getMemberConnections({ connectedMbrId: selfMbrId, limit: 200 }),
-          taskApi.getMembers(),
-        ]);
-        const connectedIds = new Set<string>();
-        for (const c of outgoing || []) {
-          if (c.mbrConnectionMbrId && c.mbrConnectionMbrId !== selfMbrId) {
-            connectedIds.add(c.mbrConnectionMbrId);
-          }
-        }
-        for (const c of incoming || []) {
-          if (c.mbrId && c.mbrId !== selfMbrId) {
-            connectedIds.add(c.mbrId);
-          }
-        }
-        const mbrList = (allMembers || [])
-          .filter((m) => connectedIds.has(m.mbrId))
+        const connectedMembers = await taskApi.getMembers({
+          viewer_mbr_id: selfMbrId,
+          connected_only: true,
+          limit: 200,
+        });
+        const mbrList = (connectedMembers || [])
+          .filter((m) => m.mbrId && m.mbrId !== selfMbrId)
           .map((m) => ({
             mbrId: m.mbrId,
             displayName:
@@ -371,6 +422,10 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
       }
       setComposeOpen(false);
       broadcastMailUpdated();
+      if (composeReturnTabRef.current) {
+        navigateBackIfLaunchedExternally();
+        return;
+      }
       notify(
         'success',
         `Message sent to ${payload.recipientMbrIds.length} member${payload.recipientMbrIds.length > 1 ? 's' : ''}`
@@ -615,7 +670,7 @@ export const MbrMailFeature: React.FC<MbrMailFeatureProps> = ({ isSandbox }) => 
         initialRecipients={composeInitialRecipients}
         initialSubject={composeInitialSubject}
         sending={sending}
-        onClose={() => setComposeOpen(false)}
+        onClose={handleComposeClose}
         onSend={handleComposeSend}
       />
 

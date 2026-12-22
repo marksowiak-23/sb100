@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { adminDbApi } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import { generateAdminDbPdf } from '../utils/generateAdminDbPdf';
 
 // Definition of a table field
 interface TableField {
@@ -2347,7 +2346,8 @@ export default function AdminDb({ isSandbox }: AdminDbProps) {
     setFormData((prev) => ({ ...prev, [fieldName]: value }));
   };
 
-  const handlePrintPdf = () => {
+  const handlePrintPdf = async () => {
+    const { generateAdminDbPdf } = await import('../utils/generateAdminDbPdf');
     generateAdminDbPdf({
       table: selectedTable,
       data: filteredData,

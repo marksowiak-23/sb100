@@ -21,6 +21,7 @@ interface CenterColumnProps {
   readStoryIds?: Set<string>;
   connectionsOnly?: boolean;
   setConnectionsOnly?: (val: boolean) => void;
+  showConnectionsOnlyFilter?: boolean;
   readFilterMode?: ReadFilterMode;
   onReadFilterModeChange?: (mode: ReadFilterMode) => void;
   hiddenReadCount?: number;
@@ -42,6 +43,7 @@ export default function CenterColumn({
   readStoryIds,
   connectionsOnly = true,
   setConnectionsOnly,
+  showConnectionsOnlyFilter = true,
   readFilterMode = 'move_to_end',
   onReadFilterModeChange,
   hiddenReadCount = 0,
@@ -67,6 +69,7 @@ export default function CenterColumn({
             storiesCount={stories.length}
             connectionsOnly={connectionsOnly}
             setConnectionsOnly={setConnectionsOnly}
+            showConnectionsOnlyFilter={showConnectionsOnlyFilter}
             readFilterMode={readFilterMode}
             onReadFilterModeChange={onReadFilterModeChange}
             hiddenReadCount={hiddenReadCount}
@@ -77,6 +80,7 @@ export default function CenterColumn({
             storiesCount={stories.length}
             connectionsOnly={connectionsOnly}
             setConnectionsOnly={setConnectionsOnly}
+            showConnectionsOnlyFilter={showConnectionsOnlyFilter}
             readFilterMode={readFilterMode}
             onReadFilterModeChange={onReadFilterModeChange}
             hiddenReadCount={hiddenReadCount}
@@ -122,7 +126,7 @@ export default function CenterColumn({
               {connectionsOnly ? 'No Connected Stories Found' : 'No Published Stories Yet'}
             </h3>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              {connectionsOnly
+              {connectionsOnly && showConnectionsOnlyFilter
                 ? 'No published stories found from members in your connections. Uncheck "My Connections Only" to explore all available stories.'
                 : 'When members in your connections publish new chapters and grant viewing privileges for your circle, their stories will appear here.'}
             </p>

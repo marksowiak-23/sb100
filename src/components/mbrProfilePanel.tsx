@@ -881,7 +881,7 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
       {
         mbrMediaId: 'f2',
         mbrId: profile?.mbrId || 'mbr-1',
-        mbrMediaPath: '/storybook_family_sharing.jpg',
+        mbrMediaPath: '/storybook_family_sharing.webp',
         mbrMediaOriginalFilename: 'Family_Harbor_1965.jpg',
         mbrMediaDescription: 'Sunday mornings near the harbor in Coos Bay',
         mbrMediaCategoryCd: 'Profile'
@@ -889,7 +889,7 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
       {
         mbrMediaId: 'f3',
         mbrId: profile?.mbrId || 'mbr-1',
-        mbrMediaPath: '/carousel_shared_history.jpg',
+        mbrMediaPath: '/carousel_shared_history.webp',
         mbrMediaOriginalFilename: 'Oregon_Coastline.jpg',
         mbrMediaDescription: 'Walking along the coastal headlands',
         mbrMediaCategoryCd: 'Profile'
@@ -897,7 +897,7 @@ When Harold died the summer Eleanor turned twelve, she began writing. Not becaus
       {
         mbrMediaId: 'f4',
         mbrId: profile?.mbrId || 'mbr-1',
-        mbrMediaPath: '/storybook_friends_connection.jpg',
+        mbrMediaPath: '/storybook_friends_connection.webp',
         mbrMediaOriginalFilename: 'Teaching_Classroom.jpg',
         mbrMediaDescription: 'Teaching years at Lincoln Elementary School',
         mbrMediaCategoryCd: 'Profile'

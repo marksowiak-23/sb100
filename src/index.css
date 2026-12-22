@@ -1,6 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *, [data-theme="Dark"], [data-theme="Dark"] *, [data-theme="Rustic"], [data-theme="Rustic"] *, [data-theme="Luxury"], [data-theme="Luxury"] *, [data-theme="Tech"], [data-theme="Tech"] *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -54,10 +53,14 @@ html[data-theme="Tech"] button:focus-visible {
 
 /* Prevent iOS Safari auto-zoom on form controls < 16px on mobile screens */
 @media (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.compact-chat-input),
   select,
-  textarea {
+  textarea:not(.compact-chat-input) {
     font-size: 16px !important;
+  }
+  .compact-chat-input {
+    font-size: 13px !important;
+    line-height: 1.35 !important;
   }
 }
 

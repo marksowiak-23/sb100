@@ -147,8 +147,10 @@ export default function AboutModelPanel({ isOpen, onClose }: AboutModelPanelProp
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-md group">
                 <div className="relative h-44 sm:h-52 w-full overflow-hidden bg-slate-900">
                   <img
-                    src="/backstory_splash_collage.jpg"
+                    src="/backstory_splash_collage.webp"
                     alt="BackStory Community Collage"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out opacity-90"
                   />
                   {/* Visual Gradients */}

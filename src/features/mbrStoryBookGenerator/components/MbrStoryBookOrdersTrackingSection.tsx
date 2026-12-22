@@ -243,8 +243,9 @@ export function MbrStoryBookOrdersTrackingSection({
                   {ord.trackingNumber && (
                     <a
                       href={
-                        ord.trackingUrl ||
-                        `https://tools.usps.com/go/TrackConfirmAction?tLabels=${ord.trackingNumber}`
+                        ord.trackingUrl && /^https?:\/\//i.test(ord.trackingUrl)
+                          ? ord.trackingUrl
+                          : `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(ord.trackingNumber)}`
                       }
                       target="_blank"
                       rel="noopener noreferrer"

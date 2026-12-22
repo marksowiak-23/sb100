@@ -74,22 +74,25 @@ export const PanelProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     void refreshPanels();
 
+    let lastVisibilityRefresh = Date.now();
     const handleRefresh = () => {
+      lastVisibilityRefresh = Date.now();
       void refreshPanels();
     };
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && Date.now() - lastVisibilityRefresh >= 15_000) {
+        lastVisibilityRefresh = Date.now();
         void refreshPanels();
       }
     };
 
     window.addEventListener('panels-updated', handleRefresh);
     window.addEventListener('user-switched', handleRefresh);
-    window.addEventListener('focus', handleRefresh);
     document.addEventListener('visibilitychange', handleVisibility);
 
     const pollInterval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
+        lastVisibilityRefresh = Date.now();
         void refreshPanels();
       }
     }, 60_000);
@@ -97,7 +100,6 @@ export const PanelProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       window.removeEventListener('panels-updated', handleRefresh);
       window.removeEventListener('user-switched', handleRefresh);
-      window.removeEventListener('focus', handleRefresh);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(pollInterval);
     };

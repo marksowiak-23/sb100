@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Briefcase, Shield, BookOpen, X, Check, Users } from 'lucide-react';
+import { MapPin, Briefcase, Shield, BookOpen, X, Check, Users, MoreVertical, Mail } from 'lucide-react';
 import { UnifiedGroupOption, MemberConnectionItem } from '../types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { resolveMediaUrl } from '@/src/services/api';
@@ -30,6 +30,69 @@ const MemberConnectionCard = React.memo(function MemberConnectionCard({
 
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
   const [draftGrpId, setDraftGrpId] = useState<string>(item.selectedGrpId || '');
+  const [isDotMenuOpen, setIsDotMenuOpen] = useState(false);
+  const [dotMenuPos, setDotMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const dotButtonRef = useRef<HTMLButtonElement>(null);
+  const dotMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isDotMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        dotMenuRef.current &&
+        !dotMenuRef.current.contains(target) &&
+        dotButtonRef.current &&
+        !dotButtonRef.current.contains(target)
+      ) {
+        setIsDotMenuOpen(false);
+      }
+    };
+    const handleCloseOnScrollOrResize = () => setIsDotMenuOpen(false);
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('scroll', handleCloseOnScrollOrResize, true);
+    window.addEventListener('resize', handleCloseOnScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('scroll', handleCloseOnScrollOrResize, true);
+      window.removeEventListener('resize', handleCloseOnScrollOrResize);
+    };
+  }, [isDotMenuOpen]);
+
+  const handleToggleDotMenu = () => {
+    if (isDotMenuOpen) {
+      setIsDotMenuOpen(false);
+      return;
+    }
+    const rect = dotButtonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const menuWidth = 216;
+      const estimatedHeight = 96;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const top =
+        spaceBelow < estimatedHeight + 12
+          ? Math.max(8, rect.top - estimatedHeight - 6)
+          : rect.bottom + 6;
+      const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+      setDotMenuPos({ top, left });
+    }
+    setIsDotMenuOpen(true);
+  };
+
+  const handleMessageMember = () => {
+    setIsDotMenuOpen(false);
+    const recipientPayload = {
+      mbrId: m.mbrId,
+      displayName: fullName,
+      profilePic: m.mbrProfilePic || null,
+      returnTab: 'mbrConnectionPage',
+    };
+    try {
+      sessionStorage.setItem('sb_mail_compose_recipient', JSON.stringify(recipientPayload));
+    } catch {}
+    window.dispatchEvent(new CustomEvent('open-mail-compose', { detail: recipientPayload }));
+    window.dispatchEvent(new CustomEvent('navigate-tab', { detail: { tab: 'mbrMailPage' } }));
+  };
 
   const nonPublicGroups = useMemo(
     () => groups.filter((g) => (g.grpName || '').trim().toLowerCase() !== 'public'),
@@ -130,6 +193,24 @@ const MemberConnectionCard = React.memo(function MemberConnectionCard({
               </p>
             )}
           </div>
+
+          {/* Upper-Right 3-Dot Actions Menu -> Privacy Setting/Group & Message */}
+          <button
+            ref={dotButtonRef}
+            type="button"
+            onClick={handleToggleDotMenu}
+            title={`More actions for ${fullName}`}
+            aria-label={`More actions for ${fullName}`}
+            aria-haspopup="menu"
+            aria-expanded={isDotMenuOpen}
+            className={`inline-flex items-center justify-center w-8 h-8 p-0 -mt-0.5 -mr-1 rounded-xl border transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95 shrink-0 ${
+              isDotMenuOpen
+                ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
+                : 'bg-slate-50/90 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <MoreVertical className="w-4 h-4 shrink-0" />
+          </button>
         </div>
 
         {/* Styled Action Footer */}
@@ -137,7 +218,7 @@ const MemberConnectionCard = React.memo(function MemberConnectionCard({
           <div className="text-[11px] font-serif text-slate-500 dark:text-slate-400 truncate">
             {currentGroup ? (
               <span>
-                Circle: <strong className="font-semibold text-slate-700 dark:text-slate-200">{currentGroup.grpName}</strong>
+                Group: <strong className="font-semibold text-slate-700 dark:text-slate-200">{currentGroup.grpName}</strong>
               </span>
             ) : (
               <span className="italic text-slate-400">No group assigned</span>
@@ -145,17 +226,6 @@ const MemberConnectionCard = React.memo(function MemberConnectionCard({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Security / Privacy Icon Button -> Open Non-Public Group Assignment Dialog */}
-            <button
-              type="button"
-              onClick={handleOpenGroupModal}
-              title={`Change privacy group for ${fullName}`}
-              aria-label={`Change privacy group for ${fullName}`}
-              className="inline-flex items-center justify-center w-9 h-9 p-0 sm:w-8 sm:h-8 sm:p-0 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70 transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95"
-            >
-              <Shield className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
-            </button>
-
             {/* Story Book Icon Button -> Navigate to Member's BackStory */}
             <button
               type="button"
@@ -170,6 +240,44 @@ const MemberConnectionCard = React.memo(function MemberConnectionCard({
           </div>
         </div>
       </div>
+
+      {/* Portaled 3-Dot Action Menu (prevents clipping by card overflow-hidden) */}
+      {isDotMenuOpen &&
+        dotMenuPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={dotMenuRef}
+            role="menu"
+            aria-label={`Actions for ${fullName}`}
+            style={{ top: dotMenuPos.top, left: dotMenuPos.left }}
+            className="fixed z-50 w-54 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 overflow-hidden"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsDotMenuOpen(false);
+                handleOpenGroupModal();
+              }}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-serif font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer"
+            >
+              <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>Privacy Setting / Group</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleMessageMember}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-serif font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-50/80 dark:hover:bg-amber-950/40 hover:text-amber-800 dark:hover:text-amber-300 transition-colors cursor-pointer"
+            >
+              <Mail className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+              <span>Message</span>
+            </button>
+          </div>,
+          document.body
+        )}
 
       {/* Group / Privacy Selection Modal Dialog */}
       {isGroupModalOpen &&
@@ -199,7 +307,7 @@ const MemberConnectionCard = React.memo(function MemberConnectionCard({
                       Connection Group
                     </h3>
                     <p className="text-xs font-serif text-slate-500 dark:text-slate-400 truncate">
-                      Choose a private circle for {fullName}
+                      Choose a private group for {fullName}
                     </p>
                   </div>
                 </div>

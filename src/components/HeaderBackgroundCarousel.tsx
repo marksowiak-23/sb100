@@ -14,9 +14,9 @@ export interface HeaderBackgroundCarouselProps {
 }
 
 const FALLBACK_IMAGES = [
-  '/carousel_your_story.jpg',
-  '/carousel_shared_memories.jpg',
-  '/carousel_life_book.jpg',
+  '/carousel_your_story.webp',
+  '/carousel_shared_memories.webp',
+  '/carousel_life_book.webp',
 ];
 
 export default function HeaderBackgroundCarousel({
@@ -27,10 +27,21 @@ export default function HeaderBackgroundCarousel({
 }: HeaderBackgroundCarouselProps) {
   const slides = images.length > 0 ? images : FALLBACK_IMAGES;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [loadedIndices, setLoadedIndices] = useState<Set<number>>(() => new Set([0]));
 
   useEffect(() => {
     setActiveIndex(0);
+    setLoadedIndices(new Set([0]));
   }, [slides.join('|')]);
+
+  useEffect(() => {
+    setLoadedIndices((prev) => {
+      if (prev.has(activeIndex)) return prev;
+      const next = new Set(prev);
+      next.add(activeIndex);
+      return next;
+    });
+  }, [activeIndex]);
 
   useEffect(() => {
     if (slides.length <= 1) return;
@@ -50,6 +61,7 @@ export default function HeaderBackgroundCarousel({
       {/* Background Inspiring Image Carousel */}
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden bg-slate-900/10 dark:bg-slate-950">
         {slides.map((src, idx) => {
+          if (!loadedIndices.has(idx)) return null;
           const isCurrent = idx === activeIndex;
           return (
             <img
@@ -57,6 +69,7 @@ export default function HeaderBackgroundCarousel({
               src={src}
               alt=""
               aria-hidden="true"
+              decoding="async"
               onError={(e) => {
                 const img = e.currentTarget;
                 const fallback = FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length];

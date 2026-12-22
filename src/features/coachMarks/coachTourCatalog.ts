@@ -23,7 +23,23 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Top Menu · Author',
         title: 'Write in Your Author Studio',
         description:
-          'Click Author anytime to write and organize your life chapters across 22 topics with StoryMate AI, AI Voice narration, and AI Photo Studio.',
+          'Open Author anytime to write and organize your life chapters across 22 topics and Info Cards with StoryMate AI, AI Voice narration, and AI Photo Studio.',
+        placement: 'bottom'
+      },
+      {
+        targetId: 'nav-photos',
+        badge: 'Top Menu · My Photos',
+        title: 'Curate & Share Photo Albums',
+        description:
+          'Organize cherished family photographs into albums, browse All Photos, and share albums with friends and family using the Privacy Shield icon.',
+        placement: 'bottom'
+      },
+      {
+        targetId: 'nav-book',
+        badge: 'Top Menu · Book Studio',
+        title: 'Turn Stories into a Printed Book',
+        description:
+          'Curate your published stories and Info Card grids into a professionally typeset hardcover or paperback heirloom book, or download a print-ready PDF.',
         placement: 'bottom'
       },
       {
@@ -31,7 +47,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Top Menu · Connections',
         title: 'Build Your Personal Circle',
         description:
-          'Manage your Connections, organize family and friends into sharing Groups, and respond to incoming connection invitations.',
+          'Manage your Connections, organize family and friends into sharing Groups, invite loved ones via Email, and respond to incoming invitations.',
         placement: 'bottom'
       },
       {
@@ -47,23 +63,31 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Top Menu · Activity',
         title: 'Messaging & Notifications',
         description:
-          'Check direct messages from loved ones and stay up to date when connections accept invites or publish new stories.',
+          'Send direct messages to connected members and stay up to date when friends accept invites, comment on chapters, or publish new stories.',
         placement: 'bottom'
       },
       {
         targetId: 'nav-me',
         badge: 'Top Menu · Me',
-        title: 'Your Profile, Account, Preferences & Privacy',
+        title: 'Profile, Account, Security & Privacy',
         description:
-          'Open the Me menu to update My Profile, check My Account & Credits, customize My Preferences (theme, text size, tours), or audit My Privacy.',
+          'Open the Me menu to manage My Profile, My Account & Credits, My Security (MFA & Password), My Preferences, My Story Privacy, and Help.',
         placement: 'bottom'
       },
       {
         targetId: 'home-getting-started',
         badge: 'Quick Start',
-        title: 'Track Your 5 Onboarding Steps',
+        title: 'Track Your Onboarding Steps',
         description:
-          'Follow this interactive checklist to complete your profile, choose your StoryMate AI co-writer, publish your first story, and invite loved ones.',
+          'Follow this interactive checklist to complete your profile, pick your StoryMate AI co-writer, publish your first story, and invite loved ones.',
+        placement: 'bottom'
+      },
+      {
+        targetId: 'home-nav-intro',
+        badge: 'Site Guide',
+        title: 'Quick Navigation Overview',
+        description:
+          'Use this compact guide whenever you want a quick reminder of what each main BackStory area does—collapse or hide it anytime.',
         placement: 'bottom'
       },
       {
@@ -73,6 +97,14 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         description:
           'Explore "Did You Know?" and "Remember When" flashcards tailored to your hometown, era, and milestones—click any prompt to start a story.',
         placement: 'top'
+      },
+      {
+        targetId: 'home-help-center',
+        badge: 'Help & Support',
+        title: 'Help Center & AI Help Chatbot',
+        description:
+          'Have a question? Open the Help Center anytime to browse up-to-date FAQs, chat with our interactive Help Assistant, or submit a support ticket.',
+        placement: 'left'
       },
       {
         targetId: 'home-early-adopter',
@@ -94,7 +126,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: '22 Life Topics',
         title: 'Navigate Your Story Index',
         description:
-          'Choose from 22 organized life chapters—Family, Residencies, Trips, Career, Childhood, and more—or launch the Book Studio & Photo Book.',
+          'Switch between 22 organized life topics—Family, Residencies, Trips, Career, Childhood, and Custom Topics—plus structured Info Card grids for your key milestones.',
         placement: 'right'
       },
       {
@@ -110,7 +142,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Story Editor',
         title: 'Write, Collaborate & Publish',
         description:
-          'Draft directly or chat with StoryMate AI to shape your memories, choose photo layouts, set fine-grained sharing privacy, and publish to your BackStory.',
+          'Draft directly or chat with StoryMate AI to shape your memories, add photos, print a Story PDF, adjust sharing via the Privacy Shield icon, and publish when ready.',
         placement: 'top'
       },
       {
@@ -118,7 +150,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'AI Voice',
         title: 'Narrate Stories in Your Own Voice',
         description:
-          'Clone your voice (free to set up and sample) so family and friends can listen to your life stories narrated aloud.',
+          'Clone your voice (free to enroll and sample) so family and friends can listen to your published life stories narrated aloud.',
         placement: 'left'
       },
       {
@@ -141,7 +173,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Smart Filters',
         title: 'Filter Your Story Feed',
         description:
-          'Toggle between "My Connections Only" and all shared stories, or control how stories you\'ve already read are organized.',
+          'Toggle between "My Connections Only" and all shared stories, or control whether stories you\'ve already read stay in place, move to the end, or hide.',
         placement: 'bottom'
       },
       {
@@ -164,7 +196,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Your Circle',
         title: 'Manage Connections, Groups & Invites',
         description:
-          'Switch between your Connections directory, custom sharing Groups (Family, Friends, Colleagues), incoming Invitations, and pending outgoing Requests.',
+          'Switch between your Connections directory, sharing Groups (Family, Friends, Colleagues), incoming Invitations, pending Requests, and Email Invites.',
         placement: 'right'
       },
       {
@@ -172,15 +204,15 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Member Search',
         title: 'Find & Filter BackStory Members',
         description:
-          'Search by name or location, refresh your proximity filter, or toggle "My Connections Only" to explore either your circle or the wider BackStory community.',
+          'Search by name, city, school, or workplace, refresh proximity sorting, or toggle "My Connections Only" to explore your circle or the wider community.',
         placement: 'bottom'
       },
       {
         targetId: 'connections-results',
-        badge: 'Connect & Read',
-        title: 'Invite Loved Ones & Read Their Stories',
+        badge: 'Connect, Group & Message',
+        title: 'Manage Each Connection Card',
         description:
-          'Send connection invitations to family and friends, see which group they belong to, or open their profile to read their published chapters.',
+          'Click BackStory on any card to read their published chapters, or open the 3-dot menu (⋮) in the upper-right corner to update their Privacy Setting / Group or send a direct Message.',
         placement: 'top'
       }
     ]
@@ -193,9 +225,9 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
       {
         targetId: 'profile-nav',
         badge: 'Profile Sections',
-        title: 'Manage Profile, Display, Legacy & Voice',
+        title: 'Profile, Display, Legacy & Voice',
         description:
-          'Switch between your core bio details, public Display Settings, trusted Legacy Contacts, and personal AI Voice cloning.',
+          'Switch between your core Bio details, public Display Settings, trusted Legacy Contacts, and personal AI Voice cloning. (Email, MFA & Password live in My Security under the Me menu.)',
         placement: 'right'
       },
       {
@@ -211,7 +243,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Life Details',
         title: 'Personalize Your BackStory Profile',
         description:
-          'Your name, birth date, and hometown personalize your daily memory sparks and introduce your life story to family and friends.',
+          'Your name, birth date, hometown, and bio personalize your daily memory sparks and introduce your life story to family and friends.',
         placement: 'top'
       }
     ]
@@ -224,9 +256,9 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
       {
         targetId: 'account-nav',
         badge: 'Credit Pools',
-        title: 'Switch Between Story, Voice & Image Credits',
+        title: 'Story, Voice & Image Credits',
         description:
-          'Manage separate credit balances for AI Story Co-Writing & PDFs, AI Voice Narration, and 2K AI Story Photos.',
+          'Manage separate credit balances and usage history for AI Story Co-Writing & PDFs, AI Voice Narration, and 2K AI Story Photos.',
         placement: 'right'
       },
       {
@@ -234,7 +266,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Live Balance',
         title: 'Track Your Available Credits',
         description:
-          'Your current balance and account status update immediately after every top-up or AI generation.',
+          'Your current balance and account status update immediately after every top-up, AI generation, or book PDF export.',
         placement: 'right'
       },
       {
@@ -242,7 +274,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Instant Top-Up',
         title: 'Choose a Credit Package Anytime',
         description:
-          'Select any package to add credits securely via Stripe checkout—your credits never expire.',
+          'Select any package to add credits securely via Stripe (Cards, Apple Pay, Google Pay, or Link)—your credits never expire.',
         placement: 'top'
       }
     ]
@@ -254,10 +286,10 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
     steps: [
       {
         targetId: 'preferences-nav',
-        badge: 'Personalization',
-        title: 'StoryMate Persona & Workspace Settings',
+        badge: '3 Personalization Areas',
+        title: 'StoryMate, Workspace & Notifications',
         description:
-          'Switch between choosing your AI StoryMate co-writer style and customizing your application theme, reading text size, and cards.',
+          'Switch between My Story Mate (AI co-writer persona), My Workspace (theme, reading text size, sound effects, cards & tours), and My Notifications (email & in-app alerts).',
         placement: 'right'
       },
       {
@@ -265,7 +297,7 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
         badge: 'Auto-Saved',
         title: 'Tailor BackStory to Your Comfort',
         description:
-          'Pick a writing persona, switch color themes, enlarge reading text size, or replay guided tours anytime—every change saves automatically.',
+          'Every preference saves automatically—switch color themes, enlarge reading text size, toggle home page cards, or replay guided tours anytime.',
         placement: 'top'
       }
     ]
@@ -273,23 +305,77 @@ export const COACH_TOUR_CATALOG: Record<CoachTourId, CoachTourDefinition> = {
 
   privacy_tour: {
     id: 'privacy_tour',
-    name: 'My Privacy Tour',
+    name: 'My Story Privacy Tour',
     steps: [
       {
         targetId: 'privacy-tabs',
         badge: '3 Audit Views',
         title: 'Inspect Story Access Three Ways',
         description:
-          'Review who can view or comment on your stories organized By Group (Family, Friends, etc.), By Member, or By Story.',
-        placement: 'bottom'
+          'Switch between By Group (Family, Friends, etc.), By Member, or By Story to audit exactly who can view or comment on your published chapters.',
+        placement: 'right'
       },
       {
         targetId: 'privacy-content',
-        badge: 'Fine-Grained Control',
-        title: 'Adjust Permissions Anytime',
+        badge: 'Privacy Shield Control',
+        title: 'Look for the Privacy Shield Icon',
         description:
-          'Click any story entry to update View, View & Comment, or No Access privileges on the spot, or download a PDF access summary.',
+          'Click the Privacy Shield icon on any group, member, or story to change View, View & Comment, or No Access permissions immediately, or print a PDF access summary.',
         placement: 'top'
+      }
+    ]
+  },
+
+  book_studio_tour: {
+    id: 'book_studio_tour',
+    name: 'Book Studio Tour',
+    steps: [
+      {
+        targetId: 'book-studio-menu',
+        badge: 'Manage my Book',
+        title: 'Configure, Order & Track Your Book',
+        description:
+          'Use the Manage my Book menu to move between the Overview, Configure Book (Stories, Info Cards, Cover, Front/Back Matter, Trim Size), Order & Ship Book, and Order Tracking.',
+        placement: 'right'
+      },
+      {
+        targetId: 'book-studio-main',
+        badge: 'Heirloom Publishing',
+        title: 'Curate Published Stories & Info Cards',
+        description:
+          'Only Published stories appear for printing. Include Info Card summary grids by topic or as an Appendix, preview your cover & chapters live, download a PDF, or print & ship via Lulu Direct.',
+        placement: 'top'
+      }
+    ]
+  },
+
+  photobook_tour: {
+    id: 'photobook_tour',
+    name: 'Photo Book Tour',
+    steps: [
+      {
+        targetId: 'photobook-menu',
+        badge: 'Albums & Library',
+        title: 'Browse Albums or All Photographs',
+        description:
+          'Switch between your curated Photo Albums and All Photographs, create new albums, or upload memories directly from your phone or computer.',
+        placement: 'right'
+      },
+      {
+        targetId: 'photobook-share-banner',
+        badge: 'Album Sharing',
+        title: 'Share Albums with Friends & Family',
+        description:
+          'Look for the Privacy Shield icon on any album (or inside an album\'s 3-dot menu) to choose exactly which groups or connections can view your photos.',
+        placement: 'bottom'
+      },
+      {
+        targetId: 'photobook-search',
+        badge: 'Quick Search',
+        title: 'Find Any Album or Photo Fast',
+        description:
+          'Filter your albums and photographs instantly by title or caption to locate cherished moments in seconds.',
+        placement: 'bottom'
       }
     ]
   }

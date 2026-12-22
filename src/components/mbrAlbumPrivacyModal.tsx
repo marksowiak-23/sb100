@@ -288,7 +288,7 @@ export default function MbrAlbumPrivacyModal({
       if (!isSandbox) {
         const [connsRes, membersRes, privsRes] = await Promise.allSettled([
           taskApi.getMemberConnections({ mbrId: currentMbrId }),
-          taskApi.getMembers({ limit: 300 }),
+          taskApi.getMembers({ viewer_mbr_id: currentMbrId, connected_only: true, limit: 250 }),
           effectiveAlbumId && !effectiveAlbumId.startsWith('temp_') && !effectiveAlbumId.startsWith('alb_')
             ? taskApi.getMemberAlbumConnectionPrivs({ albumId: effectiveAlbumId })
             : Promise.resolve([])

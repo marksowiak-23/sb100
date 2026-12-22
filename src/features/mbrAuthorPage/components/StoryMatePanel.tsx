@@ -1007,7 +1007,7 @@ export default function StoryMatePanel({
 
     if (!cleanedBase) {
       const compiledNotes = [...userMessages.map((m) => m.text), cleanNote].filter(Boolean).join(' ');
-      return `${storyTitle ? `${storyTitle} — ` : ''}${compiledNotes || 'Looking back on this memorable chapter of my life'}, the vivid sights, sounds, and emotions of those days remain etched in my heart. Every moment from that season helped shape the person I became and the story I carry forward today.`;
+      return `${compiledNotes || 'Looking back on this memorable chapter of my life'}, the vivid sights, sounds, and emotions of those days remain etched in my heart. Every moment from that season helped shape the person I became and the story I carry forward today.`;
     }
 
     const sentences = cleanedBase
@@ -1015,8 +1015,10 @@ export default function StoryMatePanel({
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const hasMeaningfulTitle =
+      !!storyTitle?.trim() && !/^new\b.*\bstory$/i.test(storyTitle.trim());
     const openers = [
-      `When I look back on ${storyTitle ? `"${storyTitle}"` : 'this unforgettable chapter of my life'}, one memory rises above the rest.`,
+      `When I look back on ${hasMeaningfulTitle ? `"${storyTitle!.trim()}"` : 'this unforgettable chapter of my life'}, one memory rises above the rest.`,
       `There are certain seasons of life that stay with you forever, and for me, this story is right at the heart of them.`,
       `Every time I revisit these memories, I am struck by how vividly the details come rushing back.`
     ];

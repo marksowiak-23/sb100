@@ -728,7 +728,7 @@ export default function HelpChatbotDrawer({
               >
                 <textarea
                   ref={inputRef}
-                  rows={1}
+                  rows={2}
                   maxLength={MAX_MESSAGE_LENGTH}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -739,7 +739,7 @@ export default function HelpChatbotDrawer({
                     }
                   }}
                   placeholder="Ask a question about BackStory..."
-                  className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 outline-none focus:border-blue-500 focus:bg-white resize-none max-h-24"
+                  className="compact-chat-input flex-1 text-xs leading-snug px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 outline-none focus:border-blue-500 focus:bg-white resize-none min-h-[44px] max-h-28"
                 />
                 <button
                   type="submit"

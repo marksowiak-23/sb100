@@ -17,7 +17,9 @@ export default function RightColumn({ onNavigate }: RightColumnProps) {
   return (
     <div className="space-y-8 flex flex-col justify-between h-full relative">
       <SponsorsPanel />
-      <HelpCenterPanel onNavigate={onNavigate} />
+      <div data-coach-mark="home-help-center">
+        <HelpCenterPanel onNavigate={onNavigate} />
+      </div>
       <LinksPanel />
       <AdminComponentTag name="RightColumn" />
     </div>

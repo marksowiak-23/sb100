@@ -10,7 +10,6 @@ import { taskApi, User as ApiUser } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { SANDBOX_USERS } from '../constants/mockUsers';
 import { matchUser } from '../utils/search';
-import { generateAccountLookupPdf } from '../utils/generateAccountLookupPdf';
 import UserCard from './UserCard';
 
 interface AccountLookupProps {
@@ -83,10 +82,11 @@ export default function AccountLookup({ isSandbox, setActiveTab, onSwitchUser }:
     handleSearchUsers();
   }, [isSandbox]);
 
-  const handlePrintPdf = () => {
+  const handlePrintPdf = async () => {
     if (searchUsersResults.length === 0) return;
     setGeneratingPdf(true);
     try {
+      const { generateAccountLookupPdf } = await import('../utils/generateAccountLookupPdf');
       generateAccountLookupPdf({
         users: searchUsersResults,
         searchQuery: searchEmail.trim(),

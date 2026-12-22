@@ -7,13 +7,14 @@ import React from 'react';
 import { BookOpen, Printer, Package } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import HeaderBackgroundCarousel from '@/src/components/HeaderBackgroundCarousel';
+import { CoachTourTriggerButton } from '@/src/features/coachMarks';
 import type { BookMainMode } from './ManageBookMenu';
 
 const BOOK_STUDIO_CAROUSEL_IMAGES = [
-  '/storybook_book_output.jpg',
+  '/storybook_book_output.webp',
   '/assets/topic-headers/family_1.jpg',
   '/assets/topic-headers/life_reflections_1.jpg',
-  '/carousel_friends_family.jpg',
+  '/carousel_friends_family.webp',
 ];
 
 export interface BookStudioHeaderProps {
@@ -57,6 +58,9 @@ function BookStudioHeader({
                   : 'Curate your published stories by topic, customize your book cover, and export print-ready PDFs.'}
               </p>
             </div>
+          </div>
+          <div className="flex items-center justify-end shrink-0">
+            <CoachTourTriggerButton tourId="book_studio_tour" label="Book Tour" />
           </div>
         </div>
       </HeaderBackgroundCarousel>

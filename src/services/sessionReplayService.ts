@@ -1,4 +1,3 @@
-import { record } from 'rrweb';
 import { sessionReplayApi, sysConfigApi, taskApi } from './api';
 
 class SessionReplayService {
@@ -142,8 +141,9 @@ class SessionReplayService {
     window.addEventListener('error', this.handleWindowError);
     window.addEventListener('unhandledrejection', this.handlePromiseRejection);
 
-    // Start rrweb recorder with strict privacy & PII masking
+    // Dynamically load rrweb only after auth, feature flag, and sampling checks pass
     try {
+      const { record } = await import('rrweb');
       this.stopRecordingFn = record({
         emit: (event) => {
           this.handleEvent(event);
@@ -152,42 +152,43 @@ class SessionReplayService {
         maskInputOptions: {
           password: true,
           color: false,
-          date: false,
-          'datetime-local': false,
+          date: true,
+          'datetime-local': true,
           email: true,
-          month: false,
-          number: false,
+          month: true,
+          number: true,
           range: false,
           search: true,
           tel: true,
           text: true,
-          time: false,
-          url: false,
-          week: false
+          time: true,
+          url: true,
+          week: true
         },
         maskTextClass: 'sb-mask',
         blockClass: 'sb-block',
         ignoreClass: 'sb-ignore',
         sampling: {
-          mousemove: 50,
+          mousemove: 200,
           mouseInteraction: true,
-          scroll: 150,
+          scroll: 250,
           input: 'last'
         }
       }) || null;
 
-      // Immediate initial flush of the full DOM snapshot after 1.5 seconds, then every 5 seconds
+      // Initial flush of the DOM snapshot after 3 seconds, then every 12 seconds
       this.initialFlushTimer = setTimeout(() => {
         this.initialFlushTimer = null;
         this.flushBuffer(false);
-      }, 1500);
+      }, 3000);
 
       this.flushTimer = setInterval(() => {
         this.flushBuffer(false);
-      }, 5000);
+      }, 12000);
 
-      // Final flush on beforeunload and visibilitychange (tab hidden / close)
+      // Final flush on beforeunload, visibilitychange, and user logout
       window.addEventListener('beforeunload', this.handleBeforeUnload);
+      window.addEventListener('sb-user-logout', this.handleBeforeUnload);
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
       console.info(`[SessionReplay] Initialized for member ${resolvedMbrId} (Session: ${this.sessionGuid})`);
@@ -200,7 +201,7 @@ class SessionReplayService {
     this.eventBuffer.push(event);
     this.totalEventsRecorded++;
 
-    if (this.eventBuffer.length >= 25) {
+    if (this.eventBuffer.length >= 100) {
       this.flushBuffer(false);
     }
   }

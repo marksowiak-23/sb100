@@ -16,6 +16,7 @@ export interface StoryFeedSubHeaderPanelProps {
   connectionsOnly?: boolean;
   setConnectionsOnly?: (val: boolean) => void;
   onToggleConnectionsOnly?: (val: boolean) => void;
+  showConnectionsOnlyFilter?: boolean;
   readFilterMode?: ReadFilterMode;
   onReadFilterModeChange?: (mode: ReadFilterMode) => void;
   hiddenReadCount?: number;
@@ -30,6 +31,7 @@ export default function StoryFeedSubHeaderPanel({
   connectionsOnly = true,
   setConnectionsOnly,
   onToggleConnectionsOnly,
+  showConnectionsOnlyFilter = true,
   readFilterMode = 'move_to_end',
   onReadFilterModeChange,
   hiddenReadCount = 0,
@@ -58,8 +60,10 @@ export default function StoryFeedSubHeaderPanel({
         </div>
       </div>
 
-      {/* Filter Row: Connections */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+      {/* Filter Row: Connections & Read Status */}
+      {(showConnectionsOnlyFilter || onReadFilterModeChange) && (
+      <div className={`flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 ${showConnectionsOnlyFilter ? 'justify-between' : 'justify-end'}`}>
+        {showConnectionsOnlyFilter && (
         <div className="flex items-center gap-3">
           <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
             <input
@@ -83,6 +87,7 @@ export default function StoryFeedSubHeaderPanel({
             </span>
           )}
         </div>
+        )}
 
         {/* Read-Status Filter Segmented Control */}
         {onReadFilterModeChange && (
@@ -108,6 +113,7 @@ export default function StoryFeedSubHeaderPanel({
           </div>
         )}
       </div>
+      )}
 
       <AdminComponentTag name="StoryFeedSubHeaderPanel" />
     </div>

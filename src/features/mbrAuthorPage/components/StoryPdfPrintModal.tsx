@@ -27,8 +27,7 @@ import {
   Calendar,
   Images,
 } from 'lucide-react';
-import {
-  generateStoryPdf,
+import type {
   StoryPdfPhoto,
   StoryPdfPageSize,
   StoryPdfOrientation,
@@ -195,6 +194,7 @@ export default function StoryPdfPrintModal({
 
     try {
       setIsGenerating(true);
+      const { generateStoryPdf } = await import('../utils/generateStoryPdf');
       await generateStoryPdf({
         storyTitle: customTitle || 'Untitled Story',
         storyContent,

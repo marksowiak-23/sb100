@@ -591,7 +591,7 @@ export default function MbrTopicPrivacyModal({
       if (!isSandbox) {
         const [connsRes, membersRes] = await Promise.allSettled([
           taskApi.getMemberConnections({ mbrId: currentMbrId }),
-          taskApi.getMembers({ limit: 300 })
+          taskApi.getMembers({ viewer_mbr_id: currentMbrId, connected_only: true, limit: 250 })
         ]);
 
         if (connsRes.status === 'fulfilled' && Array.isArray(connsRes.value)) {

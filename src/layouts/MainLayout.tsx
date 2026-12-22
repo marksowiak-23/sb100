@@ -10,12 +10,13 @@ import { userManager } from '@/src/services/userManager';
 import { getAdminImpersonationInfo, AdminImpersonationInfo } from '@/src/services/adminSsoAuth';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import NotificationsDropdown, { loadSandboxNotifications } from '@/src/components/NotificationsDropdown';
-import SessionTimeoutPanel from '@/src/components/sessionTimeoutPanel';
-import TermsModelPanel from '@/src/components/termsModelPanel';
-import AboutModelPanel from '@/src/components/aboutModelPanel';
-import PrivacyModelPanel from '@/src/components/privacyModelPanel';
 import { useSessionTimeout } from '@/src/hooks/useSessionTimeout';
 import { useCompanyName } from '@/src/hooks/useCompanyName';
+
+const SessionTimeoutPanel = React.lazy(() => import('@/src/components/sessionTimeoutPanel'));
+const TermsModelPanel = React.lazy(() => import('@/src/components/termsModelPanel'));
+const AboutModelPanel = React.lazy(() => import('@/src/components/aboutModelPanel'));
+const PrivacyModelPanel = React.lazy(() => import('@/src/components/privacyModelPanel'));
 
 // Restrict values for the tab parameter.
 type TabType =
@@ -251,17 +252,26 @@ export default function MainLayout({
       }
     };
     void fetchMailSummary();
-    const onRefresh = () => void fetchMailSummary();
+    let lastFocusFetch = Date.now();
+    const onRefresh = () => {
+      lastFocusFetch = Date.now();
+      void fetchMailSummary();
+    };
+    const onFocusRefresh = () => {
+      if (Date.now() - lastFocusFetch < 15000) return;
+      lastFocusFetch = Date.now();
+      void fetchMailSummary();
+    };
     window.addEventListener('mbr-mail-updated', onRefresh);
     window.addEventListener('user-switched', onRefresh);
-    window.addEventListener('focus', onRefresh);
+    window.addEventListener('focus', onFocusRefresh);
     return () => {
       mounted = false;
       window.removeEventListener('mbr-mail-updated', onRefresh);
       window.removeEventListener('user-switched', onRefresh);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('focus', onFocusRefresh);
     };
-  }, [isMemberLoggedIn, isSandbox, activeTab]);
+  }, [isMemberLoggedIn, isSandbox]);
 
   // Poll live member notification unread count (30s interval when tab visible + event listeners)
   React.useEffect(() => {
@@ -294,21 +304,30 @@ export default function MainLayout({
     };
 
     void fetchNotifSummary();
+    let lastNotifFocusFetch = Date.now();
     const intervalId = window.setInterval(() => void fetchNotifSummary(), 30000);
-    const onRefresh = () => void fetchNotifSummary();
+    const onRefresh = () => {
+      lastNotifFocusFetch = Date.now();
+      void fetchNotifSummary();
+    };
+    const onFocusRefresh = () => {
+      if (Date.now() - lastNotifFocusFetch < 15000) return;
+      lastNotifFocusFetch = Date.now();
+      void fetchNotifSummary();
+    };
     window.addEventListener('notifications-updated', onRefresh);
     window.addEventListener('connections-updated', onRefresh);
     window.addEventListener('user-switched', onRefresh);
-    window.addEventListener('focus', onRefresh);
+    window.addEventListener('focus', onFocusRefresh);
     return () => {
       mounted = false;
       window.clearInterval(intervalId);
       window.removeEventListener('notifications-updated', onRefresh);
       window.removeEventListener('connections-updated', onRefresh);
       window.removeEventListener('user-switched', onRefresh);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('focus', onFocusRefresh);
     };
-  }, [isMemberLoggedIn, isSandbox, activeTab]);
+  }, [isMemberLoggedIn, isSandbox]);
 
   const isAdminUser = React.useMemo(() => {
     try {
@@ -1791,31 +1810,47 @@ export default function MainLayout({
         </div>
       )}
 
-      {/* Session Inactivity Timeout Warning Modal */}
-      <SessionTimeoutPanel
-        isOpen={isWarningOpen && isMemberLoggedIn}
-        remainingSeconds={remainingSeconds}
-        onRenew={renewSession}
-        onLogout={handleSessionTimeout}
-      />
+      {/* Session Inactivity Timeout Warning Modal (lazy-loaded when open) */}
+      {isWarningOpen && isMemberLoggedIn && (
+        <React.Suspense fallback={null}>
+          <SessionTimeoutPanel
+            isOpen={isWarningOpen && isMemberLoggedIn}
+            remainingSeconds={remainingSeconds}
+            onRenew={renewSession}
+            onLogout={handleSessionTimeout}
+          />
+        </React.Suspense>
+      )}
 
-      {/* Terms of Service Modal Dialog */}
-      <TermsModelPanel
-        isOpen={isTermsOpen}
-        onClose={() => setIsTermsOpen(false)}
-      />
+      {/* Terms of Service Modal Dialog (lazy-loaded when open) */}
+      {isTermsOpen && (
+        <React.Suspense fallback={null}>
+          <TermsModelPanel
+            isOpen={isTermsOpen}
+            onClose={() => setIsTermsOpen(false)}
+          />
+        </React.Suspense>
+      )}
 
-      {/* Privacy Policy Modal Dialog */}
-      <PrivacyModelPanel
-        isOpen={isPrivacyOpen}
-        onClose={() => setIsPrivacyOpen(false)}
-      />
+      {/* Privacy Policy Modal Dialog (lazy-loaded when open) */}
+      {isPrivacyOpen && (
+        <React.Suspense fallback={null}>
+          <PrivacyModelPanel
+            isOpen={isPrivacyOpen}
+            onClose={() => setIsPrivacyOpen(false)}
+          />
+        </React.Suspense>
+      )}
 
-      {/* About Modal Dialog */}
-      <AboutModelPanel
-        isOpen={isAboutOpen}
-        onClose={() => setIsAboutOpen(false)}
-      />
+      {/* About Modal Dialog (lazy-loaded when open) */}
+      {isAboutOpen && (
+        <React.Suspense fallback={null}>
+          <AboutModelPanel
+            isOpen={isAboutOpen}
+            onClose={() => setIsAboutOpen(false)}
+          />
+        </React.Suspense>
+      )}
 
       <AdminComponentTag name="MainLayout" />
     </div>

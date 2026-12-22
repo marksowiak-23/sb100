@@ -1429,7 +1429,8 @@ export default function MbrPhotoBookPage({
         <aside className="hidden lg:block lg:col-span-3 space-y-6">
           <PhotoBookPageHeaderPanel />
 
-          <ManagePhotoBookMenu
+          <div data-coach-mark="photobook-menu">
+            <ManagePhotoBookMenu
             currentView={currentView}
             selectedAlbumId={selectedAlbumId}
             albums={albums}
@@ -1448,6 +1449,7 @@ export default function MbrPhotoBookPage({
               setCurrentView('albumDetail');
             }}
           />
+          </div>
 
           {isOwner && (
             <PhotoBookQuickActionsCard
@@ -1470,15 +1472,21 @@ export default function MbrPhotoBookPage({
             onClickBack={onClickBack}
           />
 
-          {isOwner && currentView !== 'allPhotos' && <PhotoBookShareAlbumsBanner />}
+          {isOwner && currentView !== 'allPhotos' && (
+            <div data-coach-mark="photobook-share-banner">
+              <PhotoBookShareAlbumsBanner />
+            </div>
+          )}
 
-          <PhotoBookSearchToolbar
+          <div data-coach-mark="photobook-search">
+            <PhotoBookSearchToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             currentView={currentView}
             albumsCount={albums.length}
             currentPhotosCount={currentViewPhotos.length}
           />
+          </div>
 
         {loading ? (
           <div className="py-24 text-center space-y-3">
