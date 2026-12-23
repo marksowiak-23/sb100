@@ -7,6 +7,7 @@ import React from 'react';
 import HeroCarousel from './HeroCarousel';
 import SbExplainerCard from './SbExplainerCard';
 import SbPublicAboutCard from './SbPublicAboutCard';
+import CostOverviewCard from './CostOverviewCard';
 import SbPublicSearchCard from './SbPublicSearchCard';
 import SbMemberSearchResults from './SbMemberSearchResults';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
@@ -60,6 +61,9 @@ export default function CenterColumn({
 
       {/* --- ABOUT BACKSTORY PANEL --- */}
       <SbPublicAboutCard />
+
+      {/* --- COST OVERVIEW CARD --- */}
+      <CostOverviewCard />
 
       {/* --- SEARCH BAR CARD --- */}
       <SbPublicSearchCard

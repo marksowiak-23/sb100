@@ -13,7 +13,6 @@ import {
   BookText,
   Users,
   BookMarked,
-  MessageSquare,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -22,6 +21,7 @@ import {
   X
 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import { EXPLORE_INTRO_STORAGE_KEY } from '@/src/components/ExplorePageIntroModal';
 import { userManager } from '@/src/services/userManager';
 import { taskApi } from '@/src/services/api';
 
@@ -101,16 +101,6 @@ const NAV_GUIDE_ITEMS: NavGuideItem[] = [
     iconBg: 'bg-emerald-50 dark:bg-emerald-950/60',
     iconColor: 'text-emerald-600 dark:text-emerald-400',
     hoverBorder: 'hover:border-emerald-300 dark:hover:border-emerald-700'
-  },
-  {
-    id: 'messaging',
-    title: 'Messaging',
-    description: 'Send private messages and stay in touch with connected members.',
-    targetTab: 'mbrMailPage',
-    icon: <MessageSquare className="w-4 h-4" />,
-    iconBg: 'bg-indigo-50 dark:bg-indigo-950/60',
-    iconColor: 'text-indigo-600 dark:text-indigo-400',
-    hoverBorder: 'hover:border-indigo-300 dark:hover:border-indigo-700'
   }
 ];
 
@@ -321,13 +311,24 @@ export default function SiteNavigationIntro({
     }
   };
 
-  const handleSelect = (targetTab: string) => {
-    if (targetTab === 'mbrAuthorPage' && onClickAuthorPage) {
+  const handleSelect = (item: NavGuideItem) => {
+    try {
+      sessionStorage.setItem(
+        EXPLORE_INTRO_STORAGE_KEY,
+        JSON.stringify({ id: item.id, targetTab: item.targetTab, ts: Date.now() })
+      );
+    } catch {}
+
+    if (item.targetTab === 'mbrAuthorPage' && onClickAuthorPage) {
       onClickAuthorPage();
       return;
     }
+    if (item.targetTab === 'mbrHomePage') {
+      window.dispatchEvent(new CustomEvent('show-explore-page-intro'));
+      return;
+    }
     if (onNavigate) {
-      onNavigate(targetTab);
+      onNavigate(item.targetTab);
     }
   };
 
@@ -393,7 +394,7 @@ export default function SiteNavigationIntro({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleSelect(item.targetTab)}
+                onClick={() => handleSelect(item)}
                 className={`group flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-[#FDFCFB] dark:bg-slate-900/50 hover:bg-white dark:hover:bg-slate-800/80 ${item.hoverBorder} transition-all text-left cursor-pointer shadow-2xs hover:shadow-xs ${isOddLast ? 'sm:col-span-2' : ''}`}
               >
                 <div className={`w-8 h-8 rounded-lg ${item.iconBg} ${item.iconColor} flex items-center justify-center shrink-0 mt-0.5 transition-transform group-hover:scale-105`}>

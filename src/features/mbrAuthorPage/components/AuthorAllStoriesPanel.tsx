@@ -22,9 +22,11 @@ import {
   Plus,
   X,
   Sparkles,
+  Lightbulb,
 } from 'lucide-react';
-import { taskApi, mbrStoryStatApi, MbrStory, Topic, Cd } from '@/src/services/api';
+import { taskApi, mbrStoryStatApi, MbrStory, Topic, TopicSpark, Cd } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
+import SparkQuestionModal from './SparkQuestionModal';
 
 const DEFAULT_TOPIC_CATEGORIES: Array<{ cdValue: string; cdLabel: string; cdSortOrder: number }> = [
   { cdValue: 'PPL', cdLabel: 'People and Relationships', cdSortOrder: 1 },
@@ -94,6 +96,7 @@ function AuthorAllStoriesPanel({
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [isAddStoryModalOpen, setIsAddStoryModalOpen] = useState<boolean>(false);
+  const [isSparkModalOpen, setIsSparkModalOpen] = useState<boolean>(false);
   const [topicSearchQuery, setTopicSearchQuery] = useState<string>('');
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
 
@@ -427,6 +430,47 @@ function AuthorAllStoriesPanel({
         detail: { section: topicKey },
       })
     );
+  };
+
+  const handleSelectSparkIdea = (ideaQuestion: string, spark?: TopicSpark) => {
+    setIsSparkModalOpen(false);
+    const matchedTopic =
+      (spark?.topicId
+        ? topics.find((t) => t.topicId === spark.topicId)
+        : undefined) ||
+      topics.find((t) => t.topicId === 'bee8fe90-e799-4b8a-a52b-cbf390f43d2e') ||
+      topics.find((t) => (t.topicName || '').toLowerCase().includes('question spark'));
+
+    const targetTopicId = spark?.topicId || matchedTopic?.topicId || 'bee8fe90-e799-4b8a-a52b-cbf390f43d2e';
+    const targetSection = matchedTopic?.topicName || matchedTopic?.topicFullName || 'Question Spark';
+    const targetTitle = matchedTopic?.topicFullName || matchedTopic?.topicName || 'Question Spark';
+
+    try {
+      sessionStorage.removeItem('sb_pending_edit_story_id');
+      sessionStorage.setItem(
+        'sb_pending_create_new_story',
+        JSON.stringify({ topicId: targetTopicId, topicName: targetSection, ts: Date.now() })
+      );
+    } catch {}
+
+    window.dispatchEvent(
+      new CustomEvent('author-navigate-section', {
+        detail: { section: targetSection },
+      })
+    );
+
+    setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent('start-story-from-spark-idea', {
+          detail: {
+            ideaQuestion,
+            spark,
+            topicId: targetTopicId,
+            topicTitle: targetTitle,
+          },
+        })
+      );
+    }, 350);
   };
 
   return (
@@ -980,10 +1024,26 @@ function AuthorAllStoriesPanel({
               </div>
 
               {/* Footer */}
-              <div className="px-4 py-2 border-t border-[#EFECE7] dark:border-slate-800 bg-white dark:bg-slate-900/80 flex items-center justify-between gap-3 shrink-0">
-                <span className="text-[11px] font-serif text-slate-400">
-                  Click any topic to begin writing
-                </span>
+              <div className="px-4 py-2.5 border-t border-[#EFECE7] dark:border-slate-800 bg-gradient-to-r from-[#FFFDF7] via-white to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900/90 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-2xl bg-gradient-to-r from-amber-50/90 via-indigo-50/70 to-blue-50/80 dark:from-amber-950/30 dark:via-indigo-950/40 dark:to-blue-950/30 border border-amber-200/80 dark:border-indigo-800/60 shadow-2xs">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse shrink-0" />
+                  <span className="text-[11px] font-serif font-semibold text-slate-700 dark:text-slate-200">
+                    Need story ideas?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddStoryModalOpen(false);
+                      setTopicSearchQuery('');
+                      setIsSparkModalOpen(true);
+                    }}
+                    className="group inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 via-indigo-600 to-blue-600 hover:from-amber-500 hover:via-indigo-500 hover:to-blue-500 text-white text-[11px] font-sans font-bold shadow-sm shadow-indigo-500/25 hover:shadow-md hover:shadow-indigo-500/35 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Lightbulb className="w-3.5 h-3.5 text-amber-200 group-hover:rotate-12 transition-transform shrink-0" />
+                    <span>Story Spark</span>
+                    <ChevronRight className="w-3 h-3 text-white/90 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => setIsAddStoryModalOpen(false)}
@@ -998,6 +1058,13 @@ function AuthorAllStoriesPanel({
           </div>,
           document.body
         )}
+
+      {/* Story Spark Question Modal (launched from AddStoryTopicModal footer) */}
+      <SparkQuestionModal
+        isOpen={isSparkModalOpen}
+        onClose={() => setIsSparkModalOpen(false)}
+        onSelectQuestion={handleSelectSparkIdea}
+      />
     </div>
   );
 }

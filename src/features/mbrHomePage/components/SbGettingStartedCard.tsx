@@ -503,7 +503,12 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
     }
   };
 
-  const handleActionClick = (targetTab: string) => {
+  const handleActionClick = (targetTab: string, stepId?: number) => {
+    if (targetTab === 'mbrPreferencesPage' && stepId === 2 && !completedSteps.includes(2)) {
+      try {
+        sessionStorage.setItem('sb_require_storymate_persona', 'true');
+      } catch {}
+    }
     if (targetTab === 'mbrAuthorPage' && onClickAuthorPage) {
       onClickAuthorPage();
       return;
@@ -765,7 +770,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
                       <div className="w-full sm:w-auto shrink-0 sm:self-start">
                         <button
                           type="button"
-                          onClick={() => handleActionClick(step.targetTab)}
+                          onClick={() => handleActionClick(step.targetTab, step.id)}
                           className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap ${
                             isDone
                               ? 'bg-slate-200 text-slate-700 hover:bg-slate-300'

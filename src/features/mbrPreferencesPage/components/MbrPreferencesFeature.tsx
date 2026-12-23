@@ -40,6 +40,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
 
   // Active sub-tab state: 'story-mate' or 'workspace'
   const [activeSubTab, setActiveSubTab] = useState<PreferencesSubTab>('story-mate');
+  const [requirePersonaChoice, setRequirePersonaChoice] = useState<boolean>(false);
+  const [personaRequiredAlert, setPersonaRequiredAlert] = useState<boolean>(false);
 
   const [mbrId, setMbrId] = useState<string>('9edb4311-a4bc-428a-8317-833f0f08fea1');
   const [mbrPrefId, setMbrPrefId] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   const [storyCommentNotifyInd, setStoryCommentNotifyInd] = useState<boolean>(true);
   const [supportReplyNotifyInd, setSupportReplyNotifyInd] = useState<boolean>(true);
   const [accountActivityNotifyInd, setAccountActivityNotifyInd] = useState<boolean>(true);
+  const [storySparkEmailInd, setStorySparkEmailInd] = useState<boolean>(false);
   const [hideGettingStartedCard, setHideGettingStartedCard] = useState<boolean>(false);
   const [hideSiteNavigationIntroCard, setHideSiteNavigationIntroCard] = useState<boolean>(false);
   const [hideHowToAuthorCard, setHideHowToAuthorCard] = useState<boolean>(false);
@@ -83,6 +86,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     storyCommentNotifyInd: true,
     supportReplyNotifyInd: true,
     accountActivityNotifyInd: true,
+    storySparkEmailInd: false,
     hideGettingStartedCard: false,
     hideSiteNavigationIntroCard: false,
     hideHowToAuthorCard: false,
@@ -119,7 +123,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       storyLikeNotifyInd !== initialPrefs.storyLikeNotifyInd ||
       storyCommentNotifyInd !== initialPrefs.storyCommentNotifyInd ||
       supportReplyNotifyInd !== initialPrefs.supportReplyNotifyInd ||
-      accountActivityNotifyInd !== initialPrefs.accountActivityNotifyInd
+      accountActivityNotifyInd !== initialPrefs.accountActivityNotifyInd ||
+      storySparkEmailInd !== initialPrefs.storySparkEmailInd
     );
   }, [
     notificationsInd,
@@ -129,6 +134,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     storyCommentNotifyInd,
     supportReplyNotifyInd,
     accountActivityNotifyInd,
+    storySparkEmailInd,
     initialPrefs
   ]);
 
@@ -228,11 +234,28 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       const currentAppliedTheme = document.documentElement.getAttribute('data-theme') || sessionStorage.getItem('mbrPrefTheme') || sessionStorage.getItem('theme') || prefRecord?.mbrPrefTheme || 'Default';
       const activeTheme = (currentAppliedTheme === 'System' || currentAppliedTheme === 'Light') ? 'Default' : currentAppliedTheme;
 
-      const defaultWriter = prefRecord?.chWriterId || writerList[0]?.chWriterId || '';
+      const cameFromGettingStarted =
+        typeof window !== 'undefined' &&
+        sessionStorage.getItem('sb_require_storymate_persona') === 'true';
+      const hasSavedWriter = Boolean(prefRecord?.chWriterId);
+      const mustChoosePersona = cameFromGettingStarted && !hasSavedWriter;
+      if (!mustChoosePersona) {
+        try {
+          sessionStorage.removeItem('sb_require_storymate_persona');
+        } catch {}
+      }
+      setRequirePersonaChoice(mustChoosePersona);
+      if (mustChoosePersona) {
+        setActiveSubTab('story-mate');
+      }
+
+      // Do not pre-select a default persona when the member has not chosen one yet
+      const defaultWriter = hasSavedWriter ? prefRecord.chWriterId : '';
       const defaultNotif = prefRecord?.mbrPrefNotificationsInd ?? true;
       const defaultAutoSave = prefRecord?.mbrPrefAutoSaveInd ?? true;
       const defaultConnReqNotify = prefRecord?.mbrPrefConnReqNotifyInd ?? true;
       const defaultStoryPubNotify = prefRecord?.mbrPrefStoryPubNotifyInd ?? true;
+      const defaultStorySparkEmail = prefRecord?.mbrPrefStorySparkEmailInd ?? false;
 
       let parsedJson: any = {};
       if (prefRecord?.mbrPrefJson) {
@@ -279,6 +302,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
       setStoryCommentNotifyInd(defaultStoryCommentNotify);
       setSupportReplyNotifyInd(defaultSupportReplyNotify);
       setAccountActivityNotifyInd(defaultAccountActivityNotify);
+      setStorySparkEmailInd(defaultStorySparkEmail);
       setHideGettingStartedCard(defaultHideGettingStarted);
       setHideSiteNavigationIntroCard(defaultHideSiteNavigationIntro);
       setHideHowToAuthorCard(defaultHideHowToAuthor);
@@ -299,6 +323,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         storyCommentNotifyInd: defaultStoryCommentNotify,
         supportReplyNotifyInd: defaultSupportReplyNotify,
         accountActivityNotifyInd: defaultAccountActivityNotify,
+        storySparkEmailInd: defaultStorySparkEmail,
         hideGettingStartedCard: defaultHideGettingStarted,
         hideSiteNavigationIntroCard: defaultHideSiteNavigationIntro,
         hideHowToAuthorCard: defaultHideHowToAuthor,
@@ -323,6 +348,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     mbrPrefAutoSaveInd?: boolean;
     mbrPrefConnReqNotifyInd?: boolean;
     mbrPrefStoryPubNotifyInd?: boolean;
+    mbrPrefStorySparkEmailInd?: boolean;
     storyLikeNotifyInd?: boolean;
     storyCommentNotifyInd?: boolean;
     supportReplyNotifyInd?: boolean;
@@ -345,6 +371,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     const newAutoSave = updates.mbrPrefAutoSaveInd !== undefined ? updates.mbrPrefAutoSaveInd : autoSaveInd;
     const newConnReqNotify = updates.mbrPrefConnReqNotifyInd !== undefined ? updates.mbrPrefConnReqNotifyInd : connReqNotifyInd;
     const newStoryPubNotify = updates.mbrPrefStoryPubNotifyInd !== undefined ? updates.mbrPrefStoryPubNotifyInd : storyPubNotifyInd;
+    const newStorySparkEmail = updates.mbrPrefStorySparkEmailInd !== undefined ? updates.mbrPrefStorySparkEmailInd : storySparkEmailInd;
     const newStoryLikeNotify = updates.storyLikeNotifyInd !== undefined ? updates.storyLikeNotifyInd : storyLikeNotifyInd;
     const newStoryCommentNotify = updates.storyCommentNotifyInd !== undefined ? updates.storyCommentNotifyInd : storyCommentNotifyInd;
     const newSupportReplyNotify = updates.supportReplyNotifyInd !== undefined ? updates.supportReplyNotifyInd : supportReplyNotifyInd;
@@ -389,6 +416,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         mbrPrefAutoSaveInd: newAutoSave,
         mbrPrefConnReqNotifyInd: newConnReqNotify,
         mbrPrefStoryPubNotifyInd: newStoryPubNotify,
+        mbrPrefStorySparkEmailInd: newStorySparkEmail,
         mbrPrefJson: JSON.stringify(currentJsonObj)
       };
 
@@ -452,6 +480,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
         storyCommentNotifyInd: newStoryCommentNotify,
         supportReplyNotifyInd: newSupportReplyNotify,
         accountActivityNotifyInd: newAccountActivityNotify,
+        storySparkEmailInd: newStorySparkEmail,
         hideGettingStartedCard: newHideGettingStarted,
         hideSiteNavigationIntroCard: newHideSiteNavigationIntro,
         hideHowToAuthorCard: newHideHowToAuthor,
@@ -463,6 +492,15 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
 
       if (onDirtyChange) {
         onDirtyChange(false);
+      }
+
+      // If the member has now chosen and saved a StoryMate persona, lift the onboarding navigation guard
+      if (newWriterId) {
+        try {
+          sessionStorage.removeItem('sb_require_storymate_persona');
+        } catch {}
+        setRequirePersonaChoice(false);
+        setPersonaRequiredAlert(false);
       }
 
       // Pulse 'Changes saved' message then fade it out
@@ -494,10 +532,42 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
   };
 
   const handleSave = async () => {
+    if (requirePersonaChoice && !selectedWriterId) {
+      setPersonaRequiredAlert(true);
+      setError('Please select a StoryMate AI persona before saving.');
+      return;
+    }
     await savePreferencesChange();
   };
 
+  useEffect(() => {
+    if (!requirePersonaChoice) return;
+    const onAttemptLeave = () => {
+      setActiveSubTab('story-mate');
+      setPersonaRequiredAlert(true);
+      setError('Please choose a StoryMate AI persona and click Save Preferences before leaving this page.');
+    };
+    window.addEventListener('attempt-preferences-navigation', onAttemptLeave);
+    return () => {
+      window.removeEventListener('attempt-preferences-navigation', onAttemptLeave);
+    };
+  }, [requirePersonaChoice]);
+
+  const handleSelectSubTab = (tab: PreferencesSubTab) => {
+    if (requirePersonaChoice && tab !== 'story-mate') {
+      setPersonaRequiredAlert(true);
+      setError('Please choose a StoryMate AI persona and click Save Preferences first.');
+      return;
+    }
+    setActiveSubTab(tab);
+  };
+
   const handleCancel = () => {
+    if (requirePersonaChoice && !initialPrefs.selectedWriterId) {
+      setPersonaRequiredAlert(true);
+      setError('Please choose a StoryMate AI persona and click Save Preferences before leaving this page.');
+      return;
+    }
     setSelectedWriterId(initialPrefs.selectedWriterId);
     setSelectedTheme(initialPrefs.selectedTheme);
     applyThemePreview(initialPrefs.selectedTheme);
@@ -509,6 +579,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
     setStoryCommentNotifyInd(initialPrefs.storyCommentNotifyInd);
     setSupportReplyNotifyInd(initialPrefs.supportReplyNotifyInd);
     setAccountActivityNotifyInd(initialPrefs.accountActivityNotifyInd);
+    setStorySparkEmailInd(initialPrefs.storySparkEmailInd);
     setHideGettingStartedCard(initialPrefs.hideGettingStartedCard);
     setHideSiteNavigationIntroCard(initialPrefs.hideSiteNavigationIntroCard);
     setHideHowToAuthorCard(initialPrefs.hideHowToAuthorCard);
@@ -608,7 +679,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
           <PreferencesNavigationMenu
             variant="mobile"
             activeSubTab={activeSubTab}
-            onSelectTab={setActiveSubTab}
+            onSelectTab={handleSelectSubTab}
             isStoryMateDirty={isStoryMateDirty}
             isWorkspaceDirty={isWorkspaceDirty}
             isNotificationsDirty={isNotificationsDirty}
@@ -624,7 +695,7 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                 <PreferencesNavigationMenu
                   variant="desktop"
                   activeSubTab={activeSubTab}
-                  onSelectTab={setActiveSubTab}
+                  onSelectTab={handleSelectSubTab}
                   isStoryMateDirty={isStoryMateDirty}
                   isWorkspaceDirty={isWorkspaceDirty}
                   isNotificationsDirty={isNotificationsDirty}
@@ -652,7 +723,13 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                 <StoryMatePersonaPanel
                   personas={personas}
                   selectedWriterId={selectedWriterId}
-                  onSelectWriterId={handleSelectWriterId}
+                  onSelectWriterId={(id) => {
+                    handleSelectWriterId(id);
+                    if (personaRequiredAlert) setPersonaRequiredAlert(false);
+                    if (error) setError(null);
+                  }}
+                  requireSelection={requirePersonaChoice}
+                  selectionRequiredAlert={personaRequiredAlert}
                   isDirty={isDirty}
                   saving={saving}
                   onSave={handleSave}
@@ -703,6 +780,8 @@ export default function MbrPreferencesFeature({ isSandbox, onClickBack, onDirtyC
                   onToggleSupportReplyNotify={handleToggleSupportReplyNotify}
                   accountActivityNotifyInd={accountActivityNotifyInd}
                   onToggleAccountActivityNotify={handleToggleAccountActivityNotify}
+                  storySparkEmailInd={storySparkEmailInd}
+                  onToggleStorySparkEmail={(enabled) => setStorySparkEmailInd(enabled)}
                   isDirty={isDirty}
                   saving={saving}
                   onSave={handleSave}

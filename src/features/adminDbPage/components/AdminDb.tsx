@@ -762,6 +762,21 @@ const TABLES: TableDefinition[] = [
     ]
   },
   {
+    id: 'mbrStorySparkEmailLog',
+    name: 'mbrStorySparkEmailLog',
+    endpoint: '/mbr-story-spark-email-logs',
+    primaryKey: 'sparkEmailLogId',
+    searchField: 'recipientEmail',
+    fields: [
+      { name: 'batchRunId', label: 'Batch Run ID (UUID)', type: 'uuid', required: true },
+      { name: 'mbrId', label: 'Member ID (UUID)', type: 'uuid', required: true },
+      { name: 'recipientEmail', label: 'Recipient Email', type: 'string', required: true },
+      { name: 'sparkIdsJson', label: 'Spark IDs JSON', type: 'textarea', required: true },
+      { name: 'statusCd', label: 'Status (SENT/FAILED/SKIPPED)', type: 'string', required: true, placeholder: 'SENT' },
+      { name: 'errorDetail', label: 'Error Detail', type: 'textarea', required: false }
+    ]
+  },
+  {
     id: 'mbrStoryComments',
     name: 'mbrStoryComments',
     endpoint: '/mbr-story-comments',
@@ -1266,6 +1281,40 @@ const TABLES: TableDefinition[] = [
       { name: 'feedbackComment', label: 'Member Comment', type: 'textarea', required: false },
       { name: 'resolvedInd', label: 'Resolved', type: 'boolean', required: true },
       { name: 'adminNotes', label: 'Admin Notes', type: 'textarea', required: false }
+    ]
+  },
+  {
+    id: 'admRegressionRun',
+    name: 'admRegressionRun',
+    endpoint: '/adm-regression-runs',
+    primaryKey: 'runId',
+    searchField: 'scopeLabel',
+    fields: [
+      { name: 'envCd', label: 'Environment', type: 'string', required: true },
+      { name: 'triggeredByName', label: 'Triggered By', type: 'string', required: false },
+      { name: 'scopeLabel', label: 'Scope Label', type: 'string', required: true },
+      { name: 'statusCd', label: 'Status', type: 'string', required: true },
+      { name: 'totalCount', label: 'Total Tests', type: 'number', required: false },
+      { name: 'passedCount', label: 'Passed', type: 'number', required: false },
+      { name: 'failedCount', label: 'Failed', type: 'number', required: false },
+      { name: 'durationMs', label: 'Duration (ms)', type: 'number', required: false }
+    ]
+  },
+  {
+    id: 'admRegressionResult',
+    name: 'admRegressionResult',
+    endpoint: '/adm-regression-results',
+    primaryKey: 'resultId',
+    searchField: 'testId',
+    fields: [
+      { name: 'runId', label: 'Run ID (UUID)', type: 'uuid', required: true },
+      { name: 'suiteKey', label: 'Suite Key', type: 'string', required: true },
+      { name: 'testId', label: 'Test ID', type: 'string', required: true },
+      { name: 'testName', label: 'Test Name', type: 'string', required: true },
+      { name: 'tierCd', label: 'Tier (API | E2E)', type: 'string', required: true },
+      { name: 'statusCd', label: 'Status', type: 'string', required: true },
+      { name: 'durationMs', label: 'Duration (ms)', type: 'number', required: false },
+      { name: 'errorMessage', label: 'Error Message', type: 'textarea', required: false }
     ]
   },
   {

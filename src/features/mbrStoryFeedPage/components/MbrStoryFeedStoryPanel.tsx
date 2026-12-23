@@ -798,6 +798,8 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
   const [hoveredReactionCd, setHoveredReactionCd] = useState<string | null>(null);
   const [isLiking, setIsLiking] = useState(false);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reactionContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
 
   // --- Comments State & Dialog Box ---
   const [comments, setComments] = useState<MbrStoryComments[]>(() => story.initialComments || []);
@@ -864,7 +866,46 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
     };
   }, [story.mbrStoryId, story.initialComments]);
 
+  // Dismiss reactions popup when tapping outside or pressing Escape
+  useEffect(() => {
+    if (!showReactionsPopup) return;
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (
+        reactionContainerRef.current &&
+        !reactionContainerRef.current.contains(event.target as Node)
+      ) {
+        setShowReactionsPopup(false);
+        setHoveredReactionCd(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowReactionsPopup(false);
+        setHoveredReactionCd(null);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showReactionsPopup]);
+
+  const isTouchOrMobileViewport = () => {
+    if (typeof window === 'undefined') return false;
+    return (
+      lastPointerTypeRef.current === 'touch' ||
+      lastPointerTypeRef.current === 'pen' ||
+      window.matchMedia('(hover: none)').matches ||
+      window.innerWidth < 768
+    );
+  };
+
   const handleMouseEnter = () => {
+    if (typeof window !== 'undefined' && (window.matchMedia('(hover: none)').matches || window.innerWidth < 768)) {
+      return;
+    }
     if (hideTimeoutRef.current) {
       clearTimeout(hideTimeoutRef.current);
       hideTimeoutRef.current = null;
@@ -873,6 +914,9 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
   };
 
   const handleMouseLeave = () => {
+    if (typeof window !== 'undefined' && (window.matchMedia('(hover: none)').matches || window.innerWidth < 768)) {
+      return;
+    }
     hideTimeoutRef.current = setTimeout(() => {
       setShowReactionsPopup(false);
       setHoveredReactionCd(null);
@@ -951,6 +995,16 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
   };
 
   const handleMainButtonClick = () => {
+    // On mobile / touch viewports, tapping the Like button toggles the emotion picker
+    // so users can easily choose or change their reaction without needing hover.
+    if (isTouchOrMobileViewport()) {
+      if (hideTimeoutRef.current) {
+        clearTimeout(hideTimeoutRef.current);
+        hideTimeoutRef.current = null;
+      }
+      setShowReactionsPopup((prev) => !prev);
+      return;
+    }
     if (userReaction) {
       // Toggle off / Undo
       handleSelectReaction(userReaction.mbrStoryLikesCd);
@@ -1098,20 +1152,22 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
-      className={`bg-white dark:bg-slate-900 border rounded-2xl p-3.5 sm:px-5 sm:py-4 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group ${
+      className={`bg-white dark:bg-slate-900 border rounded-2xl p-3.5 sm:px-5 sm:py-4 shadow-sm hover:shadow-md transition-shadow relative overflow-visible group ${
         isRead
           ? 'border-emerald-200/80 dark:border-emerald-800/50 bg-emerald-50/20 dark:bg-emerald-950/10'
           : 'border-slate-200/80 dark:border-slate-800'
       }`}
     >
       {/* Top Accent Line */}
-      <div
-        className={`absolute top-0 left-0 right-0 h-1 transition-opacity ${
-          isRead
-            ? 'bg-emerald-500 opacity-90'
-            : 'bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-60 group-hover:opacity-100'
-        }`}
-      />
+      <div className="absolute inset-x-0 top-0 h-4 overflow-hidden rounded-t-2xl pointer-events-none">
+        <div
+          className={`h-1 w-full transition-opacity ${
+            isRead
+              ? 'bg-emerald-500 opacity-90'
+              : 'bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-500 opacity-60 group-hover:opacity-100'
+          }`}
+        />
+      </div>
 
       {/* Header: Author Info & Connection Metadata */}
       <div className="flex items-start justify-between gap-2 sm:gap-3 mb-2.5 sm:mb-3">
@@ -1421,6 +1477,7 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
         <div className="flex items-center gap-1.5 sm:gap-2 relative flex-wrap">
           {/* Reaction Trigger Button Container */}
           <div
+            ref={reactionContainerRef}
             className="relative inline-flex items-center"
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
@@ -1429,13 +1486,15 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
             <AnimatePresence>
               {showReactionsPopup && (
                 <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.85 }}
+                  initial={{ opacity: 0, y: 8, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.88 }}
-                  transition={{ type: 'spring', damping: 22, stiffness: 380 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.92 }}
+                  transition={{ type: 'spring', damping: 24, stiffness: 380 }}
                   onMouseEnter={handleMouseEnter}
                   onMouseLeave={handleMouseLeave}
-                  className="absolute bottom-full left-0 mb-2.5 z-40 bg-white/95 dark:bg-slate-850/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700 shadow-2xl rounded-full px-2 py-1.5 flex items-center gap-1 sm:gap-1.5"
+                  role="menu"
+                  aria-label="Choose a reaction"
+                  className="absolute bottom-full left-0 mb-2.5 z-50 bg-white/98 dark:bg-slate-800/98 backdrop-blur-md border border-slate-200/90 dark:border-slate-700 shadow-2xl rounded-2xl sm:rounded-full px-1.5 py-1.5 sm:px-2 sm:py-1.5 flex items-center gap-0.5 sm:gap-1.5 max-w-[calc(100vw-2rem)]"
                 >
                   {ORDERED_REACTIONS.map((cd) => {
                     const config = REACTION_CONFIGS[cd];
@@ -1445,27 +1504,31 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
                       <motion.button
                         key={cd}
                         type="button"
+                        role="menuitem"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleSelectReaction(cd);
                         }}
                         onMouseEnter={() => setHoveredReactionCd(cd)}
                         onMouseLeave={() => setHoveredReactionCd(null)}
-                        whileHover={{ scale: 1.35, y: -4 }}
-                        whileTap={{ scale: 0.95 }}
+                        whileHover={{ scale: 1.25, y: -3 }}
+                        whileTap={{ scale: 0.92 }}
                         transition={{ type: 'spring', stiffness: 450, damping: 18 }}
-                        className={`relative p-1.5 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                        className={`relative min-w-[40px] sm:min-w-0 px-1 py-1 sm:p-1.5 rounded-xl sm:rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation ${
                           isSelected
                             ? 'bg-blue-100 dark:bg-blue-900/60 ring-2 ring-blue-500'
-                            : 'hover:bg-slate-100 dark:hover:bg-slate-700'
+                            : 'hover:bg-slate-100 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-700'
                         }`}
-                        title={config.label}
+                        title={isSelected ? `${config.label} (Tap to remove)` : config.label}
                       >
-                        <span className="text-xl leading-none select-none filter drop-shadow-xs">
+                        <span className="text-[22px] sm:text-xl leading-none select-none filter drop-shadow-xs">
                           {config.emoji}
                         </span>
+                        <span className="sm:hidden text-[9px] font-semibold leading-none text-slate-600 dark:text-slate-300 select-none">
+                          {config.label}
+                        </span>
 
-                        {/* Animated Tooltip Label on Hover */}
+                        {/* Animated Tooltip Label on Desktop Hover */}
                         <AnimatePresence>
                           {hoveredReactionCd === cd && (
                             <motion.span
@@ -1473,7 +1536,7 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
                               animate={{ opacity: 1, y: -24, scale: 1 }}
                               exit={{ opacity: 0, y: 4, scale: 0.8 }}
                               transition={{ duration: 0.12 }}
-                              className="absolute pointer-events-none px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md whitespace-nowrap z-50"
+                              className="hidden sm:inline-block absolute pointer-events-none px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md whitespace-nowrap z-50"
                             >
                               {config.label}
                             </motion.span>
@@ -1489,10 +1552,15 @@ const MbrStoryFeedStoryPanel = React.memo(function MbrStoryFeedStoryPanel({
             {/* Main Reaction Button */}
             <button
               type="button"
+              onPointerDown={(e) => {
+                lastPointerTypeRef.current = e.pointerType;
+              }}
               onClick={handleMainButtonClick}
               disabled={isLiking}
               aria-label={activeReactionConfig ? activeReactionConfig.label : 'Like'}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+              aria-haspopup="menu"
+              aria-expanded={showReactionsPopup}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border touch-manipulation ${
                 activeReactionConfig
                   ? `${activeReactionConfig.bgColor} ${activeReactionConfig.color} border-slate-200 dark:border-slate-700 shadow-xs font-bold`
                   : 'bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700/80 hover:text-blue-600 dark:hover:text-blue-400 shadow-2xs'

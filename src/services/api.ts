@@ -8923,3 +8923,95 @@ export const sysGuideApi = {
     return handleResponse<SysGuideSection[]>(response);
   },
 };
+
+
+// ==========================================
+// Admin Automated Regression Test Suite
+// ==========================================
+export interface AdmRegressionResult {
+  resultId: string;
+  runId: string;
+  suiteKey: string;
+  testId: string;
+  testName: string;
+  tierCd: 'API' | 'E2E';
+  statusCd: 'PENDING' | 'RUNNING' | 'PASS' | 'FAIL' | 'SKIP' | 'ERROR';
+  durationMs: number;
+  errorMessage?: string | null;
+  detailsJson?: string | null;
+  screenshotUrl?: string | null;
+  executedAt?: string | null;
+  createdAt: string;
+}
+
+export interface AdmRegressionRun {
+  runId: string;
+  envCd: string;
+  triggeredByAdmId?: string | null;
+  triggeredByName?: string | null;
+  scopeLabel: string;
+  selectedTestIdsJson: string;
+  statusCd: 'QUEUED' | 'RUNNING' | 'PASSED' | 'FAILED' | 'CANCELLED';
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  skippedCount: number;
+  durationMs: number;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export const adminRegressionApi = {
+  async listRuns(limit = 25): Promise<AdmRegressionRun[]> {
+    const response = await fetch(`${API_BASE_URL}/admin/regression/runs?limit=${limit}&t=${Date.now()}`, {
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+      cache: 'no-store',
+    });
+    return handleResponse<AdmRegressionRun[]>(response);
+  },
+};
+
+
+// ==========================================
+// Weekly Story Spark Email Logs & Unsubscribe
+// ==========================================
+export interface MbrStorySparkEmailLog {
+  sparkEmailLogId: string;
+  batchRunId: string;
+  mbrId: string;
+  recipientEmail: string;
+  sparkIdsJson: string;
+  statusCd: 'SENT' | 'FAILED' | 'SKIPPED';
+  errorDetail?: string | null;
+  sentAt: string;
+}
+
+export const storySparkEmailApi = {
+  async unsubscribe(token: string): Promise<{ unsubscribed: boolean; message: string }> {
+    const response = await fetch(
+      `${API_BASE_URL}/preferences/unsubscribe-story-spark?token=${encodeURIComponent(token)}&format=json`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      }
+    );
+    return handleResponse<{ unsubscribed: boolean; message: string }>(response);
+  },
+
+  async listLogs(limit = 100): Promise<MbrStorySparkEmailLog[]> {
+    const response = await fetch(`${API_BASE_URL}/mbr-story-spark-email-logs?limit=${limit}&t=${Date.now()}`, {
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+      cache: 'no-store',
+    });
+    return handleResponse<MbrStorySparkEmailLog[]>(response);
+  },
+
+  async deleteLog(logId: string): Promise<{ deleted: boolean; sparkEmailLogId: string }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-story-spark-email-logs/${logId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<{ deleted: boolean; sparkEmailLogId: string }>(response);
+  },
+};

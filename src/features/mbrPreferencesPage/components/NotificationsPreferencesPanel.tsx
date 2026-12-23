@@ -12,6 +12,7 @@ import {
   MessageCircle,
   LifeBuoy,
   Sparkles,
+  Mail,
   CheckCircle2,
   Save,
   Loader2,
@@ -33,6 +34,8 @@ interface NotificationsPreferencesPanelProps {
   onToggleSupportReplyNotify: (enabled: boolean) => void;
   accountActivityNotifyInd: boolean;
   onToggleAccountActivityNotify: (enabled: boolean) => void;
+  storySparkEmailInd: boolean;
+  onToggleStorySparkEmail: (enabled: boolean) => void;
   isDirty?: boolean;
   saving?: boolean;
   onSave?: () => void;
@@ -66,6 +69,8 @@ export default function NotificationsPreferencesPanel({
   onToggleSupportReplyNotify,
   accountActivityNotifyInd,
   onToggleAccountActivityNotify,
+  storySparkEmailInd,
+  onToggleStorySparkEmail,
   isDirty = false,
   saving = false,
   onSave,
@@ -288,7 +293,68 @@ export default function NotificationsPreferencesPanel({
 
         <div className="pt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-          <span>All notification preferences default to On for BackStory members.</span>
+          <span>In-app activity notifications default to On for BackStory members.</span>
+        </div>
+
+        {/* Email Prompts & Digests Section (Independent of In-App Bell Switch) */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="flex items-center gap-2">
+            <Mail className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <h3 className="text-sm font-serif font-bold text-slate-900 dark:text-white">
+              Email Prompts &amp; Inspiration
+            </h3>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                  storySparkEmailInd
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-serif font-bold text-slate-900 dark:text-white">
+                    Weekly Story Spark Emails
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      storySparkEmailInd
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                        : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {storySparkEmailInd ? 'OPTED IN' : 'OFF'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                  Receive a weekly email with 3 curated Story Spark ideas to inspire your next chapter. Sent once a week at 7:00 AM CT (opt-in; unsubscribe anytime).
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={storySparkEmailInd}
+              aria-label="Toggle Weekly Story Spark Emails"
+              disabled={saving}
+              onClick={() => onToggleStorySparkEmail(!storySparkEmailInd)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500/40 disabled:opacity-60 ${
+                storySparkEmailInd ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                  storySparkEmailInd ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
         </div>
 
         {/* Action Buttons */}

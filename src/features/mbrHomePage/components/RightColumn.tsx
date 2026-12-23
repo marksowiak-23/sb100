@@ -15,13 +15,19 @@ interface RightColumnProps {
 
 export default function RightColumn({ onNavigate }: RightColumnProps) {
   return (
-    <div className="space-y-8 flex flex-col justify-between h-full relative">
-      <SponsorsPanel />
-      <div data-coach-mark="home-help-center">
+    <div className="flex flex-col gap-8 justify-between h-full relative">
+      <div className="order-2 lg:order-1">
+        <SponsorsPanel />
+      </div>
+      <div data-coach-mark="home-help-center" className="order-1 lg:order-2">
         <HelpCenterPanel onNavigate={onNavigate} />
       </div>
-      <LinksPanel />
-      <AdminComponentTag name="RightColumn" />
+      <div className="order-3">
+        <LinksPanel />
+      </div>
+      <div className="order-4">
+        <AdminComponentTag name="RightColumn" />
+      </div>
     </div>
   );
 }

@@ -1725,7 +1725,7 @@ ${userText}`;
             } rounded-xl px-3.5 py-2.5 text-xs text-slate-750 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-amber-500 dark:focus:border-amber-500 transition-colors font-serif shadow-inner disabled:opacity-50 resize-none min-h-[38px] max-h-[180px] overflow-y-auto leading-relaxed`}
           />
 
-          {/* Voice Input Button */}
+          {/* Voice Input Button (Desktop only — hidden on mobile views) */}
           <button
             type="button"
             onClick={(e) => {
@@ -1738,7 +1738,7 @@ ${userText}`;
               isListening
                 ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/25 ring-2 ring-red-400/30'
                 : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-            } rounded-xl px-3 h-[38px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 transition-all shadow-xs flex items-center justify-center shrink-0 self-end`}
+            } rounded-xl px-3 h-[38px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 transition-all shadow-xs hidden md:flex items-center justify-center shrink-0 self-end`}
             title={
               !isSpeechSupported
                 ? 'Voice input is not supported in this browser'

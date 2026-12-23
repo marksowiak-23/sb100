@@ -47,7 +47,7 @@ function RightColumn({
           <StoryBookGeneratorCard onOpenStoryBookGenerator={onOpenStoryBookGenerator} />
         </>
       )}
-      <SponsorsPanel />
+      <SponsorsPanel mobileSwipeCards={!isDesktop} />
       <LinksPanel />
       <AdminComponentTag name="RightColumn" />
     </div>

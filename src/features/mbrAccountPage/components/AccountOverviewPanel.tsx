@@ -20,20 +20,20 @@ const CREDIT_PACKAGES: StoryCreditPackage[] = [
   {
     credits: 1500,
     price: 29.0,
-    estimateNote: 'Typically allows for 8 to 12 published stories. Varies based upon individual use of the site and associated tools.'
+    estimateNote: 'Typically allows for 13 to 17 published stories. Varies based upon individual use of the site and associated tools.'
   },
   {
     credits: 3500,
     price: 49.0,
     popular: true,
     savings: 'Save $18',
-    estimateNote: 'Typically allows for 19 to 28 published stories. Varies based upon individual use of the site and associated tools.'
+    estimateNote: 'Typically allows for 28 to 41 published stories. Varies based upon individual use of the site and associated tools.'
   },
   {
     credits: 6500,
     price: 69.0,
     savings: 'Best Value',
-    estimateNote: 'Equates to an estimated 35 to 52 published stories. Varies based upon individual use of the site and associated tools.'
+    estimateNote: 'Equates to an estimated 56 to 76 published stories. Varies based upon individual use of the site and associated tools.'
   }
 ];
 

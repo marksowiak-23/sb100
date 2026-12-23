@@ -14,8 +14,9 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, Wrench, X } from 'lucide-react';
 
-import { taskApi, sysConfigApi, HealthCheckResponse } from '@/src/services/api';
+import { taskApi, sysConfigApi, storySparkEmailApi, topicSparkApi, HealthCheckResponse } from '@/src/services/api';
 import { MaintenanceScreen } from '@/src/components/MaintenanceScreen';
+import ExplorePageIntroModal from '@/src/components/ExplorePageIntroModal';
 import { userManager } from '@/src/services/userManager';
 import {
   consumeGoogleOAuthCallbackParams,
@@ -202,6 +203,15 @@ const getInitialNavState = (): InitialNavState => {
           logonType: savedLogonType || 'Google',
         };
       }
+      if (urlTab === 'mbrPreferencesPage' || urlTab === 'mbrPreferences') {
+        return {
+          tab: 'mbrPreferencesPage',
+          selectedMemberId: savedMemberId || 'm1',
+          selectedStoryId: savedStoryId ?? null,
+          targetStoryMemberId: savedTargetMemberId ?? null,
+          logonType: savedLogonType || 'Google',
+        };
+      }
     }
 
     if (savedTab) {
@@ -341,6 +351,116 @@ export default function App() {
   const [isConnectionsDirty, setIsConnectionsDirty] = useState(false);
   const [showAppDiscardModal, setShowAppDiscardModal] = useState(false);
   const [pendingTab, setPendingTab] = useState<TabType | null>(null);
+  const [sparkUnsubNotice, setSparkUnsubNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Handle ?unsubscribeSpark=<token> and ?sparkId=<uuid> email deep links on mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const unsubToken = params.get('unsubscribeSpark');
+    const sparkId = params.get('sparkId');
+
+    if (unsubToken) {
+      params.delete('unsubscribeSpark');
+      const nextSearch = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`);
+      storySparkEmailApi
+        .unsubscribe(unsubToken)
+        .then((res) => {
+          setSparkUnsubNotice({
+            type: 'success',
+            message: res.message || 'You have been unsubscribed from Weekly Story Spark Emails.',
+          });
+        })
+        .catch((err) => {
+          setSparkUnsubNotice({
+            type: 'error',
+            message: err?.message || 'Could not process your unsubscribe link. Please update your preference under My Preferences.',
+          });
+        });
+    }
+
+    if (sparkId) {
+      try {
+        sessionStorage.setItem('sb_pending_spark_id', sparkId);
+      } catch {}
+      params.delete('sparkId');
+      const nextSearch = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`);
+    }
+  }, []);
+
+  // Consume pending ?sparkId=<uuid> deep link once logged in and open Author page pre-seeded with that prompt
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isLoggedIn = Boolean(sessionStorage.getItem('user') || sessionStorage.getItem('sb_token'));
+    if (!isLoggedIn) return;
+    let pendingSparkId: string | null = null;
+    try {
+      pendingSparkId = sessionStorage.getItem('sb_pending_spark_id');
+    } catch {}
+    if (!pendingSparkId) return;
+
+    try {
+      sessionStorage.removeItem('sb_pending_spark_id');
+    } catch {}
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const [match, topics] = await Promise.all([
+          topicSparkApi.getTopicSpark(pendingSparkId),
+          taskApi.getTopics(),
+        ]);
+        if (cancelled || !match) return;
+        const matchedTopic = (topics || []).find((t: any) => t.topicId === match.topicId);
+        const topicName = matchedTopic?.topicName || matchedTopic?.topicFullName || 'Other';
+        const storyTitle = match.sparkTitle || 'My Story';
+        const promptText = match.sparkQuestion || '';
+
+        sessionStorage.setItem('sb_author_active_section', topicName);
+        sessionStorage.setItem(
+          'sb_pending_new_story',
+          JSON.stringify({
+            topic: topicName,
+            derivedTopicName: topicName,
+            storyTitle,
+            storyContent: '',
+            promptSuggestion: promptText,
+            anchorTopic: topicName,
+            anchorReference: promptText,
+          })
+        );
+        applyNavigation('mbrAuthorPage');
+        setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('author-navigate-section', {
+              detail: { section: topicName, prompt: promptText },
+            })
+          );
+          window.dispatchEvent(
+            new CustomEvent('initiate-trivia-story', {
+              detail: {
+                topic: topicName,
+                derivedTopicName: topicName,
+                storyTitle,
+                storyContent: '',
+                promptSuggestion: promptText,
+                anchorTopic: topicName,
+                anchorReference: promptText,
+              },
+            })
+          );
+        }, 350);
+      } catch (err) {
+        console.warn('Could not open deep-linked Story Spark:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authVersion]);
 
   const applyNavigation = (newTab: TabType, options?: NavigationOptions) => {
     setActiveTab((currentTab) => {
@@ -419,6 +539,16 @@ export default function App() {
   };
 
   const navigateTo = (newTab: TabType, options?: NavigationOptions) => {
+    if (
+      (activeTab === 'mbrPreferences' || activeTab === 'mbrPreferencesPage') &&
+      newTab !== 'mbrPreferences' &&
+      newTab !== 'mbrPreferencesPage' &&
+      newTab !== 'publicPage' &&
+      sessionStorage.getItem('sb_require_storymate_persona') === 'true'
+    ) {
+      window.dispatchEvent(new CustomEvent('attempt-preferences-navigation', { detail: { targetTab: newTab } }));
+      return;
+    }
     if ((activeTab === 'mbrProfile' || activeTab === 'mbrProfilePage') && isProfileDirty && newTab !== 'mbrProfile' && newTab !== 'mbrProfilePage') {
       window.dispatchEvent(new CustomEvent('attempt-profile-navigation', { detail: { targetTab: newTab } }));
       return;
@@ -643,6 +773,12 @@ export default function App() {
 
     // 2. Popstate listener: handles browser Back and Forward navigation within BackStory
     const handlePopState = (event: PopStateEvent) => {
+      if (sessionStorage.getItem('sb_require_storymate_persona') === 'true') {
+        const stayState = { tab: 'mbrPreferencesPage' as TabType };
+        window.history.pushState(stayState, '', window.location.href);
+        window.dispatchEvent(new CustomEvent('attempt-preferences-navigation', { detail: { targetTab: event.state?.tab } }));
+        return;
+      }
       const state = event.state;
       if (state && state.tab) {
         setIsProfileDirty(false);
@@ -1554,6 +1690,27 @@ export default function App() {
         )}
       </AnimatePresence>
       </Suspense>
+      <ExplorePageIntroModal activeTab={activeTab} />
+      {sparkUnsubNotice && (
+        <div className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-[120] rounded-2xl border shadow-xl px-4 py-3.5 flex items-start gap-3 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700">
+          <div className="flex-1 min-w-0">
+            <p className={`text-xs font-bold ${sparkUnsubNotice.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+              {sparkUnsubNotice.type === 'success' ? 'Email Preference Updated' : 'Unsubscribe Error'}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+              {sparkUnsubNotice.message}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSparkUnsubNotice(null)}
+            aria-label="Dismiss notification"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </MainLayout>
   );
 

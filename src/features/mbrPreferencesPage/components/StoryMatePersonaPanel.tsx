@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Feather, Check, Save, Loader2 } from 'lucide-react';
+import { Feather, Check, Save, Loader2, Sparkles } from 'lucide-react';
 import { resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { WriterPersona } from '../types';
@@ -13,6 +13,8 @@ interface StoryMatePersonaPanelProps {
   personas: WriterPersona[];
   selectedWriterId: string;
   onSelectWriterId: (id: string) => void;
+  requireSelection?: boolean;
+  selectionRequiredAlert?: boolean;
   isDirty?: boolean;
   saving?: boolean;
   onSave?: () => void;
@@ -23,6 +25,8 @@ export default function StoryMatePersonaPanel({
   personas,
   selectedWriterId,
   onSelectWriterId,
+  requireSelection = false,
+  selectionRequiredAlert = false,
   isDirty = false,
   saving = false,
   onSave,
@@ -47,6 +51,22 @@ export default function StoryMatePersonaPanel({
       </div>
 
       <div className="p-6 md:p-8 space-y-6">
+
+      {requireSelection && (
+        <div
+          className={`p-3.5 sm:p-4 rounded-2xl border flex items-start gap-3 transition-all ${
+            selectionRequiredAlert
+              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-400 ring-2 ring-amber-400/40 text-amber-950 dark:text-amber-100'
+              : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="text-xs font-serif leading-relaxed">
+            <strong className="font-bold">Choose your StoryMate AI to continue:</strong>{' '}
+            Select a co-writing persona below and click <strong>Save Preferences</strong> before leaving this page.
+          </div>
+        </div>
+      )}
 
       {/* Persona Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -114,20 +134,22 @@ export default function StoryMatePersonaPanel({
 
       {/* Action Buttons */}
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-          className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer disabled:opacity-50"
-        >
-          Cancel
-        </button>
+        {!requireSelection && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        )}
         <button
           type="button"
           onClick={onSave}
-          disabled={saving || !isDirty}
+          disabled={saving || !isDirty || (requireSelection && !selectedWriterId)}
           className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold font-sans transition-all ${
-            isDirty && !saving
+            isDirty && !saving && (!requireSelection || Boolean(selectedWriterId))
               ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer'
               : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none opacity-65'
           }`}

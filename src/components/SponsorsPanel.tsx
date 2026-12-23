@@ -3,14 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Megaphone, 
   Sparkles, 
   ArrowUpRight, 
   Gift, 
   HeartHandshake, 
-  Mail
+  Mail,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import SponsorInquiryModal from '@/src/components/SponsorInquiryModal';
@@ -34,9 +36,16 @@ interface AdCard {
   buttonStyle: string;
 }
 
-export default function SponsorsPanel() {
+export interface SponsorsPanelProps {
+  /** When true, renders the 3 sponsor cards as a horizontally swipeable carousel */
+  mobileSwipeCards?: boolean;
+}
+
+export default function SponsorsPanel({ mobileSwipeCards = false }: SponsorsPanelProps) {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [activeCardIdx, setActiveCardIdx] = useState(0);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
 
   const cards: AdCard[] = [
     {
@@ -100,6 +109,83 @@ export default function SponsorsPanel() {
     setIsModalOpen(true);
   };
 
+  const scrollToCard = (idx: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(cards.length - 1, idx));
+    const child = el.children[clamped] as HTMLElement | undefined;
+    if (child) {
+      el.scrollTo({
+        left: child.offsetLeft - el.offsetLeft,
+        behavior: 'smooth',
+      });
+    }
+    setActiveCardIdx(clamped);
+  };
+
+  const handleCarouselScroll = () => {
+    const el = carouselRef.current;
+    if (!el || el.children.length === 0) return;
+    const containerCenter = el.scrollLeft + el.clientWidth / 2;
+    let closestIdx = 0;
+    let closestDist = Infinity;
+    for (let i = 0; i < el.children.length; i++) {
+      const child = el.children[i] as HTMLElement;
+      const childCenter = child.offsetLeft - el.offsetLeft + child.clientWidth / 2;
+      const dist = Math.abs(containerCenter - childCenter);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = i;
+      }
+    }
+    if (closestIdx !== activeCardIdx) {
+      setActiveCardIdx(closestIdx);
+    }
+  };
+
+  const renderCard = (card: AdCard, isCarouselItem = false) => (
+    <div
+      key={card.id}
+      className={`${card.cardBg} border ${card.cardBorder} rounded-2xl p-4 shadow-xs transition-all duration-300 hover:shadow-md ${isCarouselItem ? 'w-[88%] shrink-0 snap-center' : 'hover:-translate-y-0.5'} ${card.hoverBorder} flex flex-col justify-between gap-3 relative group`}
+    >
+      <div className="space-y-3">
+        {/* Top pill & category */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <span className={`text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${card.badgeBg} ${card.badgeColor} border ${card.badgeBorder}`}>
+            {card.badge}
+          </span>
+          <span className="text-[10px] font-mono font-semibold text-slate-400 uppercase tracking-wider">
+            {card.category}
+          </span>
+        </div>
+
+        {/* Header info */}
+        <div className="flex items-start gap-3">
+          <div className={`p-2.5 rounded-xl border ${card.iconBg} shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-200`}>
+            {card.icon}
+          </div>
+          <div className="min-w-0">
+            <h4 className="font-serif text-sm font-bold text-slate-900 group-hover:text-amber-900 transition-colors">
+              {card.title}
+            </h4>
+            <p className="text-[11px] text-slate-600 leading-snug mt-1 font-sans">
+              {card.description}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Action CTA Button */}
+      <button
+        onClick={() => handleOpenModal(card.title)}
+        className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 ${card.buttonStyle} font-semibold text-xs rounded-xl transition-all duration-200 cursor-pointer active:scale-[0.98]`}
+      >
+        <span>{card.buttonText}</span>
+        <ArrowUpRight className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
   return (
     <div className="space-y-4 relative">
       {/* Header with Title */}
@@ -112,51 +198,72 @@ export default function SponsorsPanel() {
             Sponsors &amp; Spotlight
           </h3>
         </div>
-      </div>
 
-      {/* Visually Enticing Sponsor Cards */}
-      <div className="flex flex-col gap-3.5">
-        {cards.map((card) => (
-          <div
-            key={card.id}
-            className={`${card.cardBg} border ${card.cardBorder} rounded-2xl p-4 shadow-xs transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 ${card.hoverBorder} flex flex-col gap-3 relative group`}
-          >
-            {/* Top pill & category */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-              <span className={`text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${card.badgeBg} ${card.badgeColor} border ${card.badgeBorder}`}>
-                {card.badge}
-              </span>
-              <span className="text-[10px] font-mono font-semibold text-slate-400 uppercase tracking-wider">
-                {card.category}
-              </span>
-            </div>
-
-            {/* Header info */}
-            <div className="flex items-start gap-3">
-              <div className={`p-2.5 rounded-xl border ${card.iconBg} shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-200`}>
-                {card.icon}
-              </div>
-              <div className="min-w-0">
-                <h4 className="font-serif text-sm font-bold text-slate-900 group-hover:text-amber-900 transition-colors">
-                  {card.title}
-                </h4>
-                <p className="text-[11px] text-slate-600 leading-snug mt-1 font-sans">
-                  {card.description}
-                </p>
-              </div>
-            </div>
-
-            {/* Action CTA Button */}
+        {mobileSwipeCards && (
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] font-mono font-semibold text-slate-400 mr-1">
+              {activeCardIdx + 1} / {cards.length}
+            </span>
             <button
-              onClick={() => handleOpenModal(card.title)}
-              className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 ${card.buttonStyle} font-semibold text-xs rounded-xl transition-all duration-200 cursor-pointer active:scale-[0.98]`}
+              type="button"
+              onClick={() => scrollToCard(activeCardIdx - 1)}
+              disabled={activeCardIdx === 0}
+              aria-label="Previous sponsor card"
+              className="p-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
-              <span>{card.buttonText}</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToCard(activeCardIdx + 1)}
+              disabled={activeCardIdx === cards.length - 1}
+              aria-label="Next sponsor card"
+              className="p-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
-        ))}
+        )}
       </div>
+
+      {/* Visually Enticing Sponsor Cards: Horizontal Swipe Carousel (mobile Author view) or Vertical Stack */}
+      {mobileSwipeCards ? (
+        <div className="space-y-2.5">
+          <div
+            ref={carouselRef}
+            onScroll={handleCarouselScroll}
+            className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 px-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden touch-pan-x"
+            aria-label="Sponsor cards carousel"
+          >
+            {cards.map((card) => renderCard(card, true))}
+          </div>
+
+          {/* Swipe Dots & Hint */}
+          <div className="flex items-center justify-center gap-2 pt-0.5">
+            {cards.map((card, idx) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => scrollToCard(idx)}
+                aria-label={`View sponsor card ${idx + 1}: ${card.title}`}
+                aria-current={idx === activeCardIdx ? 'true' : undefined}
+                className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                  idx === activeCardIdx
+                    ? 'w-6 bg-amber-600'
+                    : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                }`}
+              />
+            ))}
+          </div>
+          <p className="text-center text-[10px] font-mono text-slate-400">
+            Swipe left or right to view all sponsors
+          </p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3.5">
+          {cards.map((card) => renderCard(card, false))}
+        </div>
+      )}
 
       {/* Direct Contact Footer Link */}
       <div className="text-center pt-1">

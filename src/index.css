@@ -78,8 +78,8 @@ html[data-theme="Tech"] button:focus-visible {
 
 /* Custom subtle scrollbar styling */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -87,9 +87,13 @@ html[data-theme="Tech"] button:focus-visible {
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 /* --- THEME STYLES --- */
