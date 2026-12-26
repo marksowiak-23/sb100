@@ -777,6 +777,25 @@ const TABLES: TableDefinition[] = [
     ]
   },
   {
+    id: 'giftPurchase',
+    name: 'giftPurchase',
+    endpoint: '/gift-purchases',
+    primaryKey: 'giftPurchaseId',
+    searchField: 'recipientEmail',
+    fields: [
+      { name: 'buyerMbrId', label: 'Buyer Member ID (UUID)', type: 'uuid', required: true },
+      { name: 'buyerName', label: 'Buyer Name', type: 'string', required: true },
+      { name: 'buyerEmail', label: 'Buyer Email (CC)', type: 'string', required: true },
+      { name: 'recipientName', label: 'Recipient Name', type: 'string', required: true },
+      { name: 'recipientEmail', label: 'Recipient Email', type: 'string', required: true },
+      { name: 'amountUsd', label: 'Amount (USD)', type: 'number', required: true },
+      { name: 'storyCredits', label: 'Story Credits', type: 'number', required: true },
+      { name: 'bookOrderCredits', label: 'Book Order Credits', type: 'number', required: true },
+      { name: 'promoCode', label: 'Promo Code', type: 'string', required: false },
+      { name: 'paymentStatusCd', label: 'Payment Status', type: 'string', required: true }
+    ]
+  },
+  {
     id: 'mbrStoryComments',
     name: 'mbrStoryComments',
     endpoint: '/mbr-story-comments',

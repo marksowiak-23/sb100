@@ -21,6 +21,7 @@ import {
   ChevronRight,
   BookOpen,
   Info,
+  Gift,
 } from 'lucide-react';
 import {
   taskApi,
@@ -113,6 +114,35 @@ export function MbrStoryBookPublishOrderSection({
   const [checkoutModalOpen, setCheckoutModalOpen] = useState<boolean>(false);
   const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
   const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null);
+  const [freeBookCredits, setFreeBookCredits] = useState<number>(0);
+
+  // Load member's Free Printed Book Order Credit balance (from redeemed Gift Bundles)
+  useEffect(() => {
+    let cancelled = false;
+    const targetMbr = mbrId || bookConfig.mbrId;
+    if (!targetMbr) return;
+    if (isSandbox) {
+      try {
+        const raw = sessionStorage.getItem('sb_sandbox_free_book_credits');
+        if (!cancelled && raw) setFreeBookCredits(Math.max(0, parseInt(raw, 10) || 0));
+      } catch {}
+      return;
+    }
+    taskApi
+      .getMemberAccount(targetMbr)
+      .then((acct) => {
+        if (!cancelled && acct) {
+          setFreeBookCredits(acct.mbrAcctBookOrderCreditBalance || 0);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mbrId, bookConfig.mbrId, isSandbox]);
+
+  const isExpressShipping = shippingLevel === 'EXPEDITED' || shippingLevel === 'PRIORITY_MAIL';
+  const canUseFreeBookCredit = freeBookCredits >= 1 && quantity === 1 && !isExpressShipping;
   const [orderSuccessMessage, setOrderSuccessMessage] = useState<string | null>(null);
   const [downloadingInterior, setDownloadingInterior] = useState<boolean>(false);
   const [downloadingCover, setDownloadingCover] = useState<boolean>(false);
@@ -487,6 +517,11 @@ export function MbrStoryBookPublishOrderSection({
       const targetMbrId = mbrId || bookConfig.mbrId;
 
       if (isSandbox) {
+        if (canUseFreeBookCredit) {
+          await handleSandboxConfirmPayment();
+          setFreeBookCredits((prev) => Math.max(0, prev - 1));
+          return;
+        }
         setCheckoutClientSecret(null);
         setCheckoutSessionId(null);
         setCheckoutModalOpen(true);
@@ -540,7 +575,42 @@ export function MbrStoryBookPublishOrderSection({
         mediaApi.getSignedUrl(coverPath, 'GET', 10080),
       ]);
 
-      // 4. Create server-verified Stripe Checkout Session
+      // 4. Either redeem Free Gift Book Credit directly to Lulu (skipping Stripe) OR open Stripe Checkout
+      if (canUseFreeBookCredit) {
+        setCheckoutStatusText('Redeeming Free Book Credit & submitting to Lulu...');
+        const freeOrder = await taskApi.redeemFreeStoryBookOrder({
+          mbrId: targetMbrId,
+          bookId: targetBookId,
+          bookTitle: bookConfig.bookTitle || 'StoryBook Keepsake',
+          podPackageId: resolvedPodPackageId,
+          bindingTypeCd: bindingType,
+          coverFinishCd: coverFinish,
+          paperTypeCd: paperType,
+          quantity: 1,
+          pageCount: evenPageCount,
+          shippingLevel,
+          recipientName: address.recipientName || 'Valued Member',
+          street1: address.street1,
+          street2: address.street2 || null,
+          city: address.city,
+          stateCode: address.stateCode,
+          postcode: address.postcode,
+          countryCode: address.countryCode || 'US',
+          phoneNumber: address.phoneNumber || null,
+          interiorPdfUrl: interiorSigned.signed_url,
+          coverPdfUrl: coverSigned.signed_url,
+          uiMode: 'embedded_page',
+        });
+
+        setFreeBookCredits((prev) => Math.max(0, prev - 1));
+        setOrderSuccessMessage(
+          freeOrder.luluPrintJobId
+            ? `Free Gift Book Order placed! Your book has been submitted directly to Lulu under Job #${freeOrder.luluPrintJobId}. Production begins immediately.`
+            : `Free Gift Book Order placed! Your book has been queued for Lulu printing (Order #${freeOrder.orderId}).`
+        );
+        return;
+      }
+
       setCheckoutStatusText('Opening secure Stripe checkout...');
       const session = await taskApi.createStoryBookCheckoutSession({
         mbrId: targetMbrId,
@@ -1053,13 +1123,47 @@ export function MbrStoryBookPublishOrderSection({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: Itemized Cost Breakdown */}
               <div className="lg:col-span-7 space-y-4">
+                {freeBookCredits >= 1 && (
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/90 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <Gift className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <div className="text-xs font-serif text-emerald-950 space-y-0.5">
+                        <p className="font-bold">
+                          Free Printed Book Credit Available ({freeBookCredits} remaining)
+                        </p>
+                        {canUseFreeBookCredit ? (
+                          <p className="text-[11px] text-emerald-800">
+                            Your Gift Book Credit covers 100% of this printed book + Standard Ground shipping — no Stripe payment required!
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-emerald-800">
+                            Free Gift Book Credits cover 1 copy with Standard Ground shipping.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {!canUseFreeBookCredit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuantity(1);
+                          setShippingLevel('GROUND');
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-sans font-bold shrink-0 cursor-pointer"
+                      >
+                        Apply Free Book
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {quote ? (
                   <div className="space-y-3 font-serif bg-slate-50/70 p-4 rounded-2xl border border-slate-200/70">
                     <div className="flex justify-between text-xs text-slate-600">
                       <span>
                         Print &amp; Binding ({quantity} {quantity === 1 ? 'copy' : 'copies'})
                       </span>
-                      <span className="font-semibold text-slate-800">
+                      <span className={`font-semibold ${canUseFreeBookCredit ? 'line-through text-slate-400' : 'text-slate-800'}`}>
                         $
                         {(
                           quote.printBindingRetailCost ??
@@ -1069,19 +1173,38 @@ export function MbrStoryBookPublishOrderSection({
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
                       <span>Shipping ({shippingLevel.replace('_', ' ')})</span>
-                      <span className="font-semibold text-slate-800">${quote.shippingCost.toFixed(2)}</span>
+                      <span className={`font-semibold ${canUseFreeBookCredit ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                        ${quote.shippingCost.toFixed(2)}
+                      </span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
                       <span>Packaging &amp; Fulfillment</span>
-                      <span className="font-semibold text-slate-800">${quote.fulfillmentCost.toFixed(2)}</span>
+                      <span className={`font-semibold ${canUseFreeBookCredit ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                        ${quote.fulfillmentCost.toFixed(2)}
+                      </span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
                       <span>Sales Tax</span>
-                      <span className="font-semibold text-slate-800">${quote.taxCost.toFixed(2)}</span>
+                      <span className={`font-semibold ${canUseFreeBookCredit ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                        ${quote.taxCost.toFixed(2)}
+                      </span>
                     </div>
+                    {canUseFreeBookCredit && (
+                      <div className="flex justify-between text-xs font-bold text-emerald-700 bg-emerald-50/80 px-2.5 py-1.5 rounded-lg border border-emerald-200/70">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Gift className="w-3.5 h-3.5" />
+                          Gift Printed Book Credit (1 Free Book + Ground Shipping)
+                        </span>
+                        <span>-${quote.totalCost.toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="border-t border-slate-200 pt-3 flex justify-between text-base font-black text-amber-900">
                       <span>Total Order</span>
-                      <span>${quote.totalCost.toFixed(2)} USD</span>
+                      {canUseFreeBookCredit ? (
+                        <span className="text-emerald-700">$0.00 USD (FREE)</span>
+                      ) : (
+                        <span>${quote.totalCost.toFixed(2)} USD</span>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1144,17 +1267,26 @@ export function MbrStoryBookPublishOrderSection({
                   </div>
                 )}
 
-                {/* Pay & Place Print Order Button */}
+                {/* Pay & Place Print Order Button (or Free Gift Book Direct-to-Lulu Button) */}
                 <button
                   type="button"
                   onClick={handlePlaceOrder}
                   disabled={placingOrder || !proofApproved || !quote}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-amber-800 hover:bg-amber-900 text-white font-serif font-black text-sm transition-all shadow-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className={`w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-white font-serif font-black text-sm transition-all shadow-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    canUseFreeBookCredit
+                      ? 'bg-emerald-700 hover:bg-emerald-800'
+                      : 'bg-amber-800 hover:bg-amber-900'
+                  }`}
                 >
                   {placingOrder ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>{checkoutStatusText}</span>
+                    </>
+                  ) : canUseFreeBookCredit ? (
+                    <>
+                      <Gift className="w-4 h-4" />
+                      <span>Place Free Book Order ($0.00 — Send to Print)</span>
                     </>
                   ) : (
                     <>

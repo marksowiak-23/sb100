@@ -68,7 +68,13 @@ const formatOutlookTime = (
 // Slice before normalizing whitespace so long message bodies never run a full-document regex
 const getBodyPreview = (body?: string | null): string => {
   if (!body) return '';
-  return body.slice(0, 180).replace(/\s+/g, ' ');
+  return body
+    .slice(0, 240)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+    .replace(/https?:\/\/[^\s]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
 };
 
 interface SortIndicatorProps {

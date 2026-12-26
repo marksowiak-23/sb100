@@ -591,7 +591,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
       <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500" />
 
       {/* Top Folder Tab Title Header */}
-      <div className="bg-[#FFFDF7] dark:bg-slate-900/60 border-b border-amber-100/80 dark:border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-5 py-2">
+      <div className={`bg-[#FFFDF7] dark:bg-slate-900/60 ${isCollapsed ? '' : 'border-b border-amber-100/80 dark:border-slate-800'} flex items-center justify-between gap-2 px-3 sm:px-5 py-2`}>
         {/* Left: Folder Tab Title */}
         <div className="inline-flex items-center gap-1.5 sm:gap-2 text-xs font-bold text-amber-950 dark:text-amber-200 min-w-0">
           <Rocket className="w-4 h-4 text-amber-600 shrink-0" />
@@ -626,15 +626,16 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
                 return next;
               });
             }}
-            title={isCollapsed ? 'Expand Getting Started steps' : 'Collapse Getting Started steps'}
+            title={isCollapsed ? 'Expand Getting Started Guide' : 'Collapse Getting Started Guide'}
             className="p-1 sm:px-2.5 sm:py-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-1 text-xs font-medium cursor-pointer whitespace-nowrap"
           >
-            <span className="hidden sm:inline">{isCollapsed ? 'Show Steps' : 'Collapse Steps'}</span>
+            <span className="hidden sm:inline">{isCollapsed ? 'Expand' : 'Collapse'}</span>
             {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
+      {!isCollapsed && (
       <div className="p-3.5 sm:p-5 md:p-6 space-y-4 sm:space-y-5">
         {/* Card Header */}
         <div className="space-y-1.5">
@@ -797,6 +798,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           </div>
         </div>
       </div>
+      )}
 
       <AdminComponentTag name="SbGettingStartedCard" />
 

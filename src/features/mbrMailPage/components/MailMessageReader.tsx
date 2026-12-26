@@ -44,6 +44,57 @@ const getInitials = (name: string) =>
     .map((p) => p[0].toUpperCase())
     .join('') || 'BM';
 
+const renderMessageBody = (rawBody?: string | null): React.ReactNode => {
+  if (!rawBody) return null;
+
+  // Convert legacy plain-text story teaser CTA + raw URL into a clean markdown link
+  const normalized = rawBody.replace(
+    /(Visit your Stories feed on BackStory to read the rest of the story):?\s*(https?:\/\/[^\s]+)/gi,
+    '[$1]($2)'
+  );
+
+  // Match markdown links [label](https://...)
+  const mdLinkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = mdLinkRegex.exec(normalized)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(normalized.slice(lastIndex, match.index));
+    }
+    const label = match[1];
+    const url = match[2];
+    const isSameOrigin = (() => {
+      try {
+        return new URL(url).origin === window.location.origin;
+      } catch {
+        return false;
+      }
+    })();
+
+    nodes.push(
+      <a
+        key={`msg-link-${keyIdx++}`}
+        href={url}
+        target={isSameOrigin ? undefined : '_blank'}
+        rel={isSameOrigin ? undefined : 'noopener noreferrer'}
+        className="text-blue-600 dark:text-blue-400 font-semibold underline decoration-blue-400/70 underline-offset-2 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+      >
+        {label}
+      </a>
+    );
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < normalized.length) {
+    nodes.push(normalized.slice(lastIndex));
+  }
+
+  return nodes.length > 0 ? nodes : normalized;
+};
+
 export const MailMessageReader: React.FC<MailMessageReaderProps> = ({
   activeFolder,
   folderLabel,
@@ -223,7 +274,7 @@ export const MailMessageReader: React.FC<MailMessageReaderProps> = ({
                 </div>
 
                 <div className="text-sm font-serif text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                  {msg.messageBody}
+                  {renderMessageBody(msg.messageBody)}
                 </div>
               </div>
             );

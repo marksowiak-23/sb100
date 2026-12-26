@@ -30,6 +30,7 @@ interface AccountPromoOfferCardProps {
     storyCreditsGranted: number;
     voiceCreditsGranted: number;
     imageCreditsGranted: number;
+    bookOrderCreditsGranted?: number;
     account?: MbrAcct;
   }) => void | Promise<void>;
 }
@@ -143,6 +144,7 @@ export default function AccountPromoOfferCard({
         storyCreditsGranted: res.storyCreditsGranted,
         voiceCreditsGranted: res.voiceCreditsGranted,
         imageCreditsGranted: res.imageCreditsGranted,
+        bookOrderCreditsGranted: res.bookOrderCreditsGranted || 0,
         account: res.account,
       });
     } catch (err: any) {
@@ -263,6 +265,11 @@ export default function AccountPromoOfferCard({
                     {r.imageCreditsGranted > 0 && (
                       <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300">
                         +{r.imageCreditsGranted} Image
+                      </span>
+                    )}
+                    {(r.bookOrderCreditsGranted ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300">
+                        +{r.bookOrderCreditsGranted} Free Printed Book
                       </span>
                     )}
                   </div>

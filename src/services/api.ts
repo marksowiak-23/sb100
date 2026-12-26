@@ -1083,6 +1083,9 @@ export interface MbrAcct {
   mbrAcctImageCreditBalance?: number;
   mbrImageLifetimeCreditsEarned?: number;
   mbrImageLifetimeCreditsUse?: number;
+  mbrAcctBookOrderCreditBalance?: number;
+  mbrAcctLifetimeBookCreditsEarned?: number;
+  mbrAcctLifetimeBookCreditsUsed?: number;
   mbrAcctStatusCd: string;
   mbrAcctTypeCd: string;
   mbrAcctLastActivityDate?: string | null;
@@ -2433,6 +2436,36 @@ export const taskApi = {
       },
     });
     return handleResponse<MbrStory>(response);
+  },
+
+  /**
+   * Notify selected connected members about a published story via BackStory Messaging Inbox,
+   * and optionally send them an email teaser alert.
+   */
+  async notifyStoryConnections(
+    mbrStoryId: string,
+    payload: {
+      recipientMbrIds: string[];
+      sendEmail?: boolean;
+      personalMessage?: string;
+      storyExcerpt?: string;
+    }
+  ): Promise<{
+    notifiedCount: number;
+    emailedCount: number;
+    recipientNames: string[];
+    mbrMessageId?: string | null;
+    message: string;
+  }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-stories/${mbrStoryId}/notify-connections`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(response);
   },
 
   /**
@@ -4738,6 +4771,15 @@ export const taskApi = {
       body: JSON.stringify(req)
     });
     return handleResponse<StoryBookCheckoutSessionResponse>(response);
+  },
+
+  async redeemFreeStoryBookOrder(req: StoryBookCheckoutSessionRequest): Promise<MbrStoryBookOrder> {
+    const response = await fetch(`${API_BASE_URL}/mbr-story-book-orders/redeem-free-book`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+      body: JSON.stringify(req)
+    });
+    return handleResponse<MbrStoryBookOrder>(response);
   },
 
   async retryLuluOrderFulfillment(orderId: string): Promise<MbrStoryBookOrder> {
@@ -8477,6 +8519,7 @@ export interface PromoOfferRedemption {
   storyCreditsGranted: number;
   voiceCreditsGranted: number;
   imageCreditsGranted: number;
+  bookOrderCreditsGranted?: number;
   redeemedAt: string;
   redeemedIp?: string | null;
 }
@@ -8489,6 +8532,7 @@ export interface PromoOfferRedeemResponse {
   storyCreditsGranted: number;
   voiceCreditsGranted: number;
   imageCreditsGranted: number;
+  bookOrderCreditsGranted?: number;
   account: MbrAcct;
   redemption: PromoOfferRedemption;
 }
@@ -9013,5 +9057,98 @@ export const storySparkEmailApi = {
       headers: getAuthHeaders({ Accept: 'application/json' }),
     });
     return handleResponse<{ deleted: boolean; sparkEmailLogId: string }>(response);
+  },
+};
+
+
+// ==========================================
+// Gift Bundle Purchases ($149.00)
+// ==========================================
+export interface GiftBundleConfig {
+  priceUsd: number;
+  priceCents: number;
+  storyCredits: number;
+  bookOrderCredits: number;
+}
+
+export interface GiftPurchaseCreateIntentResponse {
+  giftPurchaseId: string;
+  paymentIntentId: string;
+  clientSecret: string;
+  publishableKey: string;
+  amountUsd: number;
+  storyCredits: number;
+  bookOrderCredits: number;
+}
+
+export interface GiftPurchaseVerifyResponse {
+  fulfilled: boolean;
+  alreadyFulfilled?: boolean;
+  giftPurchaseId: string;
+  promoCode?: string | null;
+  recipientName: string;
+  recipientEmail: string;
+  ccEmail: string;
+  storyCredits: number;
+  bookOrderCredits: number;
+  amountUsd: number;
+  message: string;
+}
+
+export interface GiftPurchaseRecord {
+  giftPurchaseId: string;
+  buyerMbrId: string;
+  buyerEmail: string;
+  buyerName: string;
+  recipientName: string;
+  recipientEmail: string;
+  personalMessage?: string | null;
+  amountUsd: number;
+  storyCredits: number;
+  bookOrderCredits: number;
+  promoOfferId?: string | null;
+  promoCode?: string | null;
+  stripePaymentIntentId?: string | null;
+  paymentStatusCd: string;
+  emailSentAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const giftPurchaseApi = {
+  async getConfig(): Promise<GiftBundleConfig> {
+    const response = await fetch(`${API_BASE_URL}/gifts/config`, {
+      headers: { Accept: 'application/json' },
+    });
+    return handleResponse<GiftBundleConfig>(response);
+  },
+
+  async createPaymentIntent(payload: {
+    recipientName: string;
+    recipientEmail: string;
+    personalMessage?: string;
+  }): Promise<GiftPurchaseCreateIntentResponse> {
+    const response = await fetch(`${API_BASE_URL}/gifts/create-payment-intent`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<GiftPurchaseCreateIntentResponse>(response);
+  },
+
+  async verifyPaymentIntent(paymentIntentId: string): Promise<GiftPurchaseVerifyResponse> {
+    const response = await fetch(`${API_BASE_URL}/gifts/verify-payment-intent/${encodeURIComponent(paymentIntentId)}`, {
+      method: 'POST',
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+    });
+    return handleResponse<GiftPurchaseVerifyResponse>(response);
+  },
+
+  async getMyPurchases(): Promise<GiftPurchaseRecord[]> {
+    const response = await fetch(`${API_BASE_URL}/gifts/my-purchases?t=${Date.now()}`, {
+      headers: getAuthHeaders({ Accept: 'application/json' }),
+      cache: 'no-store',
+    });
+    return handleResponse<GiftPurchaseRecord[]>(response);
   },
 };

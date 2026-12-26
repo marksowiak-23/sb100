@@ -746,6 +746,35 @@ export default function SbMbrStoryPageFeature({
           />
         )}
 
+        {/* Desktop Top Header Row: Aligns Storybook Brand (Left) & Back Button (Center) above the 3-column panels */}
+        <div className="hidden lg:grid lg:grid-cols-12 gap-8 max-w-7xl w-full mx-auto items-end pb-4">
+          <div className="lg:col-span-3 space-y-1">
+            <h1 className="font-serif text-3xl font-black text-slate-800 dark:text-white tracking-tight leading-none">
+              Storybook
+            </h1>
+            <p className="font-serif text-xs italic text-slate-500 dark:text-slate-400">
+              Where every life becomes literature
+            </p>
+          </div>
+
+          <div className="lg:col-span-6 flex items-center">
+            {onClickBack && (
+              <button
+                type="button"
+                onClick={onClickBack}
+                className="group inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus:outline-none cursor-pointer"
+              >
+                <div className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-xs group-hover:border-blue-300 dark:group-hover:border-blue-600 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 transition-all">
+                  <ArrowLeft className="w-4 h-4 text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
+                </div>
+                <span>{backButtonText}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="lg:col-span-3" />
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 max-w-7xl w-full mx-auto items-start">
           
           {/* Left Column Sidebar (mounted ONLY on Desktop) */}

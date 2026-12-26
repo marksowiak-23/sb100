@@ -1390,7 +1390,7 @@ export default function MbrPhotoBookPage({
       
       {/* Toast Notification */}
       {toastMsg && (
-        <div className={`fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-serif font-bold transition-all animate-bounce ${
+        <div className={`fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[95] px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-serif font-bold transition-all animate-bounce ${
           toastMsg.type === 'error'
             ? 'bg-rose-50 border-rose-200 text-rose-800'
             : 'bg-emerald-50 border-emerald-200 text-emerald-900'
@@ -2006,7 +2006,7 @@ export default function MbrPhotoBookPage({
 
       {/* --- CONFIRM PHOTO ACTION MODAL (REMOVE FROM ALBUM OR DELETE PHOTO) --- */}
       {photoActionPending && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white border border-[#EAE5DC] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-2 border-b border-[#F2EEE9]">
@@ -2592,7 +2592,7 @@ export default function MbrPhotoBookPage({
 
       {/* --- EDIT PHOTO DETAILS MODAL --- */}
       {editingPhoto && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white border border-[#EAE5DC] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#F2EEE9]">
               <div className="flex items-center gap-2">
@@ -2631,8 +2631,15 @@ export default function MbrPhotoBookPage({
                 </label>
                 <input
                   type="text"
+                  autoFocus
                   value={photoFormTitle}
                   onChange={(e) => setPhotoFormTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSavePhotoEdit();
+                    }
+                  }}
                   className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-[#E3DDD2] rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-800/20 font-serif"
                 />
               </div>
@@ -2785,7 +2792,10 @@ export default function MbrPhotoBookPage({
                   {currentViewPhotos[lightboxIndex].albumId && (
                     <button
                       type="button"
-                      onClick={() => handleOpenRemoveFromAlbumDialog([currentViewPhotos[lightboxIndex]])}
+                      onClick={() => {
+                        setIsSlideshowPlaying(false);
+                        handleOpenRemoveFromAlbumDialog([currentViewPhotos[lightboxIndex]]);
+                      }}
                       className="p-2 bg-white/10 hover:bg-white/20 text-amber-300 rounded-xl transition-all cursor-pointer"
                       title="Remove from Album (Keep in Library)"
                     >
@@ -2794,7 +2804,10 @@ export default function MbrPhotoBookPage({
                   )}
                   <button
                     type="button"
-                    onClick={() => handleOpenDeletePhotosDialog([currentViewPhotos[lightboxIndex]])}
+                    onClick={() => {
+                      setIsSlideshowPlaying(false);
+                      handleOpenDeletePhotosDialog([currentViewPhotos[lightboxIndex]]);
+                    }}
                     className="p-2 bg-rose-600/80 hover:bg-rose-600 text-white rounded-xl transition-all cursor-pointer shadow-xs"
                     title="Delete Photo"
                   >
@@ -2802,9 +2815,12 @@ export default function MbrPhotoBookPage({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleOpenEditPhoto(currentViewPhotos[lightboxIndex])}
+                    onClick={() => {
+                      setIsSlideshowPlaying(false);
+                      handleOpenEditPhoto(currentViewPhotos[lightboxIndex]);
+                    }}
                     className="p-2 bg-white/10 hover:bg-white/20 rounded-xl transition-all cursor-pointer"
-                    title="Edit Photo Details"
+                    title="Edit Photo Title & Details"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>

@@ -8,6 +8,7 @@ import { Award, Sparkles } from 'lucide-react';
 import HomePageHeaderPanel from './HomePageHeaderPanel';
 import SbMyConnectionsCard from './SbMyConnectionsCard';
 import SbEasyStoryWritingCard from './SbEasyStoryWritingCard';
+import GiftCreditsPanel from './GiftCreditsPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 interface LeftColumnProps {
@@ -48,6 +49,7 @@ export default function LeftColumn({ onClickAuthorPage, onClickReadStory, onOpen
       </div>
       <SbEasyStoryWritingCard onClickAuthorPage={onClickAuthorPage} />
       <SbMyConnectionsCard onClickMember={onClickReadStory} />
+      <GiftCreditsPanel />
       <AdminComponentTag name="LeftColumn" />
     </div>
   );

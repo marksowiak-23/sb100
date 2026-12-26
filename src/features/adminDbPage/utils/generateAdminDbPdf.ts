@@ -107,6 +107,7 @@ const TABLE_TITLE_MAP: Record<string, string> = {
   admRegressionRun: 'Admin Regression Test Runs (admRegressionRun)',
   admRegressionResult: 'Admin Regression Test Results (admRegressionResult)',
   mbrStorySparkEmailLog: 'Weekly Story Spark Email Logs (mbrStorySparkEmailLog)',
+  giftPurchase: 'Gift Bundle Purchases (giftPurchase)',
   panel: 'Dynamic Site Messaging Panels (panel)',
   uiSoundEvent: 'UI Feedback Sound Event Mappings (uiSoundEvent)',
   user: 'User Authentication & Accounts (user)',

@@ -228,22 +228,6 @@ export default function CenterColumn({
 
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-6 relative">
-      {/* Top Header / Back Action (Desktop only, mobile has it at the top of the feature) */}
-      {onClickBack && (
-        <div className="hidden lg:flex items-center">
-          <button
-            type="button"
-            onClick={onClickBack}
-            className="group inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus:outline-none cursor-pointer"
-          >
-            <div className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-xs group-hover:border-blue-300 dark:group-hover:border-blue-600 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 transition-all">
-              <ArrowLeft className="w-4 h-4 text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
-            </div>
-            <span>{backButtonText}</span>
-          </button>
-        </div>
-      )}
-
       {/* --- PROFILE SUMMARY CARD --- */}
       {topicId === 'profile' ? (
         <>

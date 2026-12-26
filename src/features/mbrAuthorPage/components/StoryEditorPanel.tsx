@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin, Mail } from 'lucide-react';
+import { BookOpen, Edit3, Save, Plus, Trash2, X, Loader2, CheckCircle2, AlertCircle, FileText, AlertTriangle, ShieldAlert, Globe, Sparkles, MoreVertical, Layers, Check, Images, Mic, Printer, ArrowLeft, ArrowUpDown, ArrowUp, ArrowDown, Layout, Newspaper, Camera, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Crop, Pin, Mail, Bell } from 'lucide-react';
 import { taskApi, mbrStoryActivityApi, mbrStoryStatApi, MbrStory, Topic, matchTopicByName, DEFAULT_TOPIC_LOOKUP, TopicCustom, MbrMedia, chatApi, mbrAiUsageLogApi, TopicSpark, storySparkAiApi, resolveMediaUrl, mediaApi, MEDIA_API_BASE_URL, isAudioMedia, eventApi, sysConfigApi, parseHeaderPhotoStyle, formatHeaderPhotoStyle, HEADER_PHOTO_DEFAULTS, DEFAULT_HEADER_PHOTO_BG } from '@/src/services/api';
 import { FALLBACK_PERSONAS, WriterPersona } from '@/src/features/mbrPreferencesPage/types';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
@@ -27,6 +27,7 @@ const MbrStoryPrivacyModal = lazy(() => import('@/src/components/mbrStoryPrivacy
 const SparkQuestionModal = lazy(() => import('./SparkQuestionModal'));
 const ExhaustedCreditsModal = lazy(() => import('@/src/components/ExhaustedCreditsModal'));
 const ShareStoryEmailModal = lazy(() => import('./ShareStoryEmailModal'));
+const NotifyConnectionModal = lazy(() => import('./NotifyConnectionModal'));
 
 interface StoryEditorPanelProps {
   topicTitle?: string;
@@ -1060,6 +1061,7 @@ export default function StoryEditorPanel({
   const [showActionMenu, setShowActionMenu] = useState(false);
   const [actionMenuPos, setActionMenuPos] = useState<{ top: number; right: number; openUp: boolean } | null>(null);
   const [showShareEmailModal, setShowShareEmailModal] = useState(false);
+  const [showNotifyConnectionModal, setShowNotifyConnectionModal] = useState(false);
 
   // Column header sorting state for story list grid (default: newest Date first)
   const [sortColumn, setSortColumn] = useState<'topic' | 'story' | 'views' | 'date' | 'published'>('date');
@@ -5560,6 +5562,36 @@ Output Rules:
                                 </button>
                               )}
 
+                              {/* Notify a Connection (Enabled only on published stories) */}
+                              {!readOnly && (
+                                <span
+                                  title={
+                                    isStoryPublished
+                                      ? 'Send a story sneak peek to selected connections in their BackStory inbox (with optional email alert)'
+                                      : 'Publish this story first to notify a connection.'
+                                  }
+                                  className="block w-full"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!isStoryPublished) return;
+                                      setShowActionMenu(false);
+                                      setShowNotifyConnectionModal(true);
+                                    }}
+                                    disabled={!isStoryPublished}
+                                    className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold transition-colors text-left ${
+                                      !isStoryPublished
+                                        ? 'text-slate-300 opacity-50 cursor-not-allowed pointer-events-none'
+                                        : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
+                                    }`}
+                                  >
+                                    <Bell className={`w-4 h-4 shrink-0 ${!isStoryPublished ? 'text-slate-300' : 'text-indigo-600'}`} />
+                                    <span>Notify a Connection</span>
+                                  </button>
+                                </span>
+                              )}
+
                               {/* Invite/Share via Email (Enabled only on published stories) */}
                               {!readOnly && (
                                 <span
@@ -7006,6 +7038,21 @@ Output Rules:
           setSuccessMsg(`Saved ${savedMedia.length} AI-generated photo${savedMedia.length === 1 ? '' : 's'} to your story!`);
         }}
       />
+      )}
+
+      {/* Notify a Connection about Published Story Modal */}
+      {showNotifyConnectionModal && (
+        <NotifyConnectionModal
+          isOpen={showNotifyConnectionModal}
+          onClose={() => setShowNotifyConnectionModal(false)}
+          isSandbox={isSandbox}
+          mbrId={resolvedMbrId || undefined}
+          senderName={authorName}
+          storyId={activeStoryId}
+          storyTitle={title || stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryTitle || 'Untitled Story'}
+          storyTopic={stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryTopicName || topicTitle || undefined}
+          storyContent={content || stories.find((s) => s.mbrStoryId === activeStoryId)?.mbrStoryText || ''}
+        />
       )}
 
       {/* Invite / Share Published Story via Email Modal */}

@@ -408,46 +408,52 @@ export default function SbMbrAlbumPanel({
   const currentPhoto = albumPhotos[activePhotoIndex];
 
   return (
-    <div className="bg-[#FFFDF9] border border-[#EFECE7] rounded-3xl p-5 shadow-[0_8px_20px_rgba(0,0,0,0.02)] flex flex-col gap-4 relative overflow-hidden">
-      
+    <div className="bg-[#FFFDF9] dark:bg-slate-900 border border-[#E8E2D9] dark:border-slate-800 rounded-3xl shadow-[0_10px_28px_rgba(15,23,42,0.04)] flex flex-col relative overflow-hidden">
+      {/* Top Gradient Accent Bar */}
+      <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-blue-500 to-amber-500" />
+
       {/* =========================================================================
-          TOP HALF: Designed similar to MbrAlbumPrivacyModal (Header + Badge + Subtext)
+          TOP HALF: Stylized Heirloom Header Banner
           ========================================================================= */}
-      <div className="flex items-start justify-between pb-3.5 border-b border-[#EFECE7]">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-indigo-50 text-indigo-700 border border-indigo-100/80 rounded-2xl shrink-0 shadow-2xs">
-            <Images className="w-5 h-5 text-indigo-700" />
-          </div>
-          <div>
-            <h3 className="font-serif text-base font-bold text-slate-850 leading-tight">
-              Photo Albums
-            </h3>
-            <div className="text-xs text-slate-500 font-serif mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span className="font-semibold text-slate-400">Author:</span>
-              <span className="font-bold text-indigo-700 truncate max-w-[150px]">{memberName}</span>
-              <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-700 font-medium bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200/60">
-                <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                Verified Privileges
-              </span>
+      <div className="px-5 pt-4 pb-4 bg-gradient-to-br from-indigo-50/85 via-[#FAF7F2] to-amber-50/50 dark:from-slate-800/90 dark:via-slate-900 dark:to-indigo-950/40 border-b border-[#EAE4DA] dark:border-slate-800 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 via-blue-600 to-indigo-700 text-white flex items-center justify-center shrink-0 shadow-sm ring-2 ring-white/80 dark:ring-slate-800">
+              <Images className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-serif text-base font-bold text-slate-900 dark:text-white leading-tight truncate">
+                Photo Albums
+              </h3>
+              <p className="text-[11px] font-serif text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                by <span className="font-bold text-indigo-700 dark:text-indigo-300">{memberName}</span>
+              </p>
             </div>
           </div>
+
+          <span className="text-[9.5px] font-mono font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-200 bg-white/90 dark:bg-indigo-950/60 px-2.5 py-1 rounded-full border border-indigo-200/80 dark:border-indigo-700/60 shadow-2xs shrink-0">
+            Albums
+          </span>
         </div>
 
-        <span className="text-[9.5px] font-serif font-bold uppercase tracking-wider text-indigo-800 bg-indigo-100/70 px-2 py-0.5 rounded-full border border-indigo-200">
-          Albums
-        </span>
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span className="inline-flex items-center gap-1 text-[10.5px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50/90 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200/70 dark:border-emerald-800/50">
+            <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+            Verified Privileges
+          </span>
+          <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
+            {accessibleAlbums.length} {accessibleAlbums.length === 1 ? 'Album' : 'Albums'}
+          </span>
+        </div>
       </div>
 
       {/* =========================================================================
           BOTTOM HALF: Scrollable list of accessible albums for the member
           ========================================================================= */}
-      <div className="flex flex-col">
-        <div className="flex items-center justify-between pb-2">
-          <span className="text-xs font-serif font-bold text-slate-700">
+      <div className="p-4 sm:p-5 flex flex-col">
+        <div className="flex items-center justify-between pb-2.5">
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Available Albums
-          </span>
-          <span className="text-[11px] font-mono text-slate-400">
-            {accessibleAlbums.length} {accessibleAlbums.length === 1 ? 'Album' : 'Albums'}
           </span>
         </div>
 
@@ -457,14 +463,16 @@ export default function SbMbrAlbumPanel({
             <span className="text-xs font-serif">Checking album permissions...</span>
           </div>
         ) : error ? (
-          <div className="py-4 text-center text-rose-600 text-xs font-serif bg-rose-50 rounded-2xl p-3 border border-rose-100">
+          <div className="py-4 text-center text-rose-600 text-xs font-serif bg-rose-50 dark:bg-rose-950/30 rounded-2xl p-3 border border-rose-200/70 dark:border-rose-800/50">
             {error}
           </div>
         ) : accessibleAlbums.length === 0 ? (
-          <div className="py-8 px-4 text-center flex flex-col items-center justify-center text-slate-500 gap-2 bg-slate-50/50 rounded-2xl border border-slate-200/60">
-            <FolderLock className="w-8 h-8 text-slate-400" />
-            <span className="text-xs font-serif font-semibold text-slate-700">No Shared Albums</span>
-            <p className="text-[11px] font-serif text-slate-400 max-w-xs leading-normal">
+          <div className="py-7 px-4 text-center flex flex-col items-center justify-center text-slate-500 gap-2.5 bg-gradient-to-b from-slate-50/80 to-amber-50/25 dark:from-slate-800/50 dark:to-slate-900/50 rounded-2xl border border-dashed border-slate-200/90 dark:border-slate-700/70">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-50 to-amber-50 dark:from-slate-800 dark:to-indigo-950/50 border border-indigo-100/80 dark:border-slate-700 flex items-center justify-center shadow-2xs">
+              <FolderLock className="w-5 h-5 text-indigo-500/80 dark:text-indigo-400" />
+            </div>
+            <span className="text-xs font-serif font-bold text-slate-700 dark:text-slate-200">No Shared Albums</span>
+            <p className="text-[11px] font-serif text-slate-400 dark:text-slate-400 max-w-xs leading-relaxed">
               No photo albums are currently accessible based on your connection group and member privacy settings with {memberName}.
             </p>
           </div>
@@ -476,48 +484,50 @@ export default function SbMbrAlbumPanel({
                 <div
                   key={album.albumId}
                   onClick={() => handleOpenAlbumPhotos(album)}
-                  className="group/album cursor-pointer bg-white hover:bg-indigo-50/40 border border-[#EFECE7] hover:border-indigo-300 rounded-2xl p-3 transition-all shadow-2xs hover:shadow-sm flex items-center justify-between gap-3"
+                  className="group/album cursor-pointer bg-white dark:bg-slate-800/70 hover:bg-gradient-to-r hover:from-indigo-50/60 hover:to-amber-50/30 dark:hover:bg-slate-800 border border-[#EAE4DA] dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-indigo-600 rounded-2xl p-3 transition-all duration-200 shadow-2xs hover:shadow-md hover:-translate-y-0.5 flex items-center justify-between gap-3"
                   title={`Click to view photos in ${album.albumName}`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {/* Album Cover Thumbnail or Icon */}
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-50 to-slate-100 dark:from-slate-700 dark:to-slate-800 border border-slate-200/90 dark:border-slate-700 overflow-hidden shrink-0 flex items-center justify-center relative shadow-2xs">
                       {coverUrl ? (
                         <img
                           src={coverUrl}
                           alt={album.albumName}
-                          className="w-full h-full object-cover group-hover/album:scale-105 transition-transform"
+                          className="w-full h-full object-cover group-hover/album:scale-105 transition-transform duration-300"
                           loading="lazy"
                         />
                       ) : (
-                        <Images className="w-5 h-5 text-indigo-400" />
+                        <Images className="w-5 h-5 text-indigo-500" />
                       )}
                     </div>
 
                     {/* Album Name, Description & Date */}
                     <div className="min-w-0">
-                      <h4 className="font-serif text-xs font-bold text-slate-900 group-hover/album:text-indigo-800 truncate transition-colors leading-tight">
+                      <h4 className="font-serif text-xs font-bold text-slate-900 dark:text-white group-hover/album:text-indigo-800 dark:group-hover/album:text-indigo-300 truncate transition-colors leading-tight">
                         {album.albumName}
                       </h4>
                       {album.albumDesc && (
-                        <p className="text-[11px] font-serif text-slate-500 truncate max-w-[210px] mt-0.5">
+                        <p className="text-[11px] font-serif text-slate-500 dark:text-slate-400 truncate max-w-[210px] mt-0.5">
                           {album.albumDesc}
                         </p>
                       )}
                       <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400 font-mono">
                         {album.albumDateLabel ? (
                           <span className="flex items-center gap-1">
-                            <Calendar className="w-2.5 h-2.5 text-slate-400" />
+                            <Calendar className="w-2.5 h-2.5 text-amber-500" />
                             {album.albumDateLabel}
                           </span>
                         ) : null}
-                        <span>{photoCount ?? 0} {photoCount === 1 ? 'photo' : 'photos'}</span>
+                        <span className="px-1.5 py-0.2 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold">
+                          {photoCount ?? 0} {photoCount === 1 ? 'photo' : 'photos'}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-1.5 rounded-xl text-slate-400 group-hover/album:text-indigo-600 group-hover/album:bg-indigo-100/60 transition-all shrink-0">
-                    <ChevronRight className="w-4 h-4" />
+                  <div className="p-1.5 rounded-xl text-slate-400 group-hover/album:text-indigo-600 dark:group-hover/album:text-indigo-300 group-hover/album:bg-indigo-100/70 dark:group-hover/album:bg-indigo-950/60 transition-all shrink-0">
+                    <ChevronRight className="w-4 h-4 group-hover/album:translate-x-0.5 transition-transform" />
                   </div>
                 </div>
               );

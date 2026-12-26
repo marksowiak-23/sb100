@@ -28,16 +28,6 @@ export default function LeftColumn({
 }: LeftColumnProps) {
   return (
     <div className="space-y-6 flex flex-col relative">
-      {/* --- BRAND HEADER --- */}
-      <div className="space-y-1">
-        <h1 className="font-serif text-3xl font-black text-slate-800 tracking-tight leading-none">
-          Storybook
-        </h1>
-        <p className="font-serif text-xs italic text-slate-500">
-          Where every life becomes literature
-        </p>
-      </div>
-
       {/* --- STORY INDEX PANEL --- */}
       <MbrStoryIndexPanel
         activeSection={activeSection}

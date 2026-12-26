@@ -123,6 +123,7 @@ export default function SbMbrSearchResults({
                 isRequestSent={isRequestSent}
                 viewerMbrId={viewerMbrId}
                 hasExhaustedCredits={hasExhaustedCredits}
+                showReadStoryButton={false}
                 onClickReadStory={onClickReadStory}
                 enableHeaderStoryLink={true}
                 clampIntroduction={true}
