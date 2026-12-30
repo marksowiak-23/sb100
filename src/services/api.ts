@@ -5,6 +5,8 @@
 
 // Short-TTL in-flight request deduplication caches for frequently shared lookups
 const _mbrPrefsCache = new Map<string, { fetchedAt: number; promise: Promise<any> }>();
+const _mbrByIdCache = new Map<string, { fetchedAt: number; promise: Promise<any> }>();
+const _homeStoriesSummaryCache = new Map<string, { fetchedAt: number; promise: Promise<any> }>();
 const _cdsCache = new Map<string, { fetchedAt: number; promise: Promise<Cd[]> }>();
 const _topicsCache = new Map<string, { fetchedAt: number; promise: Promise<Topic[]> }>();
 const _sysConfigByTagCache = new Map<string, { fetchedAt: number; promise: Promise<SysConfig> }>();
@@ -103,6 +105,7 @@ export interface Mbr {
   mbrRegistrationDt?: string;
   mbrLastLoginDate?: string;
   mbrPriorLoginDate?: string;
+  mbrLoginCnt?: number;
   mbrAiProfileInd?: boolean;
   mbrCreatedAt?: string;
   mbrUpdatedAt?: string;
@@ -1359,10 +1362,17 @@ export async function refreshActiveSessionToken(): Promise<string | null> {
   return await _activeJwtRefreshPromise;
 }
 
+let _sessionExpiredDispatchedAt = 0;
+
 const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const headers = new Headers(init?.headers);
   const urlStr = typeof input === 'string' ? input : input.toString();
-  const isAuthOrHealth = urlStr.includes('/users/login') || urlStr.includes('/users/social-login') || urlStr.includes('/admins/login') || urlStr.includes('/health');
+  const isAuthOrHealth =
+    urlStr.includes('/users/login') ||
+    urlStr.includes('/users/social-login') ||
+    urlStr.includes('/users/refresh') ||
+    urlStr.includes('/admins/login') ||
+    urlStr.includes('/health');
   try {
     if (typeof window !== 'undefined' && !headers.has('x-session-id')) {
       let sid = sessionStorage.getItem('sb_session_id');
@@ -1375,10 +1385,7 @@ const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Resp
   } catch {}
   try {
     if (typeof window !== 'undefined' && !headers.has('Authorization')) {
-      let token = sessionStorage.getItem('sb_token');
-      if (!token && !isAuthOrHealth) {
-        token = await ensureSessionToken();
-      }
+      const token = sessionStorage.getItem('sb_token');
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);
       }
@@ -1388,14 +1395,10 @@ const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Resp
   if (response.status === 401 && !isAuthOrHealth && typeof window !== 'undefined') {
     const hadLoggedInUser = Boolean(sessionStorage.getItem('user'));
     try {
-      const refreshedToken = await ensureSessionToken(true);
-      if (refreshedToken) {
-        const retryHeaders = new Headers(init?.headers);
-        retryHeaders.set('Authorization', `Bearer ${refreshedToken}`);
-        return await _nativeFetch(input, { ...init, headers: retryHeaders });
-      }
+      sessionStorage.removeItem('sb_token');
     } catch {}
-    if (hadLoggedInUser) {
+    if (hadLoggedInUser && Date.now() - _sessionExpiredDispatchedAt > 2000) {
+      _sessionExpiredDispatchedAt = Date.now();
       window.dispatchEvent(new CustomEvent('session-expired', { detail: { reason: 'unauthorized', url: urlStr } }));
     }
   }
@@ -1468,10 +1471,15 @@ export const taskApi = {
   },
 
   /**
-   * Fetch a member profile by member ID (mbrId).
+   * Fetch a member profile by member ID (mbrId) with short-TTL in-flight deduplication.
    */
   async getMemberById(mbrId: string): Promise<any> {
-    const response = await fetch(`${API_BASE_URL}/mbrs/${mbrId}?t=${Date.now()}`, {
+    const now = Date.now();
+    const cached = _mbrByIdCache.get(mbrId);
+    if (cached && now - cached.fetchedAt < 15000) {
+      return cached.promise;
+    }
+    const promise = fetch(`${API_BASE_URL}/mbrs/${mbrId}?t=${now}`, {
       method: 'GET',
       headers: {
         'Accept': 'application/json',
@@ -1479,8 +1487,14 @@ export const taskApi = {
         'Pragma': 'no-cache'
       },
       cache: 'no-cache'
-    });
-    return handleResponse<any>(response);
+    })
+      .then((response) => handleResponse<any>(response))
+      .catch((err) => {
+        _mbrByIdCache.delete(mbrId);
+        throw err;
+      });
+    _mbrByIdCache.set(mbrId, { fetchedAt: now, promise });
+    return promise;
   },
 
   /**
@@ -1555,7 +1569,9 @@ export const taskApi = {
       },
       body: JSON.stringify(member),
     });
-    return handleResponse<any>(response);
+    const res = await handleResponse<any>(response);
+    _mbrByIdCache.set(mbrId, { fetchedAt: Date.now(), promise: Promise.resolve(res) });
+    return res;
   },
 
   /**
@@ -2332,6 +2348,64 @@ export const taskApi = {
   /**
    * Fetch all stories, optionally filtered by a specific member ID.
    */
+  /**
+   * Lightweight composite Home page summary (top N own stories + top N connected feed stories,
+   * metadata only — zero full story bodies). Deduplicated in-flight across Home cards.
+   */
+  async getHomeStoriesSummary(
+    mbrId: string,
+    limit: number = 5,
+    forceRefresh: boolean = false
+  ): Promise<{
+    recentOwnStories: Array<{
+      mbrStoryId: string;
+      mbrStoryTitle: string;
+      topicLabel: string;
+      navSection: string;
+      mbrStoryPublishStatusCd?: string;
+      mbrStoryPublishedDate?: string | null;
+      mbrStoryUpdatedAt?: string | null;
+      mbrStoryCreatedAt?: string | null;
+      hasPhoto: boolean;
+    }>;
+    recentFeedStories: Array<{
+      mbrStoryId: string;
+      mbrStoryTitle: string;
+      authorMbrId: string;
+      authorName: string;
+      mbrStoryPublishedDate?: string | null;
+      mbrStoryUpdatedAt?: string | null;
+      mbrStoryCreatedAt?: string | null;
+      hasPhoto: boolean;
+      isUnread: boolean;
+    }>;
+  }> {
+    const cacheKey = `${mbrId}|${limit}`;
+    const now = Date.now();
+    if (!forceRefresh) {
+      const cached = _homeStoriesSummaryCache.get(cacheKey);
+      if (cached && now - cached.fetchedAt < 15000) {
+        return cached.promise;
+      }
+    }
+    const promise = fetch(
+      `${API_BASE_URL}/mbr-stories/home-summary/${encodeURIComponent(mbrId)}?limit=${limit}`,
+      {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+        },
+      }
+    )
+      .then((response) => handleResponse<any>(response))
+      .catch((err) => {
+        _homeStoriesSummaryCache.delete(cacheKey);
+        throw err;
+      });
+    _homeStoriesSummaryCache.set(cacheKey, { fetchedAt: now, promise });
+    return promise;
+  },
+
   /**
    * Fetch pre-aggregated, access-filtered Member Story Feed for a viewer in a single request.
    */
@@ -4598,6 +4672,9 @@ export const taskApi = {
   },
 
   async getMemberAlbums(mbrId?: string): Promise<MbrAlbum[]> {
+    if (typeof window !== 'undefined' && !sessionStorage.getItem('sb_token')) {
+      return [];
+    }
     const url = mbrId ? `${API_BASE_URL}/mbr-albums?mbr_id=${encodeURIComponent(mbrId)}` : `${API_BASE_URL}/mbr-albums`;
     const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
     return handleResponse<MbrAlbum[]>(response);
@@ -4683,6 +4760,15 @@ export const taskApi = {
       body: JSON.stringify({ albumId, photos })
     });
     return handleResponse<MbrAlbumPhoto[]>(response);
+  },
+
+  async reorderMemberAlbumPhotos(albumId: string, albumPhotoIds: string[]): Promise<{ status: string; updated: number }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-albums/${encodeURIComponent(albumId)}/photos/reorder`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ albumPhotoIds })
+    });
+    return handleResponse<{ status: string; updated: number }>(response);
   },
 
   async deleteMemberStoryBookItem(bookItemId: string): Promise<void> {
@@ -7674,6 +7760,15 @@ export const mbrVoiceProfileApi = {
       body: JSON.stringify({ albumId, photos })
     });
     return handleResponse<MbrAlbumPhoto[]>(response);
+  },
+
+  async reorderMemberAlbumPhotos(albumId: string, albumPhotoIds: string[]): Promise<{ status: string; updated: number }> {
+    const response = await fetch(`${API_BASE_URL}/mbr-albums/${encodeURIComponent(albumId)}/photos/reorder`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ albumPhotoIds })
+    });
+    return handleResponse<{ status: string; updated: number }>(response);
   },
 };
 

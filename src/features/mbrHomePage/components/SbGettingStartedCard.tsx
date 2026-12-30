@@ -280,6 +280,43 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
           setActiveMbrId(mbrId);
         }
 
+        // Fast-path: if all 4 onboarding steps are already cached complete for this member,
+        // only verify hideGettingStartedCard via the deduplicated preferences lookup and skip
+        // the 4 redundant onboarding queries (profile, stats, residences, connections).
+        let cachedCompleteCount = 0;
+        try {
+          const cachedRaw = localStorage.getItem(`sb_getting_started_completed_${mbrId}`);
+          if (cachedRaw) {
+            const parsedCached = JSON.parse(cachedRaw);
+            if (Array.isArray(parsedCached)) {
+              cachedCompleteCount = parsedCached.filter((id: number) => id >= 1 && id <= 4).length;
+            }
+          }
+        } catch {}
+
+        if (cachedCompleteCount >= 4) {
+          const preferences = await taskApi.getMemberPreferences(mbrId).catch(() => null);
+          let parsedPrefJson: any = {};
+          if (preferences?.mbrPrefJson) {
+            try {
+              parsedPrefJson = typeof preferences.mbrPrefJson === 'string'
+                ? JSON.parse(preferences.mbrPrefJson)
+                : preferences.mbrPrefJson;
+            } catch {}
+          }
+          const isHidden = Boolean(parsedPrefJson?.hideGettingStartedCard);
+          try {
+            sessionStorage.setItem(`sb_hide_getting_started_${mbrId}`, JSON.stringify(isHidden));
+          } catch {}
+          if (isMounted) {
+            setIsHiddenByPref(isHidden);
+            setCompletedSteps([1, 2, 3, 4]);
+            setCollapsedStepIds([1, 2, 3, 4]);
+            setIsDetermining(false);
+          }
+          return;
+        }
+
         // 2. Query preferences, profile, stats, residences, and connections in parallel (avoids serial waterfall & avoids downloading all story bodies when stats already show published stories)
         const [
           prefRes,
@@ -591,7 +628,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
       <div className="h-2 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500" />
 
       {/* Top Folder Tab Title Header */}
-      <div className={`bg-[#FFFDF7] dark:bg-slate-900/60 ${isCollapsed ? '' : 'border-b border-amber-100/80 dark:border-slate-800'} flex items-center justify-between gap-2 px-3 sm:px-5 py-2`}>
+      <div className={`bg-[#FFFDF7] dark:bg-slate-900/60 ${isCollapsed ? '' : 'border-b border-amber-100/80 dark:border-slate-800'} flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-2`}>
         {/* Left: Folder Tab Title */}
         <div className="inline-flex items-center gap-1.5 sm:gap-2 text-xs font-bold text-amber-950 dark:text-amber-200 min-w-0">
           <Rocket className="w-4 h-4 text-amber-600 shrink-0" />
@@ -636,7 +673,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
       </div>
 
       {!isCollapsed && (
-      <div className="p-3.5 sm:p-5 md:p-6 space-y-4 sm:space-y-5">
+      <div className="px-2.5 py-3 sm:px-3.5 sm:py-4 md:px-4 md:py-4 space-y-3.5 sm:space-y-4">
         {/* Card Header */}
         <div className="space-y-1.5">
           {/* Heading & Full-Width Subtitle */}
@@ -708,10 +745,10 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
                     isDone 
                       ? 'bg-slate-50/80 border-slate-200/80 opacity-90' 
                       : `bg-gradient-to-r ${step.bgGradient} bg-white ${step.borderColor} shadow-xs hover:shadow-sm`
-                  } ${isStepCollapsed ? 'p-2.5 sm:p-3.5' : 'p-3 sm:p-4'}`}
+                  } ${isStepCollapsed ? 'px-2 py-2 sm:px-3 sm:py-2.5' : 'px-2.5 py-2.5 sm:px-3 sm:py-3'}`}
                 >
                   {/* Step Accordion Header */}
-                  <div className="flex items-start sm:items-center gap-2 sm:gap-3">
+                  <div className="flex items-start sm:items-center gap-1.5 sm:gap-2">
                     {/* Checkbox Button */}
                     <button
                       type="button"
@@ -729,13 +766,13 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
                     {/* Clickable Header Trigger to Toggle Accordion (Shows Title) */}
                     <div
                       onClick={() => toggleStepCollapsed(step.id)}
-                      className="flex-1 flex items-start sm:items-center justify-between gap-2 sm:gap-3 cursor-pointer select-none min-w-0"
+                      className="flex-1 flex items-start sm:items-center justify-between gap-1.5 sm:gap-2 cursor-pointer select-none min-w-0"
                     >
-                      <div className="flex items-start sm:items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                      <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                         <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-md sm:rounded-lg flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 ${step.iconBg} ${step.iconColor}`}>
                           {step.icon}
                         </div>
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 min-w-0 flex-1">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5 min-w-0 flex-1">
                           <span className={`inline-flex items-center self-start sm:self-auto px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold uppercase tracking-wider border shrink-0 ${step.badgeColor}`}>
                             Step {step.id}
                           </span>
@@ -761,7 +798,7 @@ export default function SbGettingStartedCard({ onNavigate, onClickAuthorPage }: 
 
                   {/* Accordion Collapsible Body */}
                   {!isStepCollapsed && (
-                    <div className="mt-2.5 pt-2.5 sm:mt-3 sm:pt-3 border-t border-slate-100/90 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 pl-0 sm:pl-10 animate-fade-in">
+                    <div className="mt-2 pt-2 sm:mt-2.5 sm:pt-2.5 border-t border-slate-100/90 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3 pl-0 sm:pl-7 animate-fade-in">
                       <div className="space-y-1 min-w-0 flex-1">
                         <p className="text-xs sm:text-[13px] md:text-sm text-slate-600 font-serif leading-relaxed">
                           {step.description}

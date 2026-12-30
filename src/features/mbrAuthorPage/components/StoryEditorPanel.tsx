@@ -1054,6 +1054,8 @@ export default function StoryEditorPanel({
   const [showUnpublishEditModal, setShowUnpublishEditModal] = useState(false);
   const [unpublishing, setUnpublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [titleValidationError, setTitleValidationError] = useState(false);
+  const storyTitleInputRef = useRef<HTMLInputElement | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [activeThreadId, setActiveThreadId] = useState<string | undefined>(undefined);
   const [activeIntentId, setActiveIntentId] = useState<string | undefined>(undefined);
@@ -1474,10 +1476,9 @@ export default function StoryEditorPanel({
             const finalStoryTypeCd = (topicId === 'family' || componentName === 'sbMbrStryFamilyMember' || componentName === 'sbMbrStryFamly')
               ? 'sbMbrStryFamly'
               : (componentName || componentNameMap[topicId?.toLowerCase()] || topicId || 'sbMbrStryCustom');
-            const defaultTitle = title || (subordinateName ? `Story of ${subordinateName}` : `${topicTitle && topicTitle !== 'Section' ? topicTitle : 'Memoir'} Story`);
             const newStory: Partial<MbrStory> = {
               mbrStoryId: newId,
-              mbrStoryTitle: defaultTitle,
+              mbrStoryTitle: title.trim(),
               mbrStoryContent: detail.content,
               mbrStoryPublishStatusCd: 'Draft',
               mbrStoryTypeCd: finalStoryTypeCd,
@@ -1487,7 +1488,6 @@ export default function StoryEditorPanel({
               chIntentId: detail.intentId || resolvedChIntentId
             };
             setActiveStoryId(newId);
-            if (!title) setTitle(defaultTitle);
             return [newStory];
           }
           const targetId = activeStoryId || prev[0]?.mbrStoryId || null;
@@ -2556,7 +2556,7 @@ Output Rules:
     const finalStoryTypeCd = componentName || componentNameMap[topicId?.toLowerCase()] || 'sbMbrStryCustom';
     const newStory: Partial<MbrStory> = {
       mbrStoryId: newId,
-      mbrStoryTitle: `Story of ${customTopicName}`,
+      mbrStoryTitle: '',
       mbrStoryContent: '',
       mbrStoryPublishStatusCd: 'Draft',
       mbrStoryTypeCd: finalStoryTypeCd,
@@ -2568,7 +2568,8 @@ Output Rules:
     };
     setStories((prev) => [...prev, newStory]);
     setActiveStoryId(newId);
-    setTitle(newStory.mbrStoryTitle!);
+    setTitle('');
+    setTitleValidationError(false);
     setTitleSub('');
     setContent('');
     lastSavedContentRef.current = '';
@@ -2791,7 +2792,7 @@ Output Rules:
     const resolvedTopicName = customTopicName || subordinateName || (topicTitle && topicTitle !== 'Section' ? topicTitle : undefined) || matchedTopic?.topicFullName || matchedTopic?.topicName || 'Story';
     const newStory: Partial<MbrStory> = {
       mbrStoryId: newId,
-      mbrStoryTitle: customTopicName ? `Story of ${customTopicName}` : (subordinateName ? `Story of ${subordinateName}` : (isOtherOrCustom ? 'New Custom Topic Story' : `New ${topicTitle && topicTitle !== 'Section' ? topicTitle : 'Story'} Story`)),
+      mbrStoryTitle: '',
       mbrStoryContent: '',
       mbrStoryPublishStatusCd: 'Draft',
       mbrStoryTypeCd: finalStoryTypeCd,
@@ -2803,7 +2804,8 @@ Output Rules:
     };
     setStories((prev) => [...prev, newStory]);
     setActiveStoryId(newId);
-    setTitle(newStory.mbrStoryTitle!);
+    setTitle('');
+    setTitleValidationError(false);
     setTitleSub('');
     setContent('');
     lastSavedContentRef.current = '';
@@ -3122,9 +3124,13 @@ Output Rules:
   const handleSave = async () => {
     setShowUnsavedSavePrompt(false);
     if (!title.trim()) {
-      setError('Story title is required.');
+      setTitleValidationError(true);
+      setError('Please enter a Story Title before saving your story.');
+      storyTitleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      storyTitleInputRef.current?.focus();
       return;
     }
+    setTitleValidationError(false);
 
     setSaving(true);
     setError(null);
@@ -3499,6 +3505,14 @@ Output Rules:
 
   const executePublish = async () => {
     if (!activeStoryId) return;
+    if (!title.trim()) {
+      setTitleValidationError(true);
+      setError('Please enter a Story Title before publishing your story.');
+      storyTitleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      storyTitleInputRef.current?.focus();
+      return;
+    }
+    setTitleValidationError(false);
     setPublishing(true);
     setError(null);
 
@@ -4887,20 +4901,48 @@ Output Rules:
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
-              Story Title
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="story-editor-title-input"
+                className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest"
+              >
+                Story Title <span className="text-rose-500" aria-hidden="true">*</span>
+              </label>
+              {!title.trim() && (
+                <span className="text-[10px] font-sans font-semibold text-rose-500">
+                  Required
+                </span>
+              )}
+            </div>
             <input
+              id="story-editor-title-input"
+              ref={storyTitleInputRef}
               type="text"
+              required
+              aria-required="true"
+              aria-invalid={titleValidationError}
               value={title}
               maxLength={240}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setHasUnsavedStoryEdits(true);
+                if (titleValidationError && e.target.value.trim()) {
+                  setTitleValidationError(false);
+                  setError(null);
+                }
               }}
-              placeholder="e.g. A Summer to Remember..."
-              className="w-full bg-white border border-[#EFECE7] rounded-xl font-serif text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 px-3 py-2 sm:py-2.5 outline-none focus:border-slate-800 transition-colors tracking-tight leading-snug"
+              placeholder="Enter a Story Title (required)..."
+              className={`w-full bg-white rounded-xl font-serif text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 px-3 py-2 sm:py-2.5 outline-none transition-colors tracking-tight leading-snug ${
+                titleValidationError
+                  ? 'border border-rose-500 ring-2 ring-rose-500/20 focus:border-rose-600'
+                  : 'border border-[#EFECE7] focus:border-slate-800'
+              }`}
             />
+            {titleValidationError && (
+              <p className="text-xs text-rose-600 font-medium">
+                Story Title is required before saving.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">

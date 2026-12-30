@@ -7,7 +7,6 @@ import React from 'react';
 import StoriesHeader from './StoriesHeader';
 import MbrStoryFeedStoryPanel, { FeedStoryItem } from './MbrStoryFeedStoryPanel';
 import StoryFeedSubHeaderPanel, { ReadFilterMode } from './StoryFeedSubHeaderPanel';
-import StoryFeedMobileSubHeaderPanel from './StoryFeedMobileSubHeaderPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import { BookOpen, Loader2, CheckCircle2, ArrowDown } from 'lucide-react';
 
@@ -62,31 +61,18 @@ export default function CenterColumn({
         error={error}
       />
 
-      {/* Feed Sub-Headers: Desktop vs Mobile */}
+      {/* Feed Sub-Header (Desktop & Mobile) */}
       <div data-coach-mark="feed-filters">
-        {isDesktop ? (
-          <StoryFeedSubHeaderPanel
-            storiesCount={stories.length}
-            connectionsOnly={connectionsOnly}
-            setConnectionsOnly={setConnectionsOnly}
-            showConnectionsOnlyFilter={showConnectionsOnlyFilter}
-            readFilterMode={readFilterMode}
-            onReadFilterModeChange={onReadFilterModeChange}
-            hiddenReadCount={hiddenReadCount}
-            totalReadCount={totalReadCount}
-          />
-        ) : (
-          <StoryFeedMobileSubHeaderPanel
-            storiesCount={stories.length}
-            connectionsOnly={connectionsOnly}
-            setConnectionsOnly={setConnectionsOnly}
-            showConnectionsOnlyFilter={showConnectionsOnlyFilter}
-            readFilterMode={readFilterMode}
-            onReadFilterModeChange={onReadFilterModeChange}
-            hiddenReadCount={hiddenReadCount}
-            totalReadCount={totalReadCount}
-          />
-        )}
+        <StoryFeedSubHeaderPanel
+          storiesCount={stories.length}
+          connectionsOnly={connectionsOnly}
+          setConnectionsOnly={setConnectionsOnly}
+          showConnectionsOnlyFilter={showConnectionsOnlyFilter}
+          readFilterMode={readFilterMode}
+          onReadFilterModeChange={onReadFilterModeChange}
+          hiddenReadCount={hiddenReadCount}
+          totalReadCount={totalReadCount}
+        />
       </div>
 
       {/* Loading Skeleton */}

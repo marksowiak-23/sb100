@@ -1377,6 +1377,9 @@ export default function MbrProfileFeature({ isSandbox, onClickBack, onDirtyChang
                       onClick={() => {
                         if (!showStoryMate) {
                           setShowStoryMate(true);
+                          window.setTimeout(() => {
+                            window.dispatchEvent(new CustomEvent('open-storymate-chatbot'));
+                          }, 50);
                         } else {
                           window.dispatchEvent(new CustomEvent('open-storymate-chatbot'));
                         }

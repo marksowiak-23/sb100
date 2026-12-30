@@ -126,10 +126,11 @@ export default function SbMbrAlbumPanel({
         }
       }
 
-      // 2. Fetch the target author's albums
+      // 2. Fetch the target author's albums (skip when unauthenticated to avoid 401 on protected endpoint)
       let allAlbums: MbrAlbum[] = [];
       if (!isSandbox) {
-        allAlbums = await taskApi.getMemberAlbums(memberId).catch(() => []);
+        const hasAuthToken = typeof window !== 'undefined' && Boolean(sessionStorage.getItem('sb_token'));
+        allAlbums = hasAuthToken ? await taskApi.getMemberAlbums(memberId).catch(() => []) : [];
       } else {
         const savedStr = sessionStorage.getItem(`sb_photobook_albums_${memberId}`);
         if (savedStr) {

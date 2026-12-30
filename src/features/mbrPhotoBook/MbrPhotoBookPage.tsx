@@ -35,7 +35,8 @@ import {
   RotateCw,
   Eye,
   ShieldAlert,
-  MoreVertical
+  MoreVertical,
+  GripVertical
 } from 'lucide-react';
 import { taskApi, eventApi, mediaApi, MbrMedia, MEDIA_API_BASE_URL, resolveMediaUrl } from '@/src/services/api';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
@@ -89,6 +90,7 @@ export interface PhotoItem {
   categoryCd?: string;
   createdAt: string;
   isCover?: boolean;
+  sortOrder?: number;
 }
 
 // Default empty collections for new members
@@ -116,6 +118,8 @@ export default function MbrPhotoBookPage({
   // Navigation / view mode: 'albums' | 'albumDetail' | 'allPhotos'
   const [currentView, setCurrentView] = useState<'albums' | 'albumDetail' | 'allPhotos'>('albums');
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
+  const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
+  const [dragOverPhotoId, setDragOverPhotoId] = useState<string | null>(null);
 
   // Modals
   const [isAlbumModalOpen, setIsAlbumModalOpen] = useState<boolean>(false);
@@ -395,7 +399,8 @@ export default function MbrPhotoBookPage({
               originalFilename: ap.mbrMediaOriginalFilename,
               mimeType: ap.mbrMediaMimeType,
               createdAt: ap.albumPhotoCreatedAt || new Date().toISOString(),
-              isCover: ap.isCover || false
+              isCover: ap.isCover || false,
+              sortOrder: ap.photoSortOrder ?? 0
             });
           }
         }
@@ -516,6 +521,85 @@ export default function MbrPhotoBookPage({
     () => currentViewPhotos.slice(0, visiblePhotoCount),
     [currentViewPhotos, visiblePhotoCount]
   );
+
+  const canReorderPhotos =
+    isOwner &&
+    currentView === 'albumDetail' &&
+    Boolean(activeAlbum) &&
+    !deferredSearchQuery.trim() &&
+    currentViewPhotos.length > 1;
+
+  const commitAlbumPhotoOrder = async (albumId: string, reorderedAlbumPhotos: PhotoItem[]) => {
+    const previousPhotos = photos;
+    const normalizedOrdered = reorderedAlbumPhotos.map((p, idx) => ({
+      ...p,
+      sortOrder: idx,
+    }));
+
+    // Replace this album's photos in-place while preserving all other albums' photos
+    let inserted = false;
+    const nextPhotos: PhotoItem[] = [];
+    for (const p of photos) {
+      if (p.albumId === albumId) {
+        if (!inserted) {
+          nextPhotos.push(...normalizedOrdered);
+          inserted = true;
+        }
+      } else {
+        nextPhotos.push(p);
+      }
+    }
+    if (!inserted) {
+      nextPhotos.push(...normalizedOrdered);
+    }
+
+    setPhotos(nextPhotos);
+    saveSandboxState(albums, nextPhotos);
+
+    if (!isSandbox && !albumId.startsWith('temp_') && !albumId.startsWith('album-')) {
+      const albumPhotoIds = normalizedOrdered
+        .map((p) => p.albumPhotoId)
+        .filter((id): id is string => Boolean(id));
+      if (albumPhotoIds.length > 0) {
+        try {
+          await taskApi.reorderMemberAlbumPhotos(albumId, albumPhotoIds);
+        } catch (err) {
+          console.error('Failed to persist album photo order:', err);
+          setPhotos(previousPhotos);
+          saveSandboxState(albums, previousPhotos);
+          showToast('Could not save photo order. Please try again.', 'error');
+          return;
+        }
+      }
+    }
+    showToast('Photo order updated.');
+  };
+
+  const handleReorderAlbumPhotos = async (sourcePhotoId: string, targetPhotoId: string) => {
+    if (!activeAlbum || sourcePhotoId === targetPhotoId) return;
+    const albumPhotos = photos.filter((p) => p.albumId === activeAlbum.id);
+    const fromIdx = albumPhotos.findIndex((p) => p.id === sourcePhotoId);
+    const toIdx = albumPhotos.findIndex((p) => p.id === targetPhotoId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const reordered = [...albumPhotos];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    await commitAlbumPhotoOrder(activeAlbum.id, reordered);
+  };
+
+  const handleMoveAlbumPhotoByOffset = async (photoId: string, offset: -1 | 1) => {
+    if (!activeAlbum) return;
+    const albumPhotos = photos.filter((p) => p.albumId === activeAlbum.id);
+    const fromIdx = albumPhotos.findIndex((p) => p.id === photoId);
+    const toIdx = fromIdx + offset;
+    if (fromIdx === -1 || toIdx < 0 || toIdx >= albumPhotos.length) return;
+
+    const reordered = [...albumPhotos];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    await commitAlbumPhotoOrder(activeAlbum.id, reordered);
+  };
 
   // Auto-load next batch of photos incrementally as user scrolls near bottom of the grid
   useEffect(() => {
@@ -756,6 +840,8 @@ export default function MbrPhotoBookPage({
         const updatedAlbums = [newAlbum, ...albums];
         setAlbums(updatedAlbums);
         saveSandboxState(updatedAlbums, photos);
+        setSelectedAlbumId(newAlbumId);
+        setCurrentView('albumDetail');
         showToast(`Album "${albumFormName}" created!`);
 
         eventApi.logEvent({
@@ -1820,6 +1906,13 @@ export default function MbrPhotoBookPage({
                   </div>
                 ) : (
                   <>
+                  {canReorderPhotos && (
+                    <div className="flex items-center gap-2 text-[11px] font-serif text-slate-500 bg-amber-50/70 border border-amber-200/70 rounded-xl px-3 py-1.5 w-fit">
+                      <GripVertical className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span className="hidden sm:inline">Drag and drop photos to change their order.</span>
+                      <span className="sm:hidden">Use the arrows on any photo to change its order.</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                     {visibleViewPhotos.map((photo, idx) => (
                       <PhotoCard
@@ -1833,6 +1926,41 @@ export default function MbrPhotoBookPage({
                         onDelete={canDeletePhoto(photo) ? (e) => handleOpenDeletePhotosDialog([photo], e) : undefined}
                         onRemoveFromAlbum={isOwner ? (e) => handleOpenRemoveFromAlbumDialog([photo], e) : undefined}
                         onSetAsCover={isOwner && activeAlbum ? (e) => handleSetAlbumCoverPhoto(activeAlbum.id, photo, e) : undefined}
+                        draggable={canReorderPhotos}
+                        isDragging={draggedPhotoId === photo.id}
+                        isDragOver={dragOverPhotoId === photo.id && draggedPhotoId !== photo.id}
+                        onDragStart={(e) => {
+                          setDraggedPhotoId(photo.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', photo.id);
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverPhotoId !== photo.id) {
+                            setDragOverPhotoId(photo.id);
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverPhotoId === photo.id) {
+                            setDragOverPhotoId(null);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const sourceId = draggedPhotoId || e.dataTransfer.getData('text/plain');
+                          setDraggedPhotoId(null);
+                          setDragOverPhotoId(null);
+                          if (sourceId && sourceId !== photo.id) {
+                            void handleReorderAlbumPhotos(sourceId, photo.id);
+                          }
+                        }}
+                        onDragEnd={() => {
+                          setDraggedPhotoId(null);
+                          setDragOverPhotoId(null);
+                        }}
+                        onMovePrev={canReorderPhotos && idx > 0 ? () => void handleMoveAlbumPhotoByOffset(photo.id, -1) : undefined}
+                        onMoveNext={canReorderPhotos && idx < currentViewPhotos.length - 1 ? () => void handleMoveAlbumPhotoByOffset(photo.id, 1) : undefined}
                       />
                     ))}
                   </div>

@@ -306,13 +306,13 @@ export default function AuthorTopicHeaderPanel({
       </div>
 
       {/* Foreground: Original Topic Header Panel (Icon, Title & Description Preserved with Boosted Contrast) */}
-      <div className="author-topic-header-content relative z-10 px-4 py-4 sm:px-5 sm:py-5 [&_h1]:text-slate-950 dark:[&_h1]:text-white [&_h1]:drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)] dark:[&_h1]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] [&_p]:text-slate-800 dark:[&_p]:text-slate-200 [&_p]:font-medium">
+      <div className="author-topic-header-content relative z-10 px-3 py-2.5 sm:px-5 sm:py-5 [&_h1]:text-slate-950 dark:[&_h1]:text-white [&_h1]:drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)] dark:[&_h1]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] [&_p]:text-slate-800 dark:[&_p]:text-slate-200 [&_p]:font-medium">
         {descriptor.renderHeader('!mb-0 !pb-0 !border-b-0')}
       </div>
 
       {/* Subtle Carousel Slide Indicators */}
       {images.length > 1 && (
-        <div className="absolute bottom-2 right-3 z-20 flex items-center gap-1.5">
+        <div className="absolute bottom-1.5 right-2.5 sm:bottom-2 sm:right-3 z-20 flex items-center gap-1.5">
           {images.map((_, idx) => (
             <button
               key={idx}

@@ -1518,12 +1518,12 @@ export default function MainLayout({
               }}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer ${
                 activeTab === 'mbrHomePage' || activeTab === 'sbMbrHomePage'
-                  ? 'text-white font-bold'
-                  : 'text-slate-400 hover:text-slate-200 font-medium'
+                  ? 'text-white font-bold drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
+                  : 'text-slate-200 hover:text-white font-medium'
               }`}
               title="Home"
             >
-              <div className={`p-1 rounded-lg transition-transform ${activeTab === 'mbrHomePage' || activeTab === 'sbMbrHomePage' ? 'bg-blue-600/30 text-blue-400 scale-105' : ''}`}>
+              <div className={`p-1 rounded-lg transition-all ${activeTab === 'mbrHomePage' || activeTab === 'sbMbrHomePage' ? 'bg-sky-500/35 text-sky-100 ring-1 ring-sky-300/60 shadow-[0_0_12px_rgba(56,189,248,0.45)] scale-105' : ''}`}>
                 <Home className="w-5 h-5" />
               </div>
               <span className="text-[10px] tracking-tight mt-0.5 leading-none">Home</span>
@@ -1551,12 +1551,12 @@ export default function MainLayout({
               }}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer ${
                 activeTab === 'mbrAuthorPage' || activeTab === 'sbMbrAuthorPage'
-                  ? 'text-white font-bold'
-                  : 'text-slate-400 hover:text-slate-200 font-medium'
+                  ? 'text-white font-bold drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
+                  : 'text-slate-200 hover:text-white font-medium'
               }`}
               title="Author Page"
             >
-              <div className={`p-1 rounded-lg transition-transform ${activeTab === 'mbrAuthorPage' || activeTab === 'sbMbrAuthorPage' ? 'bg-amber-600/30 text-amber-400 scale-105' : ''}`}>
+              <div className={`p-1 rounded-lg transition-all ${activeTab === 'mbrAuthorPage' || activeTab === 'sbMbrAuthorPage' ? 'bg-amber-500/35 text-amber-100 ring-1 ring-amber-300/60 shadow-[0_0_12px_rgba(251,191,36,0.45)] scale-105' : ''}`}>
                 <BookOpen className="w-5 h-5" />
               </div>
               <span className="text-[10px] tracking-tight mt-0.5 leading-none">Author</span>
@@ -1573,12 +1573,12 @@ export default function MainLayout({
               }}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative ${
                 activeTab === 'mbrConnections' || activeTab === 'mbrConnectionPage'
-                  ? 'text-white font-bold'
-                  : 'text-slate-400 hover:text-slate-200 font-medium'
+                  ? 'text-white font-bold drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
+                  : 'text-slate-200 hover:text-white font-medium'
               }`}
               title={invitationCount > 0 ? `Connections (${invitationCount} pending)` : "Connections"}
             >
-              <div className={`p-1 rounded-lg transition-transform relative ${activeTab === 'mbrConnections' || activeTab === 'mbrConnectionPage' ? 'bg-emerald-600/30 text-emerald-400 scale-105' : ''}`}>
+              <div className={`p-1 rounded-lg transition-all relative ${activeTab === 'mbrConnections' || activeTab === 'mbrConnectionPage' ? 'bg-emerald-500/35 text-emerald-100 ring-1 ring-emerald-300/60 shadow-[0_0_12px_rgba(52,211,153,0.45)] scale-105' : ''}`}>
                 <Users className="w-5 h-5" />
                 {invitationCount > 0 && (
                   <span
@@ -1602,12 +1602,12 @@ export default function MainLayout({
               }}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer ${
                 activeTab === 'mbrStoryFeedPage' || activeTab === 'sbMbrStoryFeedPage' || activeTab === 'mbrStoryPage' || activeTab === 'sbMbrStoryPage'
-                  ? 'text-white font-bold'
-                  : 'text-slate-400 hover:text-slate-200 font-medium'
+                  ? 'text-white font-bold drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
+                  : 'text-slate-200 hover:text-white font-medium'
               }`}
               title="Stories Feed"
             >
-              <div className={`p-1 rounded-lg transition-transform ${activeTab === 'mbrStoryFeedPage' || activeTab === 'sbMbrStoryFeedPage' || activeTab === 'mbrStoryPage' || activeTab === 'sbMbrStoryPage' ? 'bg-indigo-600/30 text-indigo-400 scale-105' : ''}`}>
+              <div className={`p-1 rounded-lg transition-all ${activeTab === 'mbrStoryFeedPage' || activeTab === 'sbMbrStoryFeedPage' || activeTab === 'mbrStoryPage' || activeTab === 'sbMbrStoryPage' ? 'bg-indigo-500/35 text-indigo-100 ring-1 ring-indigo-300/60 shadow-[0_0_12px_rgba(129,140,248,0.45)] scale-105' : ''}`}>
                 <BookMarked className="w-5 h-5" />
               </div>
               <span className="text-[10px] tracking-tight mt-0.5 leading-none">Stories</span>
@@ -1622,18 +1622,18 @@ export default function MainLayout({
               }}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative ${
                 isMobileAccountOpen || ['mbrMailPage', 'mbrProfilePage', 'mbrProfile', 'mbrPhotoBook', 'sbMbrPhotoBook', 'photoBook', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrHelpPage'].includes(activeTab)
-                  ? 'text-white font-bold'
-                  : 'text-slate-400 hover:text-slate-200 font-medium'
+                  ? 'text-white font-bold drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]'
+                  : 'text-slate-200 hover:text-white font-medium'
               }`}
               title="Account"
             >
-              <div className={`p-1 rounded-lg transition-transform relative ${
+              <div className={`p-1 rounded-lg transition-all relative ${
                 isMobileAccountOpen || ['mbrMailPage', 'mbrProfilePage', 'mbrProfile', 'mbrPhotoBook', 'sbMbrPhotoBook', 'photoBook', 'mbrAccountPage', 'mbrAccount', 'mbrSecurityPage', 'mbrPreferencesPage', 'mbrPreferences', 'mbrPrivacySettingsPage', 'mbrPrivacy', 'mbrHelpPage'].includes(activeTab)
-                  ? 'bg-blue-600/30 text-blue-400 scale-105'
+                  ? 'bg-sky-500/35 text-sky-100 ring-1 ring-sky-300/60 shadow-[0_0_12px_rgba(56,189,248,0.45)] scale-105'
                   : ''
               }`}>
                 {profilePic ? (
-                  <div className="w-5 h-5 rounded-full overflow-hidden border border-slate-400 flex items-center justify-center bg-slate-800">
+                  <div className="w-5 h-5 rounded-full overflow-hidden border border-slate-200 flex items-center justify-center bg-slate-800">
                     <img src={profilePic} alt="Account" className="w-full h-full object-cover" />
                   </div>
                 ) : (

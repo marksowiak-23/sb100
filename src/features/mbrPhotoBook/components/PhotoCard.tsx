@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Camera, Check, Edit3, FolderMinus, Trash2 } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Edit3, FolderMinus, GripVertical, Trash2 } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 import type { PhotoItem } from '../MbrPhotoBookPage';
 
@@ -20,6 +20,16 @@ export interface PhotoCardProps {
   onDelete?: (e: React.MouseEvent) => void;
   onRemoveFromAlbum?: (e: React.MouseEvent) => void;
   onSetAsCover?: (e: React.MouseEvent) => void;
+  draggable?: boolean;
+  isDragging?: boolean;
+  isDragOver?: boolean;
+  onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onMovePrev?: (e: React.MouseEvent) => void;
+  onMoveNext?: (e: React.MouseEvent) => void;
 }
 
 function PhotoCard({
@@ -32,6 +42,16 @@ function PhotoCard({
   onDelete,
   onRemoveFromAlbum,
   onSetAsCover,
+  draggable = false,
+  isDragging = false,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
+  onMovePrev,
+  onMoveNext,
 }: PhotoCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [shouldLoad, setShouldLoad] = useState<boolean>(() => typeof IntersectionObserver === 'undefined');
@@ -66,9 +86,21 @@ function PhotoCard({
   return (
     <div
       ref={cardRef}
+      draggable={draggable}
+      onDragStart={draggable ? onDragStart : undefined}
+      onDragOver={draggable ? onDragOver : undefined}
+      onDragLeave={draggable ? onDragLeave : undefined}
+      onDrop={draggable ? onDrop : undefined}
+      onDragEnd={draggable ? onDragEnd : undefined}
       onClick={onClick}
-      className={`group bg-white rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col cursor-pointer relative [content-visibility:auto] [contain-intrinsic-size:auto_280px] ${
-        isSelected
+      className={`group bg-white rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col relative [content-visibility:auto] [contain-intrinsic-size:auto_280px] ${
+        draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+      } ${
+        isDragging
+          ? 'opacity-45 scale-[0.98] border-2 border-amber-500 ring-2 ring-amber-400/40'
+          : isDragOver
+          ? 'border-2 border-amber-600 ring-2 ring-amber-500/40 bg-amber-50/30 scale-[1.01] shadow-lg'
+          : isSelected
           ? 'border-2 border-amber-800 ring-2 ring-amber-800/20 shadow-sm'
           : 'border border-[#EAE5DC] hover:border-amber-400/80'
       }`}
@@ -81,9 +113,10 @@ function PhotoCard({
           <img
             src={photo.url}
             alt={photo.title}
+            draggable={false}
             onLoad={() => setIsLoaded(true)}
             onError={() => setIsLoaded(true)}
-            className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${
+            className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 select-none ${
               isLoaded ? 'opacity-100' : 'opacity-0'
             }`}
             loading="lazy"
@@ -122,12 +155,22 @@ function PhotoCard({
             <span />
           )}
 
-          {photo.isCover && (
-            <span className="text-[10px] font-serif font-bold text-amber-900 bg-amber-200/95 border border-amber-300 px-2 py-0.5 rounded-full shadow-xs shrink-0 flex items-center gap-1">
-              <Camera className="w-2.5 h-2.5" />
-              Cover
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {photo.isCover && (
+              <span className="text-[10px] font-serif font-bold text-amber-900 bg-amber-200/95 border border-amber-300 px-2 py-0.5 rounded-full shadow-xs shrink-0 flex items-center gap-1">
+                <Camera className="w-2.5 h-2.5" />
+                Cover
+              </span>
+            )}
+            {draggable && (
+              <span
+                className="hidden sm:inline-flex items-center justify-center w-6 h-6 rounded-lg bg-black/45 text-white/90 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Drag to reorder"
+              >
+                <GripVertical className="w-3.5 h-3.5" />
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Action icons on hover (desktop only; mobile uses card footer to avoid duplicate edit/delete icons) */}
@@ -212,8 +255,38 @@ function PhotoCard({
           </div>
 
           {/* Direct Card Actions (mobile only; desktop uses image hover overlay to avoid duplicate buttons) */}
-          {(onDelete || onEdit) && (
-            <div className="flex sm:hidden items-center gap-1 shrink-0 -mt-0.5">
+          {(onMovePrev || onMoveNext || onDelete || onEdit) && (
+            <div className="flex sm:hidden items-center gap-0.5 shrink-0 -mt-0.5">
+              {onMovePrev && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onMovePrev(e);
+                  }}
+                  className="p-1.5 text-slate-400 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-all cursor-pointer active:scale-95"
+                  title="Move Earlier"
+                  aria-label="Move photo earlier"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {onMoveNext && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onMoveNext(e);
+                  }}
+                  className="p-1.5 text-slate-400 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-all cursor-pointer active:scale-95"
+                  title="Move Later"
+                  aria-label="Move photo later"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
               {onEdit && (
                 <button
                   type="button"

@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { Gift, Sparkles, BookOpen, Coins, ArrowRight } from 'lucide-react';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
-import GiftPurchaseModal from './GiftPurchaseModal';
+
+const GiftPurchaseModal = lazy(() => import('./GiftPurchaseModal'));
 
 interface GiftCreditsPanelProps {
   isSandbox?: boolean;
@@ -80,11 +81,15 @@ export default function GiftCreditsPanel({ isSandbox = false }: GiftCreditsPanel
         <AdminComponentTag name="GiftCreditsPanel" />
       </section>
 
-      <GiftPurchaseModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        isSandbox={isSandbox}
-      />
+      {modalOpen && (
+        <Suspense fallback={null}>
+          <GiftPurchaseModal
+            isOpen={modalOpen}
+            onClose={() => setModalOpen(false)}
+            isSandbox={isSandbox}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

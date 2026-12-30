@@ -569,7 +569,7 @@ export default function StorySparkCard({
                       </p>
                     </div>
 
-                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-700/60 group-hover/idea:bg-indigo-600 group-hover/idea:text-white group-hover/idea:border-indigo-600 transition-colors mt-0.5">
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700/80 group-hover/idea:!bg-indigo-600 group-hover/idea:!text-white group-hover/idea:!border-indigo-600 shadow-2xs transition-colors mt-0.5">
                       <Feather className="w-3 h-3" />
                       <span>Write</span>
                       <ArrowRight className="w-3 h-3" />

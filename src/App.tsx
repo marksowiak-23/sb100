@@ -1234,6 +1234,12 @@ export default function App() {
             <DynamicPanelSlot location="MBR_HOME_TOP" className="max-w-6xl mx-auto px-4 pt-4" />
             <MbrHomePageFeature
               onClickReadStory={handleReadStory}
+              onClickReadFeedStory={(storyId, authorMbrId) => {
+                navigateTo('storyPage', {
+                  selectedStoryId: storyId,
+                  selectedMemberId: authorMbrId
+                });
+              }}
               onClickAuthorPage={(initialPrompt, section, trivia) => {
                 const targetSection = section || 'Other';
                 sessionStorage.setItem('sb_author_active_section', targetSection);

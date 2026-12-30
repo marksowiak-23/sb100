@@ -20,6 +20,8 @@ import EmailVerificationStep from '@/src/components/EmailVerificationStep';
 import MfaVerificationStep from '@/src/components/MfaVerificationStep';
 import TurnstileWidget from '@/src/components/TurnstileWidget';
 import PageSeo from '@/src/components/PageSeo';
+import PrivacyModelPanel from '@/src/components/privacyModelPanel';
+import TermsModelPanel from '@/src/components/termsModelPanel';
 
 interface SbMbrRegisterFeatureProps {
   setActiveTab: (tab: any) => void;
@@ -59,6 +61,8 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaStatus, setCaptchaStatus] = useState<{ enabled: boolean; ready: boolean }>({ enabled: false, ready: true });
   const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   useEffect(() => {
     try {
@@ -224,12 +228,13 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
         keywords="join backstory, sign up, share your voice, creative writing community, storyteller account, life moments, connect with people, write stories, backstory"
         robots="index, follow"
       />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.35 }}
-        className="w-full max-w-lg bg-white border border-slate-100 rounded-3xl p-8 shadow-xl relative overflow-hidden"
-      >
+      <div className="w-full max-w-lg">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.35 }}
+          className="w-full bg-white border border-slate-100 rounded-3xl p-8 shadow-xl relative overflow-hidden"
+        >
         {/* --- BRAND HEADER ACCENT --- */}
         <div className="flex items-center justify-between gap-4 mb-6">
           <button
@@ -619,6 +624,27 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
               )}
             </button>
 
+            {/* Terms & Privacy Acceptance */}
+            <p className="text-[11px] text-slate-500 text-center leading-relaxed pt-1">
+              By registering, you agree to BackStory&apos;s{' '}
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(true)}
+                className="text-blue-600 hover:text-blue-700 hover:underline font-semibold cursor-pointer"
+              >
+                Terms of Service
+              </button>{' '}
+              and{' '}
+              <button
+                type="button"
+                onClick={() => setShowPrivacyModal(true)}
+                className="text-blue-600 hover:text-blue-700 hover:underline font-semibold cursor-pointer"
+              >
+                Privacy Statement
+              </button>
+              .
+            </p>
+
             {/* Link to Logon */}
             <div className="text-center pt-3 border-t border-slate-100">
               <span className="text-xs text-slate-400">
@@ -636,7 +662,11 @@ export default function SbMbrRegisterFeature({ setActiveTab, targetStoryMemberId
         )}
 
         <AdminComponentTag name="SbMbrRegisterFeature" />
-      </motion.div>
+        </motion.div>
+
+        <TermsModelPanel isOpen={showTermsModal} onClose={() => setShowTermsModal(false)} />
+        <PrivacyModelPanel isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
+      </div>
     </div>
   );
 }

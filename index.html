@@ -3,11 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    
-    <!-- Favicon -->
+
+    <!-- Favicon & Canonical -->
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="canonical" href="https://www.realbackstory.com/" />
 
     <!-- Non-blocking Google Fonts preconnect + stylesheet -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,46 +17,191 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     />
-    
+
     <!-- Primary Search Engine Meta Tags -->
-    <title>BackStory - Live It. Write It. Share It.</title>
-    <meta name="title" content="BackStory - Live It. Write It. Share It." />
-    <meta name="description" content="BackStory is the creative storytelling and social connection platform where people of all ages share real life moments, personal journeys, adventures, and meaningful memories." />
-    <meta name="keywords" content="share your story, storytelling platform, personal journeys, life experiences, creative writing, connect with friends, true stories, young writers, story community, digital memoirs, life moments, backstory" />
-    <meta name="author" content="BackStory" />
-    <meta name="classification" content="Social Networking, Personal Storytelling, Family Memoirs" />
+    <title>BackStory — AI Life Story, Family Memoir &amp; Keepsake Book Platform</title>
+    <meta name="title" content="BackStory — AI Life Story, Family Memoir &amp; Keepsake Book Platform" />
+    <meta
+      name="description"
+      content="Write, preserve, and privately share your life stories with family and friends. BackStory pairs StoryMate AI co-writing, photo albums, voice narration, free PDF books, and printed hardcover memoirs."
+    />
+    <meta
+      name="keywords"
+      content="life story platform, family memoir app, AI memoir writer, StoryMate AI, write your life story, printed keepsake book, family history sharing, digital memoir, heirloom gift, backstory"
+    />
+    <meta name="author" content="BackStory (Got2Be Enterprises, LLC)" />
+    <meta name="classification" content="Personal Storytelling, Family Memoirs, Social Networking" />
     <meta name="robots" content="%VITE_ROBOTS%" />
     <meta name="theme-color" content="#FDFCFB" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="BackStory" />
-    <meta property="og:url" content="https://www.realbackstory.com" />
-    <meta property="og:title" content="BackStory - Live It. Write It. Share It." />
-    <meta property="og:description" content="Share what makes your journey unique. Explore authentic stories, connect with friends, and inspire others on BackStory." />
-    <meta property="og:image" content="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1200&h=630&fit=crop" />
+    <meta property="og:url" content="https://www.realbackstory.com/" />
+    <meta property="og:title" content="BackStory — AI Life Story, Family Memoir &amp; Keepsake Book Platform" />
+    <meta
+      property="og:description"
+      content="Live it. Write it. Share it. Capture real life memories with StoryMate AI, share privately with family and friends, and print hardcover keepsake books."
+    />
+    <meta property="og:image" content="https://www.realbackstory.com/backstory_splash_collage.jpg" />
+    <meta property="og:image:alt" content="BackStory — Life stories, family memories, and printed keepsake books" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BackStory - Live It. Write It. Share It." />
-    <meta name="twitter:description" content="Share what makes your journey unique. Explore authentic stories, connect with friends, and inspire others on BackStory." />
-    <meta name="twitter:image" content="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1200&h=630&fit=crop" />
+    <meta name="twitter:title" content="BackStory — AI Life Story, Family Memoir &amp; Keepsake Book Platform" />
+    <meta
+      name="twitter:description"
+      content="Live it. Write it. Share it. Write your life stories with StoryMate AI, share privately with loved ones, and print keepsake books."
+    />
+    <meta name="twitter:image" content="https://www.realbackstory.com/backstory_splash_collage.jpg" />
+    <meta name="twitter:image:alt" content="BackStory — Life stories, family memories, and printed keepsake books" />
 
-    <!-- Structured Data (JSON-LD) for Search Engines -->
+    <!-- Structured Data (JSON-LD @graph) for Search Engines & AI Answer Engines -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "BackStory",
-        "url": "https://www.realbackstory.com",
-        "description": "BackStory is the creative storytelling and social connection platform where people of all ages share real life moments, personal journeys, adventures, and meaningful memories.",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": "https://www.realbackstory.com/?q={search_term_string}",
-          "query-input": "required name=search_term_string"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.realbackstory.com/#organization",
+            "name": "BackStory",
+            "legalName": "Got2Be Enterprises, LLC",
+            "url": "https://www.realbackstory.com/",
+            "logo": "https://www.realbackstory.com/favicon.svg",
+            "email": "info@realbackstory.com",
+            "description": "BackStory is a personal storytelling, family memoir, and private social sharing platform powered by StoryMate AI."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.realbackstory.com/#website",
+            "name": "BackStory",
+            "url": "https://www.realbackstory.com/",
+            "publisher": { "@id": "https://www.realbackstory.com/#organization" },
+            "description": "Live it. Write it. Share it. Write life stories with StoryMate AI, share privately with family and friends, and print keepsake books."
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://www.realbackstory.com/#webapp",
+            "name": "BackStory",
+            "url": "https://www.realbackstory.com/",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web, iOS, Android",
+            "publisher": { "@id": "https://www.realbackstory.com/#organization" },
+            "description": "AI-assisted life story and family memoir platform featuring StoryMate AI co-writing, private sharing circles, photo albums, AI voice narration, free PDF exports, and printed hardcover/softcover keepsake books.",
+            "featureList": [
+              "StoryMate AI conversational co-writer with selectable writer personas",
+              "Daily Story Sparks and historical nostalgia writing prompts",
+              "Private connection circles with per-story and per-album privacy controls",
+              "AI Photo Studio and organized family photo albums",
+              "AI Voice Narration for published stories",
+              "Free complete BackStory PDF book export",
+              "Hardcover and softcover printed keepsake book ordering",
+              "Heirloom Gift Bundle with one-time redemption code and no expiration"
+            ],
+            "offers": [
+              {
+                "@type": "Offer",
+                "name": "Free Membership & First Stories",
+                "price": "0",
+                "priceCurrency": "USD",
+                "description": "Join free, read connected member stories, write and publish your first set of stories with welcome credits, and download a complete PDF book for free."
+              },
+              {
+                "@type": "Offer",
+                "name": "1,500 Story Credits Pack",
+                "price": "29.00",
+                "priceCurrency": "USD",
+                "description": "Build approximately 13 to 17 additional published stories."
+              },
+              {
+                "@type": "Offer",
+                "name": "3,500 Story Credits Pack",
+                "price": "49.00",
+                "priceCurrency": "USD",
+                "description": "Build approximately 28 to 41 additional published stories."
+              },
+              {
+                "@type": "Offer",
+                "name": "6,500 Story Credits Pack",
+                "price": "69.00",
+                "priceCurrency": "USD",
+                "description": "Build approximately 56 to 76 additional published stories."
+              },
+              {
+                "@type": "Offer",
+                "name": "Printed Hardcover or Softcover Keepsake Book",
+                "price": "45.00",
+                "priceCurrency": "USD",
+                "description": "Professionally bound printed keepsake book starting at $45.00 depending on page count and print options."
+              },
+              {
+                "@type": "Offer",
+                "name": "Heirloom Gift Bundle",
+                "price": "149.00",
+                "priceCurrency": "USD",
+                "description": "6,500 Story Credits plus 1 Free Printed Book Order with free shipping, delivered as a one-time gift code with no expiration."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://www.realbackstory.com/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is BackStory?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "BackStory is a personal storytelling and family memoir platform where you write and preserve real life stories with help from StoryMate AI, organize photo albums, listen to AI voice narrations, share privately with family and friends, and print hardcover or softcover keepsake books."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How much does BackStory cost?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Joining BackStory, reading connected member stories, writing and publishing your first set of stories with welcome credits, and exporting a complete PDF book are all free. Additional Story Credit packs start at $29.00 for 1,500 credits, printed keepsake books start at $45.00, and the Heirloom Gift Bundle (6,500 credits plus 1 printed book) is $149.00."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does StoryMate AI help me write my life stories?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You do not need to write long paragraphs from scratch. Simply share short notes, bullet points, or quick memories, and StoryMate AI weaves them into a warm, engaging narrative draft in your chosen writing persona that you can easily review and edit."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Who can see my stories on BackStory?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You have full privacy control over every story and photo album. Organize family, close friends, classmates, and colleagues into connection groups and choose exactly which circles can read each chapter."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I print my BackStory stories into a hardcover or softcover book?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. You can download a complete BackStory PDF book anytime for free, or order a professionally printed hardcover or softcover keepsake book starting at $45.00."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I buy BackStory as a gift for a parent or loved one?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. BackStory offers a $149.00 Heirloom Gift Bundle that includes 6,500 Story Credits and 1 free printed book order with free shipping, sent via a one-time redemption code that never expires."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
+
     <!-- Google Tag Manager (GTM) dataLayer bootstrap -->
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -64,17 +210,36 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <main style="max-width:680px;margin:48px auto;padding:0 20px;font-family:Georgia,serif;color:#1e293b;line-height:1.6;">
-        <h1>BackStory — Live It. Write It. Share It.</h1>
+      <main style="max-width:760px;margin:48px auto;padding:0 20px;font-family:Georgia,serif;color:#1e293b;line-height:1.65;">
+        <h1>BackStory — AI Life Story, Family Memoir &amp; Keepsake Book Platform</h1>
         <p>
-          BackStory is a personal storytelling and social connection platform where members write, preserve,
-          and share real life stories, family histories, photo albums, and digital or printed memoirs with
-          friends and family.
+          <strong>Live it. Write it. Share it.</strong> BackStory is your tool to write, preserve, and
+          privately share your life stories with friends and family. With help from your
+          <strong>StoryMate AI</strong> co-writer, turning everyday memories into lasting chapters is effortless.
         </p>
-        <p>Please enable JavaScript in your browser to use the BackStory web application.</p>
+
+        <h2>Key Features</h2>
+        <ul>
+          <li><strong>StoryMate AI Co-Writer</strong>: Turn short memories or bullet points into rich story chapters using selectable writer personas.</li>
+          <li><strong>Private Sharing Circles</strong>: Organize family and friends into groups with per-story and per-album privacy controls.</li>
+          <li><strong>Photo Albums &amp; AI Photo Studio</strong>: Pair personal photos or custom AI illustrations with your stories.</li>
+          <li><strong>AI Voice Narration</strong>: Listen to lifelike audio narrations of published stories.</li>
+          <li><strong>PDF &amp; Printed Keepsake Books</strong>: Export a complete BackStory PDF book for free or order a hardcover/softcover printed book.</li>
+        </ul>
+
+        <h2>Pricing</h2>
+        <ul>
+          <li>Join and view Connected Member stories: <strong>FREE</strong></li>
+          <li>Write and publish your first set of stories: <strong>FREE</strong></li>
+          <li>Print individual stories or a complete BackStory PDF Book: <strong>FREE</strong></li>
+          <li>Additional Story Credit packs: <strong>$29.00</strong> (1,500 credits), <strong>$49.00</strong> (3,500 credits), <strong>$69.00</strong> (6,500 credits)</li>
+          <li>Hardcover / Softcover Printed Keepsake Book: starting at <strong>$45.00</strong></li>
+          <li>Heirloom Gift Bundle (6,500 Story Credits + 1 Printed Book): <strong>$149.00</strong></li>
+        </ul>
+
+        <p>Please enable JavaScript in your browser to use the interactive BackStory web application.</p>
       </main>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

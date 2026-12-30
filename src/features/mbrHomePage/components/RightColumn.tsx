@@ -11,15 +11,18 @@ import LinksPanel from './linksPanel';
 import { AdminComponentTag } from '@/src/components/AdminComponentTag';
 
 interface RightColumnProps {
+  isDesktop?: boolean;
   onNavigate?: (tab: string) => void;
 }
 
-export default function RightColumn({ onNavigate }: RightColumnProps) {
+export default function RightColumn({ isDesktop = true, onNavigate }: RightColumnProps) {
   return (
     <div className="flex flex-col gap-8 justify-between h-full relative">
-      <div className="lg:hidden order-0">
-        <GiftCreditsPanel />
-      </div>
+      {!isDesktop && (
+        <div className="order-0">
+          <GiftCreditsPanel />
+        </div>
+      )}
       <div className="order-2 lg:order-1">
         <SponsorsPanel />
       </div>

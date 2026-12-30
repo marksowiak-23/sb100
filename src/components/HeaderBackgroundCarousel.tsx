@@ -10,6 +10,7 @@ export interface HeaderBackgroundCarouselProps {
   images: string[];
   children: React.ReactNode;
   className?: string;
+  contentClassName?: string;
   intervalMs?: number;
 }
 
@@ -23,6 +24,7 @@ export default function HeaderBackgroundCarousel({
   images,
   children,
   className = '',
+  contentClassName = 'px-4 py-4 sm:px-5 sm:py-5',
   intervalMs = 6000,
 }: HeaderBackgroundCarouselProps) {
   const slides = images.length > 0 ? images : FALLBACK_IMAGES;
@@ -90,13 +92,13 @@ export default function HeaderBackgroundCarousel({
       </div>
 
       {/* Foreground Content (Icon, Title & Description Preserved with Boosted Contrast) */}
-      <div className="author-topic-header-content relative z-10 px-4 py-4 sm:px-5 sm:py-5 [&_h1]:text-slate-950 dark:[&_h1]:text-white [&_h1]:drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)] dark:[&_h1]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] [&_p]:text-slate-800 dark:[&_p]:text-slate-200 [&_p]:font-medium">
+      <div className={`author-topic-header-content relative z-10 ${contentClassName} [&_h1]:text-slate-950 dark:[&_h1]:text-white [&_h1]:drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)] dark:[&_h1]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] [&_p]:text-slate-800 dark:[&_p]:text-slate-200 [&_p]:font-medium`}>
         {children}
       </div>
 
       {/* Subtle Carousel Slide Indicators */}
       {slides.length > 1 && (
-        <div className="absolute bottom-2 right-3 z-20 flex items-center gap-1.5">
+        <div className="absolute bottom-1.5 right-2.5 sm:bottom-2 sm:right-3 z-20 flex items-center gap-1.5">
           {slides.map((_, idx) => (
             <button
               key={idx}

@@ -307,12 +307,12 @@ export default function CenterColumn({
   }, [activeSection]);
 
   return (
-    <div className="gap-6 flex flex-col relative">
+    <div className="gap-3 lg:gap-6 flex flex-col relative">
       {/* --- TOPIC HEADER PANEL (Hidden on desktop when lifted to top row alongside AuthorPageHeaderPanel) --- */}
       <AuthorTopicHeaderPanel
         activeSection={effectiveSectionForTopic}
         currentTopicId={currentTopicId}
-        className={hideDesktopHeader ? 'lg:hidden' : '!mb-0'}
+        className={hideDesktopHeader ? 'lg:hidden !mb-0' : '!mb-0'}
       />
 
       {/* --- BACK TO AUTHOR HOME BUTTON (Shown whenever a story topic or InfoCard is displayed) --- */}

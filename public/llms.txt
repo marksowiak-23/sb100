@@ -1,0 +1,36 @@
+# BackStory — AI Life Story, Family Memoir & Keepsake Book Platform
+
+> BackStory (https://www.realbackstory.com) is a personal storytelling, family memoir, and private social sharing platform where people of all ages capture real life moments, write stories with an AI co-writer (StoryMate AI), preserve photo albums, listen to AI voice narrations, and print hardcover or softcover keepsake books for family and friends.
+
+## Core Features
+- **StoryMate AI Co-Writer**: Conversational AI writing companion with selectable personas (e.g., Everyday Eddie, Empathetic Cassie, Poetic Oliver) that turns short notes, bullet points, or spoken memories into polished narrative chapters.
+- **Daily Story Sparks & Nostalgia Prompts**: Personalized writing ideas, historical trivia ("Remember When"), and weekly Story Spark emails to inspire memories across Family, Childhood, Education, Career, Travel, Health, and Milestones.
+- **Private Connection Circles**: Granular privacy controls let members organize family, close friends, classmates, and colleagues into groups and choose exactly who can read each story or photo album.
+- **AI Photo Studio & Photo Albums**: Upload personal photos into organized albums or generate custom illustrations for story chapters.
+- **AI Voice Narration**: Convert written stories into lifelike audio narrations for family members to listen to anytime.
+- **PDF & Printed Keepsake Books**: Generate a free complete BackStory PDF book anytime, or order professionally bound hardcover or softcover printed books delivered straight to your door.
+- **Heirloom Gift Bundle**: Purchase a one-time gift code for a loved one (parent, grandparent, or friend) with no expiration date.
+
+## Pricing
+- **Join & Read Connected Member Stories**: Free
+- **Write & Publish Your First Set of Stories**: Free (includes welcome Story Credits upon registration)
+- **Print Individual Stories or Complete BackStory PDF Book**: Free
+- **Additional Story Credit Packs**:
+  - 1,500 Story Credits: $29.00 (~13–17 published stories)
+  - 3,500 Story Credits: $49.00 (~28–41 published stories)
+  - 6,500 Story Credits: $69.00 (~56–76 published stories)
+- **Printed Hardcover / Softcover Keepsake Book**: Starting at $45.00 (varies by page count and print options)
+- **Heirloom Gift Bundle**: $149.00 (includes 6,500 Story Credits + 1 Free Printed Book Order with free shipping; one-time redemption code with no expiration)
+
+## Frequently Asked Questions
+- **What is BackStory?** BackStory is a private storytelling and family memoir platform built by Got2Be Enterprises, LLC that combines AI-assisted writing (StoryMate AI), photo albums, voice narration, private family sharing, and printed keepsake book publishing.
+- **Do I need to be a professional writer?** No. You can share quick bullet points or short memories, and StoryMate AI drafts a heartfelt story chapter that you can review, edit, and personalize.
+- **Who can see my stories?** You control access for every story and photo album using private connection groups such as Family, Family-Extended, Friends-Close, Friends, and Work.
+- **Can I turn my stories into a real printed book?** Yes. You can export a free PDF book anytime or order a professionally printed hardcover or softcover book directly from BackStory.
+- **Can I buy BackStory as a gift?** Yes. The $149 Heirloom Gift Bundle includes 6,500 Story Credits and 1 free printed book order, delivered via a one-time gift code with no expiration.
+
+## Official Links & Contact
+- Website: https://www.realbackstory.com/
+- Sitemap: https://www.realbackstory.com/sitemap.xml
+- Contact: info@realbackstory.com
+- Publisher: Got2Be Enterprises, LLC

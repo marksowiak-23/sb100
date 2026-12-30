@@ -32,29 +32,30 @@ export default function ConnectionsHeader({
   error
 }: ConnectionsHeaderProps) {
   return (
-    <div className="relative mb-6">
+    <div className="relative mb-3 sm:mb-6">
       <AdminComponentTag name="ConnectionsHeader.tsx" />
 
       {/* Top Bar with Inspiring Background Carousel */}
-      <HeaderBackgroundCarousel images={CONNECTIONS_CAROUSEL_IMAGES}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
-                <Users className="w-5 h-5" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                  Make Connections
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Explore your personal network and search members across the BackStory community.
-                </p>
-              </div>
+      <HeaderBackgroundCarousel
+        images={CONNECTIONS_CAROUSEL_IMAGES}
+        contentClassName="px-3 py-2.5 sm:px-5 sm:py-5"
+      >
+        <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base sm:text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight leading-tight">
+                Make Connections
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                Explore your personal network and search members across the BackStory community.
+              </p>
             </div>
           </div>
           <div className="flex items-center justify-end shrink-0">
-            <CoachTourTriggerButton tourId="connections_tour" label="Connections Tour" />
+            <CoachTourTriggerButton tourId="connections_tour" label="Tour" />
           </div>
         </div>
       </HeaderBackgroundCarousel>

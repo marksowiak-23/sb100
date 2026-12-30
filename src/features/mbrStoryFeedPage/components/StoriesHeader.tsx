@@ -36,29 +36,30 @@ export default function StoriesHeader({
   description = 'Explore published life stories, memoirs, and shared history from your circle across BackStory.'
 }: StoriesHeaderProps) {
   return (
-    <div className="relative mb-4 sm:mb-6">
+    <div className="relative mb-3 sm:mb-6">
       <AdminComponentTag name="StoriesHeader.tsx" />
 
       {/* Top Bar with Inspiring Background Carousel */}
-      <HeaderBackgroundCarousel images={STORIES_CAROUSEL_IMAGES}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                  {title}
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {description}
-                </p>
-              </div>
+      <HeaderBackgroundCarousel
+        images={STORIES_CAROUSEL_IMAGES}
+        contentClassName="px-3 py-2.5 sm:px-5 sm:py-5"
+      >
+        <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
+              <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base sm:text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight leading-tight">
+                {title}
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                {description}
+              </p>
             </div>
           </div>
           <div className="flex items-center justify-end shrink-0">
-            <CoachTourTriggerButton tourId="feed_tour" label="Feed Tour" />
+            <CoachTourTriggerButton tourId="feed_tour" label="Tour" />
           </div>
         </div>
       </HeaderBackgroundCarousel>

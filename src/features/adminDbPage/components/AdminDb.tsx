@@ -196,6 +196,7 @@ const TABLES: TableDefinition[] = [
       { name: 'mbrRegistrationDt', label: 'Registration Date/Time', type: 'date', required: false },
       { name: 'mbrLastLoginDate', label: 'Last Login Date/Time', type: 'date', required: false },
       { name: 'mbrPriorLoginDate', label: 'Prior Login Date/Time', type: 'date', required: false },
+      { name: 'mbrLoginCnt', label: 'Login Count', type: 'number', required: false, placeholder: '0' },
       { name: 'mbrAiProfileInd', label: 'AI Profile Indicator', type: 'boolean', required: false },
       { name: 'user_id', label: 'Associated User ID (UUID)', type: 'uuid', required: false }
     ]

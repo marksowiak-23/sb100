@@ -20,23 +20,25 @@ export default function AuthorHeaderPanel({
   className = ''
 }: AuthorHeaderPanelProps) {
   return (
-    <div className={`relative mb-6 pb-6 border-b border-slate-200 dark:border-slate-800 ${className}`}>
-      {/* Mobile Author Tour Button (upper-right corner above title row so text gets full width) */}
-      <div className="flex justify-end mb-2 lg:hidden">
-        <CoachTourTriggerButton tourId="author_tour" label="Author Tour" />
-      </div>
-
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
-          <Feather className="w-5 h-5" />
+    <div className={`relative mb-3 lg:mb-6 pb-3 lg:pb-6 border-b border-slate-200 dark:border-slate-800 ${className}`}>
+      <div className="flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-600/20 text-white shrink-0">
+            <Feather className="w-4 h-4 sm:w-5 sm:h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight leading-tight">
+              {title}
+            </h1>
+            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+              {description}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-            {title}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {description}
-          </p>
+
+        {/* Mobile Author Tour Button (inline on right to keep header compact on mobile) */}
+        <div className="shrink-0 lg:hidden">
+          <CoachTourTriggerButton tourId="author_tour" label="Tour" />
         </div>
       </div>
 

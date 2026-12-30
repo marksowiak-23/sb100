@@ -202,26 +202,29 @@ export default function MbrAlbumPrivacyModal({
         fetchedGlobals = [
           { grpId: 'g1', grpName: 'Family', grpDescription: 'Immediate family members', grpSortOrder: 10 },
           { grpId: 'g2', grpName: 'Friends', grpDescription: 'Close personal friends', grpSortOrder: 20 },
-          { grpId: 'g3', grpName: 'Work', grpDescription: 'Colleagues and coworkers', grpSortOrder: 30 },
-          { grpId: 'g4', grpName: 'Public', grpDescription: 'All members and visitors', grpSortOrder: 40 }
+          { grpId: 'g3', grpName: 'Work', grpDescription: 'Colleagues and coworkers', grpSortOrder: 30 }
         ];
       }
 
       const rawUnified: UnifiedGroup[] = [
-        ...fetchedGlobals.map((g) => ({
-          grpId: g.grpId,
-          grpName: g.grpName,
-          grpDescription: g.grpDescription,
-          grpSortOrder: g.grpSortOrder,
-          isCustom: false
-        })),
-        ...fetchedCustoms.map((c) => ({
-          grpId: c.grpId,
-          grpName: c.grpName,
-          grpDescription: 'Custom Member Group',
-          grpSortOrder: c.grpSortOrder,
-          isCustom: true
-        }))
+        ...fetchedGlobals
+          .filter((g) => (g.grpName || '').trim().toLowerCase() !== 'public')
+          .map((g) => ({
+            grpId: g.grpId,
+            grpName: g.grpName,
+            grpDescription: g.grpDescription,
+            grpSortOrder: g.grpSortOrder,
+            isCustom: false
+          })),
+        ...fetchedCustoms
+          .filter((c) => (c.grpName || '').trim().toLowerCase() !== 'public')
+          .map((c) => ({
+            grpId: c.grpId,
+            grpName: c.grpName,
+            grpDescription: 'Custom Member Group',
+            grpSortOrder: c.grpSortOrder,
+            isCustom: true
+          }))
       ];
 
       const seenGrpIds = new Set<string>();
